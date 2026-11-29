@@ -36,11 +36,13 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * (renderAsForm() + #[AdminRoute] restricted to POST) and every action URL carries a CSRF token that
  * is validated before anything is changed (same protection as the bundle's own list).
  *
- * Requires EasyAdmin 4.29 (tested with >= 4.29.18); #[AdminRoute] on custom actions is needed with pretty URLs.
+ * Requires EasyAdmin 5 (tested with >= 5.10.4); custom actions need the #[AdminRoute] attribute.
  *
- * If you use a custom entity, replace ScheduledCommand::class in getEntityFqcn().
+ * If you use a custom entity, replace ScheduledCommand::class in getEntityFqcn() and in the @extends tag.
  *
  * @link https://symfony.com/bundles/EasyAdminBundle/current/actions.html
+ *
+ * @extends AbstractCrudController<ScheduledCommand>
  */
 #[IsGranted('ROLE_ADMIN')]
 class ScheduledCommandCrudController extends AbstractCrudController
@@ -146,7 +148,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
 
         // NEW / EDIT: the entity's validation constraints (cron expression, log file name, URLs) apply here too
         return [
-            FormField::addPanel('Command'),
+            FormField::addFieldset('Command'),
             $name,
             $command,
             $arguments,
@@ -155,7 +157,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
             $logFile,
             $disabled,
             $executeImmediately,
-            FormField::addPanel('Monitoring'),
+            FormField::addFieldset('Monitoring'),
             $pingBackUrl,
             $pingBackFailedUrl,
             $notes,

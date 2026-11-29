@@ -4,9 +4,16 @@ If you want to manage your scheduled commands via [EasyAdmin](https://github.com
 use the CRUD controller template [ScheduledCommandCrudController.php](ScheduledCommandCrudController.php)
 and adapt it to your needs.
 
-The template requires **EasyAdmin 4.29** (tested with 4.29.18 and newer) and is tested with pretty URLs, the default of
-new EasyAdmin applications. With the legacy query string URLs the `#[AdminRoute]` attributes (and so the POST-only
-restriction) don't apply, but the CSRF check still does.
+The template requires **EasyAdmin 5** (tested with 5.10.4 and newer). EasyAdmin 5 always uses pretty URLs, so make sure
+its route loader is enabled (Symfony Flex creates this file for you):
+
+```yaml
+# config/routes/easyadmin.yaml
+easyadmin:
+    resource: .
+    type: easyadmin.routes
+```
+
 It is covered by the bundle's test suite (`Tests/Integration/EasyAdminIntegrationTest.php`).
 
 ## Installation
@@ -40,7 +47,7 @@ Besides the default CRUD actions (new, edit, delete, detail) the template adds:
 
 - The controller is restricted with `#[IsGranted('ROLE_ADMIN')]`. Adjust the role to your needs.
 - **POST only:** the custom actions are rendered as forms (`renderAsForm()`) and their routes
-  (`#[AdminRoute(..., options: ['methods' => ['POST']])]`) only accept POST (pretty URLs).
+  (`#[AdminRoute(..., options: ['methods' => ['POST']])]`) only accept POST.
 - **CSRF:** the custom actions change state. Each action URL carries a CSRF token
   (`easyadmin_scheduled_command_action`), validated before anything changes. This requires
   `symfony/security-csrf` and `framework.csrf_protection: true`, the same as the bundle's own UI.
@@ -54,6 +61,16 @@ Besides the default CRUD actions (new, edit, delete, detail) the template adds:
   EasyAdmin. They are still registered.
 
 ## Upgrading from older templates
+
+### From the EasyAdmin 4 template
+
+If you copied the template for EasyAdmin 4.29, apply these changes (or copy the template again):
+
+- `FormField::addPanel()` was removed in EasyAdmin 5: use `FormField::addFieldset()`.
+- Add the `@extends AbstractCrudController<ScheduledCommand>` PHPDoc tag to the class (PHPStan reports it otherwise).
+- Enable the `easyadmin.routes` route loader (see above): legacy query string URLs no longer exist.
+
+### From the EasyAdmin 2 YAML configuration
 
 Older versions of this guide had an EasyAdmin 2 YAML configuration with
 `jmose_command_scheduler_action_execute` / `..._unlock` route actions. These routes no longer exist, and the

@@ -14,6 +14,7 @@
 - Fix wrong argument order (http client / notifier) when wiring `SchedulerCommandSubscriber`
 - Docs: rewrite the EasyAdmin integration (CSRF-protected execute/unlock/toggle actions, drop EasyAdmin 2 YAML)
 - EasyAdmin template: POST-only actions (`renderAsForm()` + `#[AdminRoute]`, required for custom actions with pretty URLs since EasyAdmin 4.29), `MenuItem::linkTo()`, fix server error when saving with empty notes / required fields; now covered by an integration test against EasyAdmin 4.29
+- EasyAdmin template: migrate to EasyAdmin 5 (`FormField::addFieldset()`, `@extends AbstractCrudController<ScheduledCommand>`); the integration test now runs against EasyAdmin 5.10
 - Remove the unused `Resources/config/validation.php` (never loaded; constraints are attributes on `BaseScheduledCommand`)
 - List UI: the unlock / disable confirm dialogs show the confirmation question instead of the button label; enabling a command no longer asks to "disable" it
 - Fix: a command locked by another process (e.g. a scheduler on another host) was executed anyway and then unlocked; it is now skipped (`CommandSchedulerExecution::RESULT_LOCKED`)
