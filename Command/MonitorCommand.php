@@ -5,6 +5,8 @@
 namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
+use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -81,17 +83,35 @@ HELP);
         if (count($failedCommands) > 0) {
             // if --dump option, don't send mail
             if ($dumpMode) {
+                $this->writeSubject($output);
                 $this->dump($output, $failedCommands);
             } else {
                 $this->eventDispatcher->dispatch(new SchedulerCommandFailedEvent($failedCommands));
             }
-        } elseif ($dumpMode) {
+
+            return Command::SUCCESS;
+        }
+
+        if ($dumpMode) {
             $output->writeln('<info>No errors found.</info>');
-        } /*elseif ($this->params->get('sendMailIfNoError')) {
-            $this->sendMails('No errors found.');
-        }*/
+
+            if ($this->sendMailIfNoError) {
+                $this->writeSubject($output);
+            }
+        } elseif ($this->sendMailIfNoError) {
+            // option "send_ok": report that everything is fine
+            $this->eventDispatcher->dispatch(new SchedulerCommandMonitorOkEvent());
+        }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Show the subject of the mail that would be sent (option "monitor_mail_subject").
+     */
+    private function writeSubject(OutputInterface $output): void
+    {
+        $output->writeln(sprintf('Mail subject: <comment>%s</comment>', CronMonitorNotification::formatSubject($this->mailSubject)));
     }
 
     /**

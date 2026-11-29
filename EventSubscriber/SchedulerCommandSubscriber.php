@@ -6,6 +6,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandCreatedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use Psr\Log\LoggerInterface;
@@ -51,6 +52,7 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
         return [
             SchedulerCommandCreatedEvent::class         => ['onScheduledCommandCreated',        -10],
             SchedulerCommandFailedEvent::class          => ['onScheduledCommandFailed',         20],
+            SchedulerCommandMonitorOkEvent::class       => ['onScheduledCommandMonitorOk',      20],
             SchedulerCommandPreExecutionEvent::class    => ['onScheduledCommandPreExecution',   10],
             SchedulerCommandPostExecutionEvent::class   => ['onScheduledCommandPostExecution',  30],
         ];
@@ -64,19 +66,36 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
 
     public function onScheduledCommandFailed(SchedulerCommandFailedEvent $event): void
     {
-        # notifier is optional
-        if($this->notifier)
-        {
-            //...$this->notifier->getAdminRecipients()
-            $recipients = [];
-            foreach ($this->monitor_mail as $mailaddress) {
-                $recipients[] = new Recipient($mailaddress);
-            }
-
-            $this->notifier->send(new CronMonitorNotification($event->getFailedCommands(), $this->monitor_mail_subject), ...$recipients);
-        }
+        $this->notify(new CronMonitorNotification($event->getFailedCommands(), $this->monitor_mail_subject));
 
         $this->logger->warning('SchedulerCommandFailedEvent', ['details' => $event->getMessage()]);
+    }
+
+    /**
+     * Option "send_ok": no command failed.
+     */
+    public function onScheduledCommandMonitorOk(SchedulerCommandMonitorOkEvent $event): void
+    {
+        $this->notify(new CronMonitorNotification([], $this->monitor_mail_subject));
+
+        $this->logger->info('SchedulerCommandMonitorOkEvent', ['details' => $event->getMessage()]);
+    }
+
+    /**
+     * Send the notification to the "monitor_mail" recipients. The notifier is optional.
+     */
+    private function notify(CronMonitorNotification $notification): void
+    {
+        if (!$this->notifier) {
+            return;
+        }
+
+        $recipients = [];
+        foreach ($this->monitor_mail as $mailaddress) {
+            $recipients[] = new Recipient($mailaddress);
+        }
+
+        $this->notifier->send($notification, ...$recipients);
     }
 
     public function onScheduledCommandPreExecution(SchedulerCommandPreExecutionEvent $event): void

@@ -1,13 +1,14 @@
 # Events
 
-There are 4 Events actual. This feature is still in development and maybe change over time.
+There are 5 events. This feature is still in development and may change over time.
 
-| Event                                | Info                             |
-| ------------------------------------ | -------------------------------- |
-| `SchedulerCommandCreatedEvent`       | After an command was created     |
-| `SchedulerCommandFailedEvent`        | Commands Failed from MonitorCall |
-| `SchedulerCommandPreExecutionEvent`  | Before Execution of an command   |
-| `SchedulerCommandPostExecutionEvent` | After Execution of an command    |
+| Event                                | Info                                                          |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `SchedulerCommandCreatedEvent`       | After an command was created                                  |
+| `SchedulerCommandFailedEvent`        | Commands Failed from MonitorCall                              |
+| `SchedulerCommandMonitorOkEvent`     | MonitorCall found no failed commands (only with `send_ok`)    |
+| `SchedulerCommandPreExecutionEvent`  | Before Execution of an command                                |
+| `SchedulerCommandPostExecutionEvent` | After Execution of an command                                 |
 
 
 ## EventSubscriber

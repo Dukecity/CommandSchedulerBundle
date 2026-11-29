@@ -18,7 +18,10 @@
 - Fix: a scheduled command closing the entity manager broke the scheduler; the manager is now reset
 - Fix: the query service ignored the `doctrine_manager` option and always used the default entity manager
 - Fix: `scheduler:stop` no longer sends a signal when the PID file is empty or invalid
-- Code quality: remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 3 findings)
+- Implement option `send_ok`: `scheduler:monitor` also notifies if no command failed (new `SchedulerCommandMonitorOkEvent`)
+- `scheduler:monitor --dump` shows the mail subject built from `monitor_mail_subject`
+- Fix: monitoring notification crashed for commands that never ran
+- Code quality: remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 1 finding)
 - Add command `scheduler:disable` to disable one or all scheduled commands
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4

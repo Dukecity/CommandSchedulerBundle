@@ -4,7 +4,13 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\MonitorCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
  * Class MonitorCommandTest.
@@ -47,5 +53,107 @@ class MonitorCommandTest extends AbstractCommandTest
         $output = $this->executeCommand(MonitorCommand::class, ['--dump' => true])->getDisplay();
 
         $this->assertStringStartsWith('No errors found.', $output);
+    }
+
+    /**
+     * Build the monitor command with explicit options (the test config has send_ok disabled).
+     *
+     * @param list<object> $events dispatched events are collected here
+     */
+    private function createMonitorCommand(bool $sendOk, array &$events, array $receiver = ['monitor@example.com']): CommandTester
+    {
+        $dispatcher = new EventDispatcher();
+        foreach ([SchedulerCommandFailedEvent::class, SchedulerCommandMonitorOkEvent::class] as $eventClass) {
+            $dispatcher->addListener($eventClass, static function (object $event) use (&$events): void {
+                $events[] = $event;
+            });
+        }
+
+        $command = new MonitorCommand(
+            $dispatcher,
+            static::getContainer()->get('time.datetime_formatter'),
+            300,
+            $receiver,
+            'cronjob monitoring %s, %s',
+            $sendOk,
+            static::getContainer()->get(ScheduledCommandQueryService::class),
+        );
+        $command->setApplication(new Application('Test'));
+
+        return new CommandTester($command);
+    }
+
+    private function fixAllCommands(): void
+    {
+        $this->em->getRepository(ScheduledCommand::class)->find(2)->setLocked(false);
+        $this->em->getRepository(ScheduledCommand::class)->find(4)->setLastReturnCode(0);
+        $this->em->flush();
+    }
+
+    public function testSendOkDispatchesOkEventWhenNoErrors(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->fixAllCommands();
+
+        $events = [];
+        $tester = $this->createMonitorCommand(true, $events);
+
+        $this->assertSame(0, $tester->execute([]));
+        $this->assertCount(1, $events);
+        $this->assertInstanceOf(SchedulerCommandMonitorOkEvent::class, $events[0]);
+    }
+
+    public function testNoOkEventWithoutSendOk(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->fixAllCommands();
+
+        $events = [];
+        $tester = $this->createMonitorCommand(false, $events);
+
+        $this->assertSame(0, $tester->execute([]));
+        $this->assertSame([], $events);
+    }
+
+    public function testFailedCommandsDispatchFailedEventOnly(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $events = [];
+        $tester = $this->createMonitorCommand(true, $events);
+
+        $this->assertSame(0, $tester->execute([]));
+        $this->assertCount(1, $events);
+        $this->assertInstanceOf(SchedulerCommandFailedEvent::class, $events[0]);
+        $this->assertCount(2, $events[0]->getFailedCommands());
+    }
+
+    public function testDumpShowsMailSubject(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $events = [];
+        $tester = $this->createMonitorCommand(false, $events);
+        $tester->execute(['--dump' => true]);
+
+        $this->assertStringContainsString('Mail subject: cronjob monitoring '.gethostname().', ', $tester->getDisplay());
+        $this->assertSame([], $events, '--dump never sends');
+    }
+
+    public function testDumpWithoutErrorsShowsSubjectOnlyWithSendOk(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->fixAllCommands();
+
+        $events = [];
+        $tester = $this->createMonitorCommand(false, $events);
+        $tester->execute(['--dump' => true]);
+        $this->assertStringNotContainsString('Mail subject:', $tester->getDisplay());
+
+        $tester = $this->createMonitorCommand(true, $events);
+        $tester->execute(['--dump' => true]);
+        $this->assertStringStartsWith('No errors found.', $tester->getDisplay());
+        $this->assertStringContainsString('Mail subject:', $tester->getDisplay());
+        $this->assertSame([], $events, '--dump never sends');
     }
 }
