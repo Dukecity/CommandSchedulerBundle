@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\EventSubscriber;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
@@ -113,5 +114,41 @@ class SchedulerCommandSubscriberTest extends TestCase
     public function testMonitorOkEventIsSubscribed(): void
     {
         $this->assertArrayHasKey(SchedulerCommandMonitorOkEvent::class, SchedulerCommandSubscriber::getSubscribedEvents());
+    }
+
+    public function testFailedEventSendsNotification(): void
+    {
+        $failed = (new ScheduledCommand())->setName('broken')->setLastReturnCode(1);
+
+        $notifier = $this->createMock(NotifierInterface::class);
+        $notifier->expects($this->once())->method('send')
+            ->with($this->callback(static fn (CronMonitorNotification $n): bool => !$n->isOk()));
+
+        $subscriber = new SchedulerCommandSubscriber(
+            new NullLogger(),
+            $this->createStub(EntityManagerInterface::class),
+            new MockHttpClient(),
+            $notifier,
+            ['monitor@example.com'],
+        );
+
+        $subscriber->onScheduledCommandFailed(new SchedulerCommandFailedEvent([$failed]));
+    }
+
+    public function testNotificationsAreOptional(): void
+    {
+        $subscriber = new SchedulerCommandSubscriber(
+            new NullLogger(),
+            $this->createStub(EntityManagerInterface::class),
+            new MockHttpClient(),
+            null,
+            ['monitor@example.com'],
+        );
+
+        // no notifier configured: nothing is sent, nothing fails
+        $subscriber->onScheduledCommandFailed(new SchedulerCommandFailedEvent([]));
+        $subscriber->onScheduledCommandMonitorOk(new SchedulerCommandMonitorOkEvent());
+
+        $this->addToAssertionCount(1);
     }
 }

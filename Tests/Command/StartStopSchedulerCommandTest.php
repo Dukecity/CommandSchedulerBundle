@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\StartSchedulerCommand;
 use Dukecity\CommandSchedulerBundle\Command\StopSchedulerCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 
 class StartStopSchedulerCommandTest extends AbstractCommandTest
@@ -21,7 +22,11 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
     {
         // never leave a forked scheduler behind
         if (file_exists($this->pidFile)) {
-            posix_kill((int) file_get_contents($this->pidFile), SIGKILL);
+            $pid = (int) trim((string) file_get_contents($this->pidFile));
+            // never signal pid 0 / -1: that would kill the whole process group (including PHPUnit)
+            if ($pid > 0) {
+                posix_kill($pid, SIGKILL);
+            }
             unlink($this->pidFile);
         }
 
@@ -52,6 +57,42 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
         $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
         $this->assertStringStartsWith('Command scheduler is stopped.', $output);
         $this->assertFileDoesNotExist($this->pidFile);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidPidFileProvider(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'garbage' => ['not-a-pid'];
+        yield 'zero' => ['0'];
+        yield 'negative' => ['-1'];
+    }
+
+    /**
+     * An invalid PID file must be removed without sending any signal (pid 0 / -1 = whole process group).
+     */
+    #[DataProvider('invalidPidFileProvider')]
+    public function testStopWithInvalidPidFile(string $content): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        file_put_contents($this->pidFile, $content);
+
+        $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
+
+        $this->assertStringContainsString('Invalid PID file removed.', $output);
+        $this->assertFileDoesNotExist($this->pidFile);
+    }
+
+    public function testStopWhenNotRunning(): void
+    {
+        $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
+
+        $this->assertStringContainsString('Command scheduler is not running', $output);
     }
 
     private function createConsoleProcess(string $command): Process

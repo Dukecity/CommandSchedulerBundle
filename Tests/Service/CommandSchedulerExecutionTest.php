@@ -128,4 +128,26 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
         $this->assertFalse($after->isLocked());
     }
+
+    /**
+     * A command that closes the entity manager (e.g. after a database error) must not break the scheduler.
+     */
+    public function testClosedEntityManagerIsReset(): void
+    {
+        $dispatcher = self::getContainer()->get('event_dispatcher');
+        $dispatcher->addListener(SchedulerCommandPreExecutionEvent::class, function (): void {
+            $this->em->close();
+        });
+
+        $result = $this->execute(1);
+
+        $this->assertSame(0, $result);
+
+        $em = self::getContainer()->get('doctrine')->getManager();
+        $this->assertTrue($em->isOpen());
+        $em->clear();
+        $command = $em->find(ScheduledCommand::class, 1);
+        $this->assertSame(0, $command->getLastReturnCode());
+        $this->assertFalse($command->isLocked());
+    }
 }

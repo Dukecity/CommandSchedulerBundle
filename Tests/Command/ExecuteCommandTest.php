@@ -3,6 +3,8 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Liip\TestFixturesBundle\Test\FixturesTrait;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -62,5 +64,28 @@ class ExecuteCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('Start : Dump', $output);
         $this->assertStringContainsString('CommandTestOne:', $output);
         $this->assertStringContainsString('CommandTestFour:', $output);
+    }
+
+    /**
+     * A command locked by another process after scheduler:execute selected it is reported as skipped.
+     */
+    public function testCommandLockedDuringRunIsSkipped(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        // when the first command starts, another scheduler locks "CommandTestFour" (id 4)
+        $connection = $this->em->getConnection();
+        $dispatcher = static::getContainer()->get('event_dispatcher');
+        $dispatcher->addListener(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+            $connection->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 4');
+        });
+
+        $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
+
+        $this->assertStringContainsString('CommandTestFour: SKIPPED (locked by another process)', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+
+        $this->em->clear();
+        $this->assertTrue($this->em->find(ScheduledCommand::class, 4)->isLocked(), 'lock of the other process is kept');
     }
 }
