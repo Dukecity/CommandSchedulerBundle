@@ -27,7 +27,7 @@ class UnlockCommand extends Command
     use InputValueTrait;
 
     private ObjectManager $em;
-    public const DEFAULT_LOCK_TIME = 3600; // 1 hour
+    public const int DEFAULT_LOCK_TIME = 3600; // 1 hour
     private SymfonyStyle $io;
 
     private bool $unlockAll;
@@ -146,7 +146,7 @@ class UnlockCommand extends Command
 
         if ($this->lockTimeout
             && null !== $command->getLastExecution()
-            && $command->getLastExecution() >= (new \DateTime())->sub(
+            && $command->getLastExecution() >= new \DateTime()->sub(
                 new \DateInterval(sprintf('PT%dS', $this->lockTimeout))
             )
         ) {

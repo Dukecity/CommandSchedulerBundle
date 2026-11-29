@@ -56,7 +56,7 @@ class ScheduledCommandRepository extends EntityRepository
         $allCommands = $this->findAll();
         $commands = [];
         $now = new \DateTime();
-        $future = (new \DateTime())->add(new \DateInterval('P2Y'));
+        $future = new \DateTime()->add(new \DateInterval('P2Y'));
         $futureSort = $future->format(\DateTimeInterface::ATOM);
 
         // execution is forced onetimes via isExecuteImmediately
@@ -67,7 +67,7 @@ class ScheduledCommandRepository extends EntityRepository
             }
 
             if ($command->isExecuteImmediately()) {
-                $commands[] = ['order' => (new \DateTime())->format(\DateTimeInterface::ATOM), 'command' => $commands];
+                $commands[] = ['order' => new \DateTime()->format(\DateTimeInterface::ATOM), 'command' => $commands];
             } else {
                 $cron = new CronExpression($command->getCronExpression());
                 try {

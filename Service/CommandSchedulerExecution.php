@@ -26,10 +26,10 @@ use function Symfony\Component\String\u;
 class CommandSchedulerExecution
 {
     /** Return code when the command could not be found, its arguments are invalid or it threw an exception. */
-    public const RESULT_ERROR = -1;
+    public const int RESULT_ERROR = -1;
 
     /** Return code when the command was skipped because it is locked (e.g. running in another process). */
-    public const RESULT_LOCKED = -2;
+    public const int RESULT_LOCKED = -2;
 
     private string $logPath;
     private EntityManagerInterface $em;
