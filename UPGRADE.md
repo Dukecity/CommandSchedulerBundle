@@ -56,6 +56,21 @@ Paths such as `../x.log` or `sub/x.log` are rejected, and the executor only ever
 `getAllowedCommandDetails()` no longer return commands outside the configured
 `excluded_command_namespaces` / `included_command_namespaces`.
 
+## Security: excluded commands are not executed
+
+Commands outside `excluded_commands` / `excluded_command_namespaces` / `included_command_namespaces` are no
+longer only hidden in the UI and API: `scheduler:execute` refuses to run them (also when stored abbreviated,
+e.g. `lint:yam`), logs `ScheduledCommand failed` and stores return code -1. This also applies to records created
+via `scheduler:add`, a custom admin, fixtures or SQL, and to commands excluded after they had been scheduled.
+Check existing records before excluding a command you still want to schedule.
+
+## Translation API: `lang` must be a language code
+
+`/command-scheduler/api/trans_cron_expression/{cronExpression}/{lang}` only accepts a language code with an
+optional region (`en`, `de`, `zh-TW`, `pt_BR`); anything else returns 404.
+
+The `referer` redirect of `execute` and `unlock` is now relative (`Location: /path`) instead of absolute.
+
 ## Security: ping back URLs cannot target private networks
 
 Ping back requests (`pingBackUrl`, `pingBackFailedUrl`) to private/internal addresses (localhost,

@@ -207,7 +207,22 @@ class ListControllerTest extends WebTestCase
 
         $this->submitAction('execute', 1, ['referer' => '/command-scheduler/detail/edit/1']);
 
-        $this->assertResponseRedirects('http://localhost/command-scheduler/detail/edit/1');
+        $this->assertResponseRedirects('/command-scheduler/detail/edit/1');
+        $this->assertSame('/command-scheduler/detail/edit/1', $this->client->getResponse()->headers->get('Location'));
+    }
+
+    /**
+     * The redirect target is relative: a spoofed Host header cannot turn it into an external redirect.
+     */
+    public function testRefererIgnoresSpoofedHostHeader(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $this->client->followRedirects(false);
+        $this->client->setServerParameter('HTTP_HOST', 'evil.com');
+
+        $this->submitAction('execute', 1, ['referer' => '/command-scheduler/list']);
+
+        $this->assertSame('/command-scheduler/list', $this->client->getResponse()->headers->get('Location'));
     }
 
     /**

@@ -6,6 +6,9 @@
 - Security: fix open redirect via the `referer` parameter of the execute/unlock actions
 - Security: fix path traversal in `logFile` (anchored validation + basename at execution)
 - Security: console command details API respects excluded/included namespaces
+- Security: `scheduler:execute` refuses commands outside `excluded_commands` / `excluded_command_namespaces` / `included_command_namespaces` (also when abbreviated), see UPGRADE
+- Security: validate the `lang` parameter of `/command-scheduler/api/trans_cron_expression` (path traversal / file inclusion in the cron translator)
+- Security: the `referer` redirect of the execute/unlock actions is relative and no longer uses the Host header
 - Return 404 instead of 500 for unknown scheduled command ids in list actions
 - Fix `/command-scheduler/monitor` returning 200 when exactly one command failed or is locked
 - Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`

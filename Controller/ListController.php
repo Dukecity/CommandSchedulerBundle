@@ -119,7 +119,7 @@ class ListController extends AbstractBaseController
 
     /**
      * Redirect back to a local path given by "referer", falling back to the list.
-     * Only same-host absolute paths are accepted to prevent open redirects
+     * Only local absolute paths are accepted to prevent open redirects
      * (e.g. "@evil.com", ".evil.com", "//evil.com" or "/\evil.com").
      */
     private function redirectToReferer(Request $request): RedirectResponse
@@ -130,7 +130,8 @@ class ListController extends AbstractBaseController
             && preg_match('#^/(?![/\\\\])#', $referer)
             && !preg_match('/[\x00-\x1f\x7f]/', $referer)
         ) {
-            return $this->redirect($request->getSchemeAndHttpHost().$referer);
+            // relative: never build the target from the (spoofable) Host header
+            return $this->redirect($referer);
         }
 
         return $this->redirectToRoute('dukecity_command_scheduler_list');

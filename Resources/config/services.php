@@ -114,6 +114,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('doctrine'),
                 '%dukecity_command_scheduler.doctrine_manager%',
                 '%dukecity_command_scheduler.scheduled_command_class%',
+                service(CommandParser::class),
             ]
         )
     ;

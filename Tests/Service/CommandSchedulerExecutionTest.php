@@ -9,6 +9,7 @@ use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -114,6 +115,42 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $postEvent = end($this->events);
         $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
         $this->assertInstanceOf(CommandNotFoundException::class, $postEvent->getException());
+    }
+
+    /**
+     * config_test.yml excludes the namespace "scheduler" and the command "lint:yaml".
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function notAllowedCommandProvider(): iterable
+    {
+        yield 'excluded namespace' => ['scheduler:test'];
+        yield 'excluded command' => ['lint:yaml'];
+        yield 'abbreviation of an excluded command' => ['lint:yam'];
+    }
+
+    /**
+     * Excluded commands must not run, even if they got into the database without the GUI.
+     */
+    #[DataProvider('notAllowedCommandProvider')]
+    public function testNotAllowedCommandIsNotExecuted(string $commandName): void
+    {
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command->setCommand($commandName);
+        $command->setArguments('');
+        $this->em->flush();
+
+        $result = $this->execute(1);
+
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $result);
+        $after = $this->reload(1);
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
+        $this->assertFalse($after->isLocked());
+
+        $postEvent = end($this->events);
+        $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
+        $this->assertInstanceOf(\RuntimeException::class, $postEvent->getException());
+        $this->assertStringContainsString('is not allowed', $postEvent->getException()->getMessage());
     }
 
     public function testInvalidArgumentsFailAndAreUnlocked(): void
