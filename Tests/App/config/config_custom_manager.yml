@@ -1,0 +1,72 @@
+# Configuration for integration tests with a non-default entity manager.
+# The scheduler entity lives in the "scheduler" entity manager / connection only;
+# the "default" entity manager uses a separate database without the scheduler table.
+
+twig:
+    paths:
+        '%kernel.project_dir%/Resources/views': DukecityCommandScheduler
+
+framework:
+    translator:      ~
+    assets:
+    secret:          secret
+    test:            true
+    router:          { resource: "%kernel.project_dir%/Tests/App/config/routing_custom_entity.yml" }
+    form:            true
+    csrf_protection: true
+    http_method_override: false
+    session:
+        handler_id: null
+        cookie_secure: auto
+        cookie_samesite: lax
+        storage_factory_id: session.storage.factory.mock_file
+    profiler:
+        enabled: false
+        collect: false
+    property_info:
+        with_constructor_extractor: true
+
+doctrine:
+    dbal:
+        default_connection: default
+        connections:
+            default:
+                driver:  pdo_sqlite
+                charset: UTF8
+                path:    "%kernel.project_dir%/build/test_custom_manager_default.db"
+            scheduler:
+                driver:  pdo_sqlite
+                charset: UTF8
+                path:    "%kernel.project_dir%/build/test_custom_manager_scheduler.db"
+    orm:
+        default_entity_manager: default
+        controller_resolver:
+            auto_mapping: false
+        entity_managers:
+            default:
+                connection: default
+                naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+                # DoctrineBundle 3 would otherwise map every #[ORM\Entity] on each manager without mappings
+                auto_discover_entities: false
+                # intentionally no mapping of the scheduler entity
+            scheduler:
+                connection: scheduler
+                naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+                auto_discover_entities: false
+                # no explicit mapping: the bundle registers its entity for the configured doctrine_manager
+
+dukecity_command_scheduler:
+    doctrine_manager: scheduler
+    lock_timeout: 300
+    excluded_command_namespaces:
+        - scheduler
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: true
+
+    Dukecity\CommandSchedulerBundle\Fixtures\ORM\:
+        resource: '../../../Fixtures/ORM/*'
+        tags: ['doctrine.fixture.orm']

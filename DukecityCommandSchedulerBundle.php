@@ -22,7 +22,9 @@ class DukecityCommandSchedulerBundle extends Bundle
         {
             $namespaces = ['Dukecity\CommandSchedulerBundle\Entity'];
             $directories = [realpath(__DIR__.'/Entity')];
-            $managerParameters = [];
+            // register the mapping for the entity manager configured with "doctrine_manager"
+            // (DoctrineOrmMappingsPass falls back to doctrine.default_entity_manager)
+            $managerParameters = ['dukecity_command_scheduler.doctrine_manager'];
             $enabledParameter = false;
 
             $driver = new Definition(AttributeDriver::class, [$directories]);
