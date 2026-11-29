@@ -1,0 +1,7 @@
+dukecity_command_scheduler:
+    excluded_command_namespaces:
+        - scheduler
+    included_command_namespaces: []
+    excluded_commands:
+        - cache:clear
+        - doctrine:schema:drop

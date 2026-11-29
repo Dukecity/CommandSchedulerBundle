@@ -51,6 +51,8 @@ dukecity_command_scheduler:
     lock_timeout: 300
     excluded_command_namespaces:
         - scheduler
+    excluded_commands:
+        - lint:yaml
 
 services:
     _defaults:

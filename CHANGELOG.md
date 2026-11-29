@@ -26,6 +26,7 @@
 - `scheduler:monitor --dump` shows the mail subject built from `monitor_mail_subject`
 - Fix: monitoring notification crashed for commands that never ran
 - Code quality: remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 1 finding)
+- Add option `excluded_commands` to hide single commands in the UI and API (combinable with the namespace options)
 - Add command `scheduler:disable` to disable one or all scheduled commands
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4

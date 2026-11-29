@@ -196,4 +196,36 @@ class CommandParserTest extends WebTestCase
         $this->expectException(CommandNotFoundException::class);
         $this->commandParser->getCommandDetails(["debug:container"]);
     }
+
+    /**
+     * Single commands can be hidden, alone or combined with namespace filters.
+     */
+    public function testExcludedCommands(): void
+    {
+        $this->commandParser->setIncludedNamespaces([]);
+        $this->commandParser->setExcludedNamespaces([]);
+        $this->commandParser->setExcludedCommands(["cache:clear", "about"]);
+
+        $this->assertFalse($this->commandParser->isCommandAllowed("cache:clear"));
+        $this->assertFalse($this->commandParser->isCommandAllowed("about"));
+        $this->assertTrue($this->commandParser->isCommandAllowed("cache:warmup"));
+
+        $commands = $this->commandParser->getCommands();
+        $this->assertArrayNotHasKey("about", $commands);
+        $this->assertArrayNotHasKey("cache:clear", $commands["cache"]);
+        $this->assertArrayHasKey("cache:warmup", $commands["cache"]);
+
+        $details = $this->commandParser->getAllowedCommandDetails();
+        $this->assertArrayNotHasKey("cache:clear", $details);
+        $this->assertArrayHasKey("cache:warmup", $details);
+
+        # combined with included namespaces
+        $this->commandParser->setIncludedNamespaces(["cache"]);
+        $commands = $this->commandParser->getCommands();
+        $this->assertSame(["cache"], array_keys($commands));
+        $this->assertArrayNotHasKey("cache:clear", $commands["cache"]);
+
+        $this->expectException(CommandNotFoundException::class);
+        $this->commandParser->getCommandDetails(["cache:clear"]);
+    }
 }

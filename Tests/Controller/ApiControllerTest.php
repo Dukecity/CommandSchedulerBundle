@@ -218,6 +218,28 @@ class ApiControllerTest extends WebTestCase
         $this->assertArrayNotHasKey('scheduler:execute', $commands);
     }
 
+    /**
+     * Excluded commands (config_test.yml: "lint:yaml") are hidden from the API, the rest of the namespace is not.
+     */
+    public function testConsoleCommandsRespectExcludedCommands(): void
+    {
+        $this->client->request('GET', '/command-scheduler/api/console_commands');
+        self::assertResponseIsSuccessful();
+        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayHasKey('lint', $commands);
+        $this->assertArrayNotHasKey('lint:yaml', $commands['lint']);
+        $this->assertArrayHasKey('lint:twig', $commands['lint']);
+
+        $this->client->request('GET', '/command-scheduler/api/console_commands_details/about,lint:yaml');
+        self::assertResponseIsSuccessful();
+        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayHasKey('about', $commands);
+        $this->assertArrayNotHasKey('lint:yaml', $commands);
+
+        $this->client->request('GET', '/command-scheduler/api/console_commands_details/lint:yaml');
+        self::assertResponseStatusCodeSame(417);
+    }
+
     public function testTranslateInvalidCronExpression(): void
     {
         $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/not-a-cron/en');
