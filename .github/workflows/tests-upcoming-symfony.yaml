@@ -3,22 +3,32 @@ name: "Tests - Upcoming Symfony version"
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   fail-fast: true
 
 jobs:
   tests:
     runs-on: 'ubuntu-latest'
+    timeout-minutes: 30
     continue-on-error: true
     strategy:
       matrix:
         symfony-version: ['8.3.x@dev']
     steps:
       - name: 'Checkout code'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: 'Install PHP with extensions'
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           coverage: none
           php-version: '8.6'
