@@ -212,7 +212,7 @@ class CustomEntityIntegrationTest extends WebTestCase
         // Verify redirect to list with new entry
         $this->assertEquals(
             1,
-            $crawler->filterXPath('//a[contains(@href, "/command-scheduler/action/toggle/")]')->count()
+            $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count()
         );
 
         // Verify entity is correct type in database

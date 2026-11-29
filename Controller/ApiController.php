@@ -51,24 +51,30 @@ class ApiController extends AbstractBaseController
 
     /**
      * @param ScheduledCommandInterface[] $commands
+     * @param bool $withDetails include ARGUMENTS and LOGFILE (may contain secrets / internal paths)
      * @return array<string, mixed>
      * @throws \Exception
      */
-    private function getCommandsAsArray(array $commands): array
+    private function getCommandsAsArray(array $commands, bool $withDetails = true): array
     {
         $jsonArray = [];
 
         foreach ($commands as $command) {
-            $jsonArray[$command->getName()] = [
+            $data = [
                 'NAME' => $command->getName(),
                 'COMMAND' => $command->getCommand(),
-                'ARGUMENTS' => $command->getArguments(),
                 'LAST_RETURN_CODE' => $command->getLastReturnCode(),
                 'B_LOCKED' => $command->getLocked(),
                 'DH_LAST_EXECUTION' => $command->getLastExecution(),
                 'DH_NEXT_EXECUTION' => $command->getNextRunDate(),
-                'LOGFILE' => $command->getLogFile(),
             ];
+
+            if ($withDetails) {
+                $data['ARGUMENTS'] = $command->getArguments();
+                $data['LOGFILE'] = $command->getLogFile();
+            }
+
+            $jsonArray[$command->getName()] = $data;
         }
 
         return $jsonArray;
@@ -142,9 +148,10 @@ class ApiController extends AbstractBaseController
     {
         $failedCommands = $this->queryService->findFailedAndTimeoutCommands($this->lockTimeout);
 
-        $jsonArray = $this->getCommandsAsArray($failedCommands);
+        // the monitor endpoint is often exposed to external uptime checks: don't leak arguments / log paths
+        $jsonArray = $this->getCommandsAsArray($failedCommands, false);
 
-        if (count($failedCommands) > 1) {
+        if (count($failedCommands) > 0) {
             $this->logger->debug(
                 'MonitorCommand found locked or timed out commands',
                 ['amount' => count($failedCommands)]

@@ -218,4 +218,37 @@ class BaseScheduledCommandTest extends WebTestCase
 
         $this->assertSame('test-name', $entity->getName());
     }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function logFileProvider(): iterable
+    {
+        yield 'simple' => ['one.log', true];
+        yield 'dash underscore digits' => ['my-file_2.log', true];
+        yield 'umlaut' => ['grüße.log', true];
+        yield 'dotted' => ['app.cron.log', true];
+        yield 'only extension' => ['.log', false];
+        yield 'no log extension' => ['file.php', false];
+        yield 'parent traversal' => ['../../public/x.log', false];
+        yield 'traversal after .log' => ['a.log/../../x', false];
+        yield 'sub directory' => ['sub/x.log', false];
+        yield 'windows separator' => ['..\\x.log', false];
+        yield 'absolute' => ['/etc/x.log', false];
+        yield 'trailing newline' => ["a.log\n", false];
+    }
+
+    /**
+     * logFile must be a plain file name so command output cannot be written outside the log directory.
+     */
+    #[DataProvider('logFileProvider')]
+    public function testLogFileValidation(string $logFile, bool $valid): void
+    {
+        $validator = self::getContainer()->get('validator');
+        $this->entity->setLogFile($logFile);
+
+        $violations = $validator->validateProperty($this->entity, 'logFile');
+
+        $this->assertSame($valid, 0 === count($violations), sprintf('logFile "%s"', $logFile));
+    }
 }

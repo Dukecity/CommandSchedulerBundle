@@ -31,16 +31,24 @@ return static function (RoutingConfigurator $routingConfigurator): void {
             ]);
 
     $routingConfigurator->add('dukecity_command_scheduler_action_toggle', '/command-scheduler/action/toggle/{id}')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::toggleAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::toggleAction'])
+        ->requirements(['id' => '\d+'])
+        ->methods(['POST']);
 
     $routingConfigurator->add('dukecity_command_scheduler_action_remove', '/command-scheduler/action/remove/{id}')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::removeAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::removeAction'])
+        ->requirements(['id' => '\d+'])
+        ->methods(['POST']);
 
     $routingConfigurator->add('dukecity_command_scheduler_action_execute', '/command-scheduler/action/execute/{id}')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::executeAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::executeAction'])
+        ->requirements(['id' => '\d+'])
+        ->methods(['POST']);
 
     $routingConfigurator->add('dukecity_command_scheduler_action_unlock', '/command-scheduler/action/unlock/{id}')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::unlockAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::unlockAction'])
+        ->requirements(['id' => '\d+'])
+        ->methods(['POST']);
 
     $routingConfigurator->add('dukecity_command_scheduler_detail_edit', '/command-scheduler/detail/edit/{id}')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit']);

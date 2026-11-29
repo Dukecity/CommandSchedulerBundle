@@ -4,14 +4,16 @@ input[type="checkbox"], input[type="radio"] {
   height: 20px;
 }
 
-#dukecity .action-container a {
+#dukecity .action-container a,
+#dukecity .action-container button {
   display: inline-block;
   width: 24px;
   margin-left: 2px;
   margin-right: 2px;
 }
 
-#dukecity .action-container a i {
+#dukecity .action-container a i,
+#dukecity .action-container button i {
 font-size: 1.4rem;
 }
 

@@ -6,6 +6,7 @@
 {% endblock title %}
 
 {% block content %}
+{% set csrfToken = csrf_token('dukecity_command_scheduler_action') %}
 
 <div class="card">
     <div class="card-header">{{ 'list.title'|trans }}</div>
@@ -33,15 +34,17 @@
         {% for command in scheduledCommands %}
             <tr {% if command.disabled == true %}class="text-muted" {% endif %}>
                 <td {% if command.disabled == false %}data-search="active" data-order="0"{% else %}data-search="deactivate" data-order="1"{% endif %}>
-                    <a href="{{ path('dukecity_command_scheduler_action_toggle', {'id': command.id}) }}"
-                       onclick="return confirm('{{ "action.disable"|trans }}')"
-                    >
-                    {% if command.disabled == true %}
-                        <i class="bi bi-power text-danger" title="Activate command"></i>
-                    {% else %}
-                        <i class="bi bi-power text-success" title="Deactivate command"></i>
-                    {% endif %}
-                    </a>
+                    <form method="post" action="{{ path('dukecity_command_scheduler_action_toggle', {'id': command.id}) }}"
+                          class="d-inline" onsubmit="return confirm('{{ "action.disable"|trans|e('js') }}')">
+                        <input type="hidden" name="_token" value="{{ csrfToken }}">
+                        <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
+                        {% if command.disabled == true %}
+                            <i class="bi bi-power text-danger" title="Activate command"></i>
+                        {% else %}
+                            <i class="bi bi-power text-success" title="Deactivate command"></i>
+                        {% endif %}
+                        </button>
+                    </form>
                 </td>
                 <td data-search="{{ command.name }}" data-order="{{ command.name }}">
                     <span style="font-size:14px;" {% if command.disabled == false %}
@@ -92,27 +95,33 @@
                 </td>
                 <td style="min-width: 150px;" class="action-container text-right">
                     {% if command.locked == true %}
-                        <a href="{{ path('dukecity_command_scheduler_action_unlock', {'id': command.id}) }}"
-                           onclick="return confirm('{{ "action.unlock"|trans }}')"
-                           >
-                            <i class="bi bi-lock-fill text-danger" title="{{ "action.unlock"|trans }}"></i>
-                        </a>
+                        <form method="post" action="{{ path('dukecity_command_scheduler_action_unlock', {'id': command.id}) }}"
+                              class="d-inline" onsubmit="return confirm('{{ "action.unlock"|trans|e('js') }}')">
+                            <input type="hidden" name="_token" value="{{ csrfToken }}">
+                            <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
+                                <i class="bi bi-lock-fill text-danger" title="{{ "action.unlock"|trans }}"></i>
+                            </button>
+                        </form>
                     {% else %}
                        <div style="display: inline-block;"> </div>
                     {% endif %}
                     <a href="{{ path('dukecity_command_scheduler_detail_edit', {'id': command.id}) }}" >
                         <i class="bi bi-pencil-square" title="{{ "action.edit"|trans }}"></i>
                     </a>
-                    <a href="{{ path('dukecity_command_scheduler_action_remove', {'id': command.id}) }}"
-                       onclick="return confirm('{{ "confirm.delete"|trans }}')"
-                     >
-                        <i class="bi bi-trash-fill text-danger" title="{{ "action.delete"|trans }}"></i>
-                    </a>
-                    <a href="{{ path('dukecity_command_scheduler_action_execute', {'id': command.id}) }}"
-                       onclick="return confirm('{{ "confirm.execute"|trans }}')"
-                    >
-                        <i class="bi bi-file-play text-{% if command.executeImmediately == true %}muted{% else %}success{% endif %}" title="{{ "action.execute"|trans }}"></i>
-                    </a>
+                    <form method="post" action="{{ path('dukecity_command_scheduler_action_remove', {'id': command.id}) }}"
+                          class="d-inline" onsubmit="return confirm('{{ "confirm.delete"|trans|e('js') }}')">
+                        <input type="hidden" name="_token" value="{{ csrfToken }}">
+                        <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
+                            <i class="bi bi-trash-fill text-danger" title="{{ "action.delete"|trans }}"></i>
+                        </button>
+                    </form>
+                    <form method="post" action="{{ path('dukecity_command_scheduler_action_execute', {'id': command.id}) }}"
+                          class="d-inline" onsubmit="return confirm('{{ "confirm.execute"|trans|e('js') }}')">
+                        <input type="hidden" name="_token" value="{{ csrfToken }}">
+                        <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
+                            <i class="bi bi-file-play text-{% if command.executeImmediately == true %}muted{% else %}success{% endif %}" title="{{ "action.execute"|trans }}"></i>
+                        </button>
+                    </form>
                 </td>
             </tr>
         {% endfor %}
@@ -128,6 +137,20 @@
 
 
 {% block javascript %}
+// CSV/formula injection: prefix cells that a spreadsheet would interpret as a formula
+function dukecityCsvSafe(data)
+{
+    // DOMParser does not execute scripts, unlike assigning innerHTML of a live element
+    var text = new DOMParser().parseFromString(String(data), 'text/html').body.textContent.trim();
+
+    // plain numbers (e.g. a negative priority) stay untouched
+    if (/^-?\d+(\.\d+)?$/.test(text)) {
+        return text;
+    }
+
+    return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
+}
+
 document.addEventListener("DOMContentLoaded", function ()
 {
     var tableDuketownCronjobs = new DataTable('#duketown-cronjobs', {
@@ -135,7 +158,15 @@ document.addEventListener("DOMContentLoaded", function ()
         dom: 'Bfrtip',
         buttons: [
             'colvis',
-            'csv',
+            {
+                extend: 'csv',
+                exportOptions: {
+                    format: {
+                        body: function (data) { return dukecityCsvSafe(data); },
+                        header: function (data) { return dukecityCsvSafe(data); }
+                    }
+                }
+            },
             //'print',
             //'excel',
         ],

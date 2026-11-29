@@ -62,6 +62,9 @@ Add this line to your security config.
 
     - { path: ^/command-scheduler, role: ROLE_ADMIN } 
 
+The list actions (toggle, remove, execute, unlock) are protected against CSRF and need
+`symfony/security-csrf` with `framework.csrf_protection: true`.
+
 Check new URL /command-scheduler/list
 
 ## Features and Changelog
