@@ -2,10 +2,15 @@
 
 namespace App\Controller\Admin;
 
+use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Form\Type\CommandChoiceType;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
+use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
@@ -14,19 +19,36 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
-use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\UrlField;
+use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * @link https://symfony.com/doc/current/bundles/EasyAdminBundle/actions.html
- * @link https://github.com/Dukecity/CommandSchedulerBundle/wiki/Integrations
+ * EasyAdmin CRUD controller for scheduled commands.
+ *
+ * The custom actions (execute, unlock, enable/disable) change state, so every action URL carries a
+ * CSRF token that is validated before anything is changed (same protection as the bundle's own list).
+ *
+ * If you use a custom entity, replace ScheduledCommand::class in getEntityFqcn().
+ *
+ * @link https://symfony.com/bundles/EasyAdminBundle/current/actions.html
  */
 #[IsGranted('ROLE_ADMIN')]
 class ScheduledCommandCrudController extends AbstractCrudController
 {
-    public function __construct(private CommandParser $commandParser)
-    {
+    private const CSRF_TOKEN_ID = 'easyadmin_scheduled_command_action';
+
+    public function __construct(
+        private readonly CommandParser $commandParser,
+        private readonly AdminUrlGenerator $adminUrlGenerator,
+        private readonly CsrfTokenManagerInterface $csrfTokenManager,
+        private readonly EntityManagerInterface $entityManager,
+    ) {
     }
 
     public static function getEntityFqcn(): string
@@ -37,58 +59,87 @@ class ScheduledCommandCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->setEntityLabelInSingular('ScheduledCommand')
-            ->setEntityLabelInPlural('ScheduledCommands')
-            ->setSearchFields(['name', 'command']);
+            ->setEntityLabelInSingular('Scheduled command')
+            ->setEntityLabelInPlural('Scheduled commands')
+            ->setSearchFields(['name', 'command', 'arguments'])
+            ->setDefaultSort(['priority' => 'DESC', 'name' => 'ASC']);
+    }
+
+    public function configureActions(Actions $actions): Actions
+    {
+        $execute = Action::new('executeCommand', 'Execute', 'fa fa-play')
+            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('executeCommand', $command));
+
+        $unlock = Action::new('unlockCommand', 'Unlock', 'fa fa-unlock')
+            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('unlockCommand', $command))
+            ->displayIf(static fn (ScheduledCommandInterface $command): bool => (bool) $command->isLocked());
+
+        $toggle = Action::new('toggleCommand', 'Enable / disable', 'fa fa-power-off')
+            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('toggleCommand', $command));
+
+        // Optional: if your EasyAdmin version provides Action::renderAsForm(), call it on the actions
+        // above to send them as POST instead of GET. The CSRF check below works either way.
+
+        return $actions
+            ->add(Crud::PAGE_INDEX, $execute)
+            ->add(Crud::PAGE_INDEX, $unlock)
+            ->add(Crud::PAGE_INDEX, $toggle)
+            ->add(Crud::PAGE_DETAIL, $execute)
+            ->add(Crud::PAGE_DETAIL, $unlock)
+            ->add(Crud::PAGE_DETAIL, $toggle);
     }
 
     public function configureFields(string $pageName): iterable
     {
-        # translation_domain: 'DukecityCommandScheduler'
-        #$translationDomain = $context->getI18n()->setTranslationDomain();
-        $id = IdField::new('id', 'ID')->hideOnForm()->setSortable(false)->hideOnIndex();
+        $id = IdField::new('id', 'ID')->hideOnForm();
         $name = TextField::new('name');
 
-        # EasyAdmin3 could not handle multidimensional Arrays ;(
+        // EasyAdmin cannot render the namespaced (multidimensional) command list, so flatten it.
+        // Only commands from the allowed namespaces (excluded/included_command_namespaces) are offered.
         $command = ChoiceField::new('command')
-            #->setChoices($this->commandParser->getCommands())
             ->setChoices($this->commandParser->reduceNamespacedCommands($this->commandParser->getCommands()))
-            ->setFormType(CommandChoiceType::class)
-        ;
+            ->setFormType(CommandChoiceType::class);
 
         $arguments = TextField::new('arguments');
         $cronExpression = TextField::new('cronExpression');
-
-        $logFile = TextField::new('logFile');
+        $logFile = TextField::new('logFile')
+            ->setHelp('Plain file name ending with ".log", stored in the log directory (e.g. "my-command.log").');
         $priority = IntegerField::new('priority');
-        $lastExecution = DateTimeField::new('lastExecution');
+        $lastExecution = DateTimeField::new('lastExecution')->setFormat('short', 'short');
         $lastReturnCode = IntegerField::new('lastReturnCode');
-        $disabled = BooleanField::new('disabled');
-        $locked = BooleanField::new('locked');
+        $disabled = BooleanField::new('disabled')->renderAsSwitch(false);
+        $locked = BooleanField::new('locked')->renderAsSwitch(false);
         $executeImmediately = BooleanField::new('executeImmediately');
-        #$description = TextareaField::new('description');
-        #$createdAt = DateTimeField::new('createdAt');
+        $pingBackUrl = UrlField::new('pingBackUrl');
+        $pingBackFailedUrl = UrlField::new('pingBackFailedUrl');
+        $notes = TextareaField::new('notes');
 
-        # LISTING
         if (Crud::PAGE_INDEX === $pageName) {
             return [
-                $id,
+                $id->hideOnIndex(),
                 $name,
                 $disabled,
                 $command,
                 $arguments,
                 $cronExpression,
                 $priority,
-                $lastExecution->setFormat('short', 'short'),
+                $lastExecution,
                 $lastReturnCode,
-                $locked
+                $locked,
             ];
         }
 
-        # CREATE/EDIT
+        if (Crud::PAGE_DETAIL === $pageName) {
+            return [
+                $id, $name, $command, $arguments, $cronExpression, $priority, $logFile,
+                $disabled, $locked, $executeImmediately, $lastExecution, $lastReturnCode,
+                $pingBackUrl, $pingBackFailedUrl, $notes,
+            ];
+        }
+
+        // NEW / EDIT: the entity's validation constraints (cron expression, log file name, URLs) apply here too
         return [
-            FormField::addPanel('Basic information'),
-            $id,
+            FormField::addPanel('Command'),
             $name,
             $command,
             $arguments,
@@ -96,7 +147,82 @@ class ScheduledCommandCrudController extends AbstractCrudController
             $priority,
             $logFile,
             $disabled,
-            $executeImmediately
+            $executeImmediately,
+            FormField::addPanel('Monitoring'),
+            $pingBackUrl,
+            $pingBackFailedUrl,
+            $notes,
         ];
+    }
+
+    public function executeCommand(AdminContext $context): RedirectResponse
+    {
+        $command = $this->getCommandWithValidToken($context);
+        $command->setExecuteImmediately(true);
+        $this->entityManager->flush();
+
+        $this->addFlash('success', sprintf('Command "%s" will be executed during the next scheduler run.', $command->getName()));
+
+        return $this->redirectToIndex();
+    }
+
+    public function unlockCommand(AdminContext $context): RedirectResponse
+    {
+        $command = $this->getCommandWithValidToken($context);
+        $command->setLocked(false);
+        $this->entityManager->flush();
+
+        $this->addFlash('success', sprintf('Command "%s" unlocked.', $command->getName()));
+
+        return $this->redirectToIndex();
+    }
+
+    public function toggleCommand(AdminContext $context): RedirectResponse
+    {
+        $command = $this->getCommandWithValidToken($context);
+        $command->setDisabled(!$command->isDisabled());
+        $this->entityManager->flush();
+
+        $this->addFlash('success', sprintf('Command "%s" %s.', $command->getName(), $command->isDisabled() ? 'disabled' : 'enabled'));
+
+        return $this->redirectToIndex();
+    }
+
+    /**
+     * URL of a custom CRUD action, including a CSRF token.
+     */
+    private function actionUrl(string $action, ScheduledCommandInterface $command): string
+    {
+        return $this->adminUrlGenerator
+            ->setController(self::class)
+            ->setAction($action)
+            ->setEntityId($command->getId())
+            ->set('_token', $this->csrfTokenManager->getToken(self::CSRF_TOKEN_ID)->getValue())
+            ->generateUrl();
+    }
+
+    private function getCommandWithValidToken(AdminContext $context): ScheduledCommandInterface
+    {
+        $request = $context->getRequest();
+        $token = (string) ($request->request->get('_token') ?? $request->query->get('_token'));
+
+        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $token)) {
+            throw new AccessDeniedHttpException('Invalid CSRF token.');
+        }
+
+        $command = $context->getEntity()->getInstance();
+
+        if (!$command instanceof ScheduledCommandInterface) {
+            throw new NotFoundHttpException('Scheduled command not found.');
+        }
+
+        return $command;
+    }
+
+    private function redirectToIndex(): RedirectResponse
+    {
+        return $this->redirect(
+            $this->adminUrlGenerator->setController(self::class)->setAction(Action::INDEX)->unset('_token')->unset('entityId')->generateUrl()
+        );
     }
 }

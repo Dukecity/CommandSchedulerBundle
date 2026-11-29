@@ -1,49 +1,56 @@
 # EasyAdmin integration
 
-If you want to manage your scheduled commands via [EasyAdmin](https://github.com/EasyCorp/EasyAdminBundle) here is a configuration template that you can copy/paste and change to your needs.
+If you want to manage your scheduled commands via [EasyAdmin](https://github.com/EasyCorp/EasyAdminBundle),
+use the CRUD controller template [ScheduledCommandCrudController.php](ScheduledCommandCrudController.php)
+and adapt it to your needs.
 
-## EasyAdmin v.3
+## Installation
 
-This Version uses .php-Files for configuration. 
-Copy the file "ScheduledCommandCrudController.php" to the /Controller/ Folder of your EasyAdmin-Installation.
+1. Copy `ScheduledCommandCrudController.php` to `src/Controller/Admin/` of your application.
+2. If you use a [custom entity](../../../../README.md), return your class from `getEntityFqcn()`.
+3. Link it in your dashboard controller:
 
+```php
+use App\Controller\Admin\ScheduledCommandCrudController;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
 
-## EasyAdmin v.2
-
-This Version uses .yaml-Files for configuration
-
-```yaml
-easy_admin:
-  entities:
-    Cron:
-      translation_domain: 'JMoseCommandScheduler'
-      label: 'list.title'
-      class: JMose\CommandSchedulerBundle\Entity\ScheduledCommand
-      list:
-        title: "list.title"
-        fields:
-          - { property: 'id', label: 'ID' }
-          - { property: 'name', label: 'detail.name' }
-          - { property: 'command', label: 'detail.command' }
-          - { property: 'arguments', label: 'detail.arguments' }
-          - { property: 'lastExecution', label: 'detail.lastExecution' }
-          - { property: 'lastReturncode', label: 'detail.lastReturnCode' }
-          - { property: 'locked', label: 'detail.locked', type: boolean}
-          - { property: 'priority', label: 'detail.priority' }
-          - { property: 'disabled', label: 'detail.disabled' }
-        actions:
-          - { name: 'jmose_command_scheduler_action_execute', type: 'route', label: 'action.execute' }
-          - { name: 'jmose_command_scheduler_action_unlock', type: 'route', label: 'action.unlock' }
-      form:
-        fields:
-          - { property: 'name', label: 'detail.name' }
-          - { property: 'command', label: 'detail.command', type: 'JMose\CommandSchedulerBundle\Form\Type\CommandChoiceType' }
-          - { property: 'arguments', label: 'detail.arguments' }
-          - { property: 'cronExpression', label: 'detail.cronExpression' }
-          - { property: 'priority', label: 'detail.priority' }
-          - { property: 'disabled', label: 'detail.disabled' }
-          - { property: 'logFile', label: 'detail.logFile' }
-      new:
-        fields:
-          - { property: 'executeImmediately', label: 'detail.executeImmediately' }
+public function configureMenuItems(): iterable
+{
+    // ...
+    yield MenuItem::linkToCrud('Scheduled commands', 'fa fa-clock', ScheduledCommand::class)
+        ->setController(ScheduledCommandCrudController::class);
+}
 ```
+
+## Actions
+
+Besides the default CRUD actions (new, edit, delete, detail) the template adds:
+
+| Action             | Effect                                                         | Shown            |
+|--------------------|----------------------------------------------------------------|------------------|
+| `executeCommand`   | Marks the command to run on the next `scheduler:execute` run   | always           |
+| `unlockCommand`    | Removes the lock of a command (e.g. after a crash)             | only if locked   |
+| `toggleCommand`    | Enables / disables the command                                 | always           |
+
+## Security
+
+- The controller is restricted with `#[IsGranted('ROLE_ADMIN')]`. Adjust the role to your needs.
+- **CSRF:** the custom actions change state. Each action URL carries a CSRF token
+  (`easyadmin_scheduled_command_action`), validated before anything changes. This requires
+  `symfony/security-csrf` and `framework.csrf_protection: true`, the same as the bundle's own UI.
+  Don't replace these actions with plain `linkToRoute()` links to the bundle routes
+  (`dukecity_command_scheduler_action_*`). Those routes are POST-only and expect the bundle's own CSRF token.
+- Forms created through EasyAdmin use the entity's validation constraints: cron expression, log file name
+  (a plain `*.log` file name) and ping back URLs.
+- Only commands of the allowed namespaces (`excluded_command_namespaces` / `included_command_namespaces`) are
+  offered in the command choice.
+- Keep protecting the bundle's own routes (`^/command-scheduler`) in `access_control`, even if you only use
+  EasyAdmin. They are still registered.
+
+## Upgrading from older templates
+
+Older versions of this guide had an EasyAdmin 2 YAML configuration with
+`jmose_command_scheduler_action_execute` / `..._unlock` route actions. These routes no longer exist, and the
+bundle's action routes are now POST-only with CSRF protection, so plain links to them stop working.
+Use the CRUD controller template above instead.

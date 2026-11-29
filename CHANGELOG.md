@@ -12,6 +12,7 @@
 - Security: `/command-scheduler/monitor` no longer exposes `ARGUMENTS` and `LOGFILE`
 - Security: neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
 - Fix wrong argument order (http client / notifier) when wiring `SchedulerCommandSubscriber`
+- Docs: rewrite the EasyAdmin integration (CSRF-protected execute/unlock/toggle actions, drop EasyAdmin 2 YAML)
 - Add command `scheduler:disable` to disable one or all scheduled commands
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4
