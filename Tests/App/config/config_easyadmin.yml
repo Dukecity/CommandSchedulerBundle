@@ -1,0 +1,40 @@
+# Base test configuration + EasyAdmin + security, for Tests/Integration/EasyAdminIntegrationTest.php
+
+imports:
+    - { resource: config_test.yml }
+
+parameters:
+    database_path: "%kernel.project_dir%/build/test_easyadmin.db"
+
+framework:
+    router: { resource: "%kernel.project_dir%/Tests/App/config/routing_easyadmin.yml" }
+
+# as configured by the symfony/ux-twig-component Flex recipe
+twig_component:
+    anonymous_template_directory: 'components/'
+
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\InMemoryUser: plaintext
+    providers:
+        in_memory:
+            memory:
+                users:
+                    admin: { password: admin, roles: [ROLE_ADMIN] }
+                    user: { password: user, roles: [ROLE_USER] }
+    firewalls:
+        main:
+            lazy: true
+            provider: in_memory
+            http_basic: ~
+            logout:
+                path: /logout
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # the documented template, exactly as users copy it
+    App\Controller\Admin\ScheduledCommandCrudController: ~
+    App\Tests\App\EasyAdmin\DashboardController: ~

@@ -44,6 +44,7 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "easycorp/easyadmin-bundle": "^4.29.18",
         "liip/test-fixtures-bundle": "^3.7",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5.48 || ^12.5.6 || ^13.0.1",
@@ -57,6 +58,7 @@
         "symfony/notifier": "^7.4 || ^8.0",
         "symfony/phpunit-bridge": "^7.4 || ^8.0",
         "symfony/process": "^7.4 || ^8.0",
+        "symfony/security-bundle": "^7.4 || ^8.0",
         "symfony/var-dumper": "^7.4 || ^8.0"
     },
     "suggest": {
@@ -74,7 +76,10 @@
     "autoload-dev": {
         "psr-4": {
             "App\\Tests\\": "Tests/"
-        }
+        },
+        "classmap": [
+            "Resources/doc/integrations/easyadmin/"
+        ]
     },
     "scripts": {
         "phpstan": "phpstan analyse --memory-limit=2048M"

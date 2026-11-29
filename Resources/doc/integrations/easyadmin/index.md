@@ -4,6 +4,11 @@ If you want to manage your scheduled commands via [EasyAdmin](https://github.com
 use the CRUD controller template [ScheduledCommandCrudController.php](ScheduledCommandCrudController.php)
 and adapt it to your needs.
 
+The template requires **EasyAdmin 4.29** (tested with 4.29.18 and newer) and is tested with pretty URLs, the default of
+new EasyAdmin applications. With the legacy query string URLs the `#[AdminRoute]` attributes (and so the POST-only
+restriction) don't apply, but the CSRF check still does.
+It is covered by the bundle's test suite (`Tests/Integration/EasyAdminIntegrationTest.php`).
+
 ## Installation
 
 1. Copy `ScheduledCommandCrudController.php` to `src/Controller/Admin/` of your application.
@@ -12,14 +17,12 @@ and adapt it to your needs.
 
 ```php
 use App\Controller\Admin\ScheduledCommandCrudController;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
 
 public function configureMenuItems(): iterable
 {
     // ...
-    yield MenuItem::linkToCrud('Scheduled commands', 'fa fa-clock', ScheduledCommand::class)
-        ->setController(ScheduledCommandCrudController::class);
+    yield MenuItem::linkTo(ScheduledCommandCrudController::class, 'Scheduled commands', 'fa fa-clock');
 }
 ```
 
@@ -36,6 +39,8 @@ Besides the default CRUD actions (new, edit, delete, detail) the template adds:
 ## Security
 
 - The controller is restricted with `#[IsGranted('ROLE_ADMIN')]`. Adjust the role to your needs.
+- **POST only:** the custom actions are rendered as forms (`renderAsForm()`) and their routes
+  (`#[AdminRoute(..., options: ['methods' => ['POST']])]`) only accept POST (pretty URLs).
 - **CSRF:** the custom actions change state. Each action URL carries a CSRF token
   (`easyadmin_scheduled_command_action`), validated before anything changes. This requires
   `symfony/security-csrf` and `framework.csrf_protection: true`, the same as the bundle's own UI.

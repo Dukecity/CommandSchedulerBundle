@@ -7,6 +7,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Form\Type\CommandChoiceType;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
+use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -31,8 +32,11 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * EasyAdmin CRUD controller for scheduled commands.
  *
- * The custom actions (execute, unlock, enable/disable) change state, so every action URL carries a
- * CSRF token that is validated before anything is changed (same protection as the bundle's own list).
+ * The custom actions (execute, unlock, enable/disable) change state: they are sent as POST forms
+ * (renderAsForm() + #[AdminRoute] restricted to POST) and every action URL carries a CSRF token that
+ * is validated before anything is changed (same protection as the bundle's own list).
+ *
+ * Requires EasyAdmin 4.29 (tested with >= 4.29.18); #[AdminRoute] on custom actions is needed with pretty URLs.
  *
  * If you use a custom entity, replace ScheduledCommand::class in getEntityFqcn().
  *
@@ -68,17 +72,17 @@ class ScheduledCommandCrudController extends AbstractCrudController
     public function configureActions(Actions $actions): Actions
     {
         $execute = Action::new('executeCommand', 'Execute', 'fa fa-play')
-            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('executeCommand', $command));
+            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('executeCommand', $command))
+            ->renderAsForm();
 
         $unlock = Action::new('unlockCommand', 'Unlock', 'fa fa-unlock')
             ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('unlockCommand', $command))
-            ->displayIf(static fn (ScheduledCommandInterface $command): bool => (bool) $command->isLocked());
+            ->displayIf(static fn (ScheduledCommandInterface $command): bool => (bool) $command->isLocked())
+            ->renderAsForm();
 
         $toggle = Action::new('toggleCommand', 'Enable / disable', 'fa fa-power-off')
-            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('toggleCommand', $command));
-
-        // Optional: if your EasyAdmin version provides Action::renderAsForm(), call it on the actions
-        // above to send them as POST instead of GET. The CSRF check below works either way.
+            ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('toggleCommand', $command))
+            ->renderAsForm();
 
         return $actions
             ->add(Crud::PAGE_INDEX, $execute)
@@ -92,19 +96,22 @@ class ScheduledCommandCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable
     {
         $id = IdField::new('id', 'ID')->hideOnForm();
-        $name = TextField::new('name');
+        // the entity setters of name, command, cronExpression, priority and notes don't accept null:
+        // map empty inputs to ''/0 so they reach the validation (NotBlank, ...) instead of failing with a TypeError
+        $name = TextField::new('name')->setEmptyData('');
 
         // EasyAdmin cannot render the namespaced (multidimensional) command list, so flatten it.
         // Only commands from the allowed namespaces (excluded/included_command_namespaces) are offered.
         $command = ChoiceField::new('command')
             ->setChoices($this->commandParser->reduceNamespacedCommands($this->commandParser->getCommands()))
-            ->setFormType(CommandChoiceType::class);
+            ->setFormType(CommandChoiceType::class)
+            ->setEmptyData('');
 
         $arguments = TextField::new('arguments');
-        $cronExpression = TextField::new('cronExpression');
+        $cronExpression = TextField::new('cronExpression')->setEmptyData('');
         $logFile = TextField::new('logFile')
             ->setHelp('Plain file name ending with ".log", stored in the log directory (e.g. "my-command.log").');
-        $priority = IntegerField::new('priority');
+        $priority = IntegerField::new('priority')->setEmptyData('0');
         $lastExecution = DateTimeField::new('lastExecution')->setFormat('short', 'short');
         $lastReturnCode = IntegerField::new('lastReturnCode');
         $disabled = BooleanField::new('disabled')->renderAsSwitch(false);
@@ -112,7 +119,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         $executeImmediately = BooleanField::new('executeImmediately');
         $pingBackUrl = UrlField::new('pingBackUrl');
         $pingBackFailedUrl = UrlField::new('pingBackFailedUrl');
-        $notes = TextareaField::new('notes');
+        $notes = TextareaField::new('notes')->setEmptyData('');
 
         if (Crud::PAGE_INDEX === $pageName) {
             return [
@@ -155,6 +162,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         ];
     }
 
+    #[AdminRoute('/{entityId}/execute', name: 'execute', options: ['methods' => ['POST']])]
     public function executeCommand(AdminContext $context): RedirectResponse
     {
         $command = $this->getCommandWithValidToken($context);
@@ -166,6 +174,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         return $this->redirectToIndex();
     }
 
+    #[AdminRoute('/{entityId}/unlock', name: 'unlock', options: ['methods' => ['POST']])]
     public function unlockCommand(AdminContext $context): RedirectResponse
     {
         $command = $this->getCommandWithValidToken($context);
@@ -177,6 +186,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         return $this->redirectToIndex();
     }
 
+    #[AdminRoute('/{entityId}/toggle', name: 'toggle', options: ['methods' => ['POST']])]
     public function toggleCommand(AdminContext $context): RedirectResponse
     {
         $command = $this->getCommandWithValidToken($context);

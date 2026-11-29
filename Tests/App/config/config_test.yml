@@ -3,6 +3,9 @@ parameters:
 
 framework:
     translator:      ~
+    # lets tests render the UI in other languages via the Accept-Language header
+    enabled_locales: [en, de, es, fr, nl, pt_BR]
+    set_locale_from_accept_language: true
     assets:
     secret:          secret
     test:            true
