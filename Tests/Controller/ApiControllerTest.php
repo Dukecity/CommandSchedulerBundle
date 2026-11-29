@@ -5,10 +5,12 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
+use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -241,6 +243,53 @@ class ApiControllerTest extends WebTestCase
 
         $this->client->request('GET', '/command-scheduler/api/console_commands_details/lint:yaml');
         self::assertResponseStatusCodeSame(417);
+    }
+
+    public function testTranslateCronExpressionWithRegionalLocale(): void
+    {
+        foreach (['de', 'zh-TW'] as $lang) {
+            $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/* * * * */'.$lang);
+            self::assertResponseIsSuccessful($lang);
+
+            $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame(0, $jsonArray['status'], $lang);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function maliciousLangProvider(): iterable
+    {
+        yield 'parent directory' => ['..'];
+        yield 'backslash traversal' => ['..%5C..%5C..%5Ctmp'];
+        yield 'encoded slash traversal' => ['..%2F..%2Ftmp'];
+        yield 'dot' => ['en.php'];
+        yield 'null byte' => ['en%00'];
+    }
+
+    /**
+     * The locale is part of an include path in the cron translator: only language codes reach the controller.
+     */
+    #[DataProvider('maliciousLangProvider')]
+    public function testTranslateCronExpressionRejectsPathLikeLang(string $lang): void
+    {
+        $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/* * * * */'.$lang);
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    /**
+     * Defense in depth, e.g. if the route is redefined without the requirement: fall back to english.
+     */
+    #[DataProvider('maliciousLangProvider')]
+    public function testTranslateCronExpressionControllerFallsBackToEnglish(string $lang): void
+    {
+        $response = new ApiController()->translateCronExpression('* * * * *', rawurldecode($lang));
+
+        $jsonArray = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(0, $jsonArray['status']);
+        $this->assertSame('Every minute', $jsonArray['message']);
     }
 
     public function testTranslateInvalidCronExpression(): void

@@ -70,6 +70,7 @@ Check new URL /command-scheduler/list
 
 #### Restrict the available commands
 Hide whole namespaces or single commands from the command select of the UI and from the API.
+`scheduler:execute` refuses to run them as well, wherever the scheduled command was created.
 `excluded_command_namespaces` and `included_command_namespaces` cannot be combined; `excluded_commands`
 works together with both.
 

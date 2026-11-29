@@ -47,6 +47,7 @@ class CommandSchedulerExecution
         private readonly ManagerRegistry $managerRegistry,
         private readonly string $managerName,
         private readonly string $scheduledCommandClass,
+        private readonly ?CommandParser $commandParser = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
         $this->em = $this->getEntityManager();
@@ -194,6 +195,7 @@ class CommandSchedulerExecution
             $this->eventDispatcher->dispatch(new SchedulerCommandPreExecutionEvent($scheduledCommand));
 
             $command = $this->application->find((string) $scheduledCommand->getCommand());
+            $this->assertCommandAllowed($scheduledCommand, $command);
             $input = $this->getInputCommand($scheduledCommand, $command, $env);
 
             $command->ignoreValidationErrors();
@@ -226,6 +228,28 @@ class CommandSchedulerExecution
         }
 
         return $result;
+    }
+
+    /**
+     * Excluded commands / namespaces must not run, even if they got into the database without the GUI
+     * (CLI, custom admin, fixtures, SQL) or were excluded after they had been scheduled.
+     * The resolved name is checked as well: find() accepts abbreviations ("lint:yam") and aliases.
+     *
+     * @throws \RuntimeException
+     */
+    private function assertCommandAllowed(ScheduledCommandInterface $scheduledCommand, Command $command): void
+    {
+        if (null === $this->commandParser) {
+            return;
+        }
+
+        $names = array_unique([(string) $scheduledCommand->getCommand(), (string) $command->getName()]);
+
+        foreach ($names as $name) {
+            if (!$this->commandParser->isCommandAllowed($name)) {
+                throw new \RuntimeException(sprintf('The command "%s" is not allowed by the excluded/included commands configuration.', $name));
+            }
+        }
     }
 
     /**

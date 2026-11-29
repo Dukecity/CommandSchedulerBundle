@@ -19,6 +19,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ApiController extends AbstractBaseController
 {
+    /**
+     * Allowed "lang" values of the cron translation: a language code with an optional region ("en", "zh-TW", "pt_BR").
+     * The value becomes part of an include path in lorisleiva/cron-translator, so it must never contain path characters.
+     */
+    public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
+
     private int $lockTimeout = 3600;
     private LoggerInterface $logger;
     private CommandParser $commandParser;
@@ -182,6 +188,11 @@ class ApiController extends AbstractBaseController
      */
     public function translateCronExpression(string $cronExpression, string $lang = 'en'): JsonResponse
     {
+        // the locale is used as a directory name by the translator: never pass anything else (path traversal / file inclusion)
+        if (!preg_match('/^'.self::CRON_LANG_REQUIREMENT.'$/D', $lang)) {
+            $lang = 'en';
+        }
+
         try {
             if (CronExpressionLib::isValidExpression($cronExpression)) {
                 $msg = CronTranslator::translate($cronExpression, $lang);

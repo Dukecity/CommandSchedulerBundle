@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 return static function (RoutingConfigurator $routingConfigurator): void {
@@ -28,7 +29,8 @@ return static function (RoutingConfigurator $routingConfigurator): void {
         ->defaults(
             ['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::translateCronExpression',
                 'lang' => 'en'
-            ]);
+            ])
+        ->requirements(['lang' => ApiController::CRON_LANG_REQUIREMENT]);
 
     $routingConfigurator->add('dukecity_command_scheduler_action_toggle', '/command-scheduler/action/toggle/{id}')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::toggleAction'])
