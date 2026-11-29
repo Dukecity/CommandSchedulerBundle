@@ -92,4 +92,20 @@ class RemoveCommandTest extends AbstractCommandTest
 
         return $kernel;
     }*/
+
+    /**
+     * Without the name argument, the command asks for it.
+     */
+    public function testRemoveInteractive(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->executeCommand(RemoveCommand::class, [], ['CommandTestTwo'])->getDisplay();
+
+        $this->assertStringContainsString('Delete Scheduled Command Interactive Wizard', $output);
+        $this->assertStringContainsString('Name of Scheduled Command', $output);
+
+        $this->em->clear();
+        $this->assertNull($this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']));
+    }
 }

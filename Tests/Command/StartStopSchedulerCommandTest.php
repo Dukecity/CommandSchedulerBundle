@@ -88,6 +88,24 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
         $this->assertFileDoesNotExist($this->pidFile);
     }
 
+    /**
+     * The process in the PID file doesn't exist (anymore): the PID file is removed.
+     */
+    public function testStopWhenProcessIsGone(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        // a valid but non-existent pid (above pid_max on Linux and macOS)
+        file_put_contents($this->pidFile, (string) 2147483646);
+
+        $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
+
+        $this->assertStringContainsString('Unable to kill command scheduler process.', $output);
+        $this->assertFileDoesNotExist($this->pidFile);
+    }
+
     public function testStopWhenNotRunning(): void
     {
         $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();

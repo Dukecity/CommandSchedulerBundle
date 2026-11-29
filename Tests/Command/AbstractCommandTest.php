@@ -81,6 +81,14 @@ class AbstractCommandTest extends WebTestCase
         return $commandTester;
     }
 
+    /**
+     * Join the console output into one line (SymfonyStyle wraps long messages).
+     */
+    protected function normalize(string $output): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', $output));
+    }
+
     protected function loadScheduledCommandFixtures(): void
     {
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);

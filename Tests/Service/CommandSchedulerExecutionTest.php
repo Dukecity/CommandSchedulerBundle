@@ -12,6 +12,7 @@ use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Filesystem\Filesystem;
 
 class CommandSchedulerExecutionTest extends KernelTestCase
 {
@@ -149,5 +150,76 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $command = $em->find(ScheduledCommand::class, 1);
         $this->assertSame(0, $command->getLastReturnCode());
         $this->assertFalse($command->isLocked());
+    }
+
+    private function logDir(): string
+    {
+        return (string) self::getContainer()->getParameter('dukecity_command_scheduler.log_path');
+    }
+
+    private function setLogFile(int $id, ?string $logFile, ?string $arguments = null): void
+    {
+        $command = $this->em->find(ScheduledCommand::class, $id);
+        $command->setLogFile($logFile);
+        if (null !== $arguments) {
+            $command->setArguments($arguments);
+        }
+        $this->em->flush();
+    }
+
+    /**
+     * The output of the command is appended to its log file in the log directory.
+     */
+    public function testOutputIsWrittenToLogFile(): void
+    {
+        (new Filesystem())->mkdir($this->logDir());
+        $file = $this->logDir().'/coverage-one.log';
+        @unlink($file);
+        $this->setLogFile(1, 'coverage-one.log');
+
+        $this->assertSame(0, $this->execute(1));
+
+        $this->assertFileExists($file);
+        // fixture 1 runs "debug:container" (--help is only handled by the console application)
+        $this->assertStringContainsString('Symfony Container Services', (string) file_get_contents($file));
+    }
+
+    /**
+     * Defense in depth: even a log file name with a path (not validated, e.g. set via the database)
+     * is written into the log directory.
+     */
+    public function testLogFileNeverLeavesTheLogDirectory(): void
+    {
+        $fs = new Filesystem();
+        $fs->mkdir($this->logDir().'/sub');
+        $outside = \dirname($this->logDir()).'/coverage-escape.log';
+        @unlink($outside);
+        @unlink($this->logDir().'/coverage-escape.log');
+
+        $this->setLogFile(1, 'sub/../../coverage-escape');
+
+        $this->assertSame(0, $this->execute(1));
+
+        $this->assertFileDoesNotExist($outside);
+        $this->assertFileExists($this->logDir().'/coverage-escape.log', 'basename + ".log" inside the log directory');
+    }
+
+    /**
+     * A log directory that doesn't exist must not break the execution.
+     */
+    public function testMissingLogDirectoryFallsBackToNoLog(): void
+    {
+        (new Filesystem())->remove($this->logDir());
+        $this->setLogFile(1, 'coverage-missing-dir.log');
+
+        $this->assertSame(0, $this->execute(1));
+        $this->assertFileDoesNotExist($this->logDir().'/coverage-missing-dir.log');
+    }
+
+    public function testNoInteractionOptionIsPassed(): void
+    {
+        $this->setLogFile(1, null, '--help --no-interaction');
+
+        $this->assertSame(0, $this->execute(1));
     }
 }
