@@ -3,4 +3,5 @@ dukecity_command_scheduler:
     excluded_command_namespaces: []
     included_command_namespaces:
         - doctrine
+    excluded_commands: []
     doctrine_manager: default

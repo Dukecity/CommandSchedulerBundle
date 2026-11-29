@@ -86,6 +86,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('kernel'),
                 '%dukecity_command_scheduler.excluded_command_namespaces%',
                 '%dukecity_command_scheduler.included_command_namespaces%',
+                '%dukecity_command_scheduler.excluded_commands%',
             ]
         );
 

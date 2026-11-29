@@ -48,7 +48,7 @@ Besides the default CRUD actions (new, edit, delete, detail) the template adds:
   (`dukecity_command_scheduler_action_*`). Those routes are POST-only and expect the bundle's own CSRF token.
 - Forms created through EasyAdmin use the entity's validation constraints: cron expression, log file name
   (a plain `*.log` file name) and ping back URLs.
-- Only commands of the allowed namespaces (`excluded_command_namespaces` / `included_command_namespaces`) are
+- Only commands of the allowed namespaces (`excluded_command_namespaces` / `included_command_namespaces` / `excluded_commands`) are
   offered in the command choice.
 - Keep protecting the bundle's own routes (`^/command-scheduler`) in `access_control`, even if you only use
   EasyAdmin. They are still registered.

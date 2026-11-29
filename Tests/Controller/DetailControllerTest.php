@@ -40,6 +40,18 @@ class DetailControllerTest extends WebTestCase
     }
 
     /**
+     * Excluded commands (config_test.yml: "lint:yaml") are not offered in the command select.
+     */
+    public function testExcludedCommandIsHiddenInForm(): void
+    {
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
+        $select = $crawler->filter('select[name="command_scheduler_detail[command]"]');
+
+        $this->assertSame(1, $select->filter('option[value="lint:twig"]')->count());
+        $this->assertSame(0, $select->filter('option[value="lint:yaml"]')->count());
+    }
+
+    /**
      * Test "Edit a command" action.
      */
     public function testInitEditScheduledCommand(): void

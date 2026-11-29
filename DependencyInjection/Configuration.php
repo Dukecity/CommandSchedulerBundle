@@ -52,37 +52,42 @@ class Configuration implements ConfigurationInterface
                 ->variableNode('excluded_command_namespaces')
                     ->defaultValue([])
                     ->validate()
-                        ->always(function ($value) {
-                            if (null === $value) {
-                                return [];
-                            }
-
-                            if (is_string($value)) {
-                                return explode(',', $value);
-                            }
-
-                            return $value;
-                        })
+                        ->always(self::normalizeList(...))
                     ->end()
                 ->end()
                 ->variableNode('included_command_namespaces')
                     ->defaultValue([])
                     ->validate()
-                        ->always(function ($value) {
-                            if (null === $value) {
-                                return [];
-                            }
-
-                            if (is_string($value)) {
-                                return explode(',', $value);
-                            }
-
-                            return $value;
-                        })
+                        ->always(self::normalizeList(...))
+                    ->end()
+                ->end()
+                ->variableNode('excluded_commands')
+                    ->info('Command names hidden in the UI and API, e.g. ["cache:clear", "doctrine:schema:drop"]. Can be combined with the namespace options.')
+                    ->defaultValue([])
+                    ->validate()
+                        ->always(self::normalizeList(...))
                     ->end()
                 ->end()
             ->end();
 
         return $treeBuilder;
+    }
+
+    /**
+     * Accept null, a comma separated string or an array.
+     *
+     * @return string[]
+     */
+    private static function normalizeList(mixed $value): array
+    {
+        if (null === $value) {
+            return [];
+        }
+
+        if (is_string($value)) {
+            return array_values(array_filter(array_map('trim', explode(',', $value)), static fn (string $v): bool => '' !== $v));
+        }
+
+        return (array) $value;
     }
 }

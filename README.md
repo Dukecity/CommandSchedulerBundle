@@ -68,6 +68,18 @@ The list actions (toggle, remove, execute, unlock) are protected against CSRF an
 
 Check new URL /command-scheduler/list
 
+#### Restrict the available commands
+Hide whole namespaces or single commands from the command select of the UI and from the API.
+`excluded_command_namespaces` and `included_command_namespaces` cannot be combined; `excluded_commands`
+works together with both.
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    excluded_command_namespaces: [ 'debug' ]           # or: included_command_namespaces: [ 'app', 'cache' ]
+    excluded_commands: [ 'cache:clear', 'doctrine:schema:drop' ]
+```
+
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
 to `monitor_mail` if commands failed or are locked longer than `lock_timeout`. Use `--dump` to print the result instead.

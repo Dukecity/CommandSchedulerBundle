@@ -19,10 +19,12 @@ class CommandParser
     /**
      * @param string[] $excludedNamespaces
      * @param string[] $includedNamespaces
+     * @param string[] $excludedCommands   Command names hidden in the UI and API
      */
     public function __construct(private readonly KernelInterface $kernel,
                                 private array $excludedNamespaces = [],
-                                private array $includedNamespaces = [])
+                                private array $includedNamespaces = [],
+                                private array $excludedCommands = [])
     {
         if (!$this->isNamespacingValid($excludedNamespaces, $includedNamespaces)) {
             throw new \InvalidArgumentException('Cannot combine excludedNamespaces with includedNamespaces');
@@ -58,6 +60,14 @@ class CommandParser
     public function setIncludedNamespaces(array $namespaces = []): void
     {
         $this->includedNamespaces = $namespaces;
+    }
+
+    /**
+     * @param string[] $commands Command names
+     */
+    public function setExcludedCommands(array $commands = []): void
+    {
+        $this->excludedCommands = $commands;
     }
 
     /**
@@ -102,10 +112,14 @@ class CommandParser
     }
 
     /**
-     * Is the command allowed by the configured excluded/included namespaces?
+     * Is the command allowed by the configured excluded commands and excluded/included namespaces?
      */
     public function isCommandAllowed(string $commandName): bool
     {
+        if (in_array($commandName, $this->excludedCommands, true)) {
+            return false;
+        }
+
         $namespaceId = explode(':', $commandName)[0];
 
         if (count($this->excludedNamespaces) > 0 && in_array($namespaceId, $this->excludedNamespaces, true)) {

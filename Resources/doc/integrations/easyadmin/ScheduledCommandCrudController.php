@@ -101,7 +101,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         $name = TextField::new('name')->setEmptyData('');
 
         // EasyAdmin cannot render the namespaced (multidimensional) command list, so flatten it.
-        // Only commands from the allowed namespaces (excluded/included_command_namespaces) are offered.
+        // Only commands from the allowed namespaces (excluded/included_command_namespaces, excluded_commands) are offered.
         $command = ChoiceField::new('command')
             ->setChoices($this->commandParser->reduceNamespacedCommands($this->commandParser->getCommands()))
             ->setFormType(CommandChoiceType::class)
