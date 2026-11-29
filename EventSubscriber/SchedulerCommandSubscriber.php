@@ -14,6 +14,7 @@ use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 
 class SchedulerCommandSubscriber implements EventSubscriberInterface
 {
@@ -28,10 +29,18 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
                                 private readonly string            $monitor_mail_subject = 'CronMonitor:',
                                 private readonly ?string           $ping_back_provider = null,
                                 private readonly bool              $ping_back = true,
-                                private readonly bool              $ping_back_failed = true
+                                private readonly bool              $ping_back_failed = true,
+                                private readonly bool              $ping_back_allow_private_network = false,
                                 )
     {
-        $this->httpClient = $httpClient ?: HttpClient::create();
+        $httpClient = $httpClient ?: (class_exists(HttpClient::class) ? HttpClient::create() : null);
+
+        // Ping back URLs are user input: block requests to internal networks (SSRF) unless explicitly allowed
+        if ($httpClient && !$this->ping_back_allow_private_network && class_exists(NoPrivateNetworkHttpClient::class)) {
+            $httpClient = new NoPrivateNetworkHttpClient($httpClient);
+        }
+
+        $this->httpClient = $httpClient;
     }
 
     /**
@@ -118,7 +127,10 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
             catch (\Exception $e)
             {
                 # PingBackFailed
-                $this->logger->error('ScheduledCommand: PingBack failed', ['name' => $event->getCommand()->getName()]);
+                $this->logger->error('ScheduledCommand: PingBack failed', [
+                    'name' => $event->getCommand()->getName(),
+                    'message' => $e->getMessage(),
+                ]);
             }
         }
 

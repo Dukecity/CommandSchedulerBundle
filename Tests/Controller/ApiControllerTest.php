@@ -126,6 +126,33 @@ class ApiControllerTest extends WebTestCase
         $jsonResponse = $this->client->getResponse()->getContent();
         $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
         $this->assertCount(2, $jsonArray);
+
+        // arguments and log files are not exposed by the monitor endpoint
+        foreach ($jsonArray as $command) {
+            $this->assertArrayHasKey('NAME', $command);
+            $this->assertArrayNotHasKey('ARGUMENTS', $command);
+            $this->assertArrayNotHasKey('LOGFILE', $command);
+        }
+    }
+
+    /**
+     * A single failed command must already be reported (HTTP 417), not only two or more.
+     */
+    public function testMonitorWithSingleError(): void
+    {
+        // DataFixtures create 4 records
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        // only keep the failed command (4): unlock command 2
+        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
+        $two->setLocked(false);
+        $this->em->flush();
+
+        $this->client->request('GET', '/command-scheduler/monitor');
+        self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
+
+        $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertCount(1, $jsonArray);
     }
 
     /**
@@ -168,5 +195,26 @@ class ApiControllerTest extends WebTestCase
 
         $this->assertSame(0, $jsonArray["status"]);
         $this->assertSame("Every minute", $jsonArray["message"]);
+    }
+
+    /**
+     * Excluded namespaces (config_test.yml: "scheduler") must not be described by the API.
+     */
+    public function testConsoleCommandsDetailsRespectExcludedNamespaces(): void
+    {
+        $this->client->request('GET', '/command-scheduler/api/console_commands_details/about,scheduler:execute');
+        self::assertResponseIsSuccessful();
+
+        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayHasKey('about', $commands);
+        $this->assertArrayNotHasKey('scheduler:execute', $commands);
+
+        // only excluded commands requested => nothing found
+        $this->client->request('GET', '/command-scheduler/api/console_commands_details/scheduler:execute');
+        self::assertResponseStatusCodeSame(417);
+
+        $this->client->request('GET', '/command-scheduler/api/console_commands_details');
+        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('scheduler:execute', $commands);
     }
 }

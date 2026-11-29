@@ -101,6 +101,24 @@ class CommandParser
         return $this->getCommandDetails($this->getAvailableCommands());
     }
 
+    /**
+     * Is the command allowed by the configured excluded/included namespaces?
+     */
+    public function isCommandAllowed(string $commandName): bool
+    {
+        $namespaceId = explode(':', $commandName)[0];
+
+        if (count($this->excludedNamespaces) > 0 && in_array($namespaceId, $this->excludedNamespaces, true)) {
+            return false;
+        }
+
+        if (count($this->includedNamespaces) > 0 && !in_array($namespaceId, $this->includedNamespaces, true)) {
+            return false;
+        }
+
+        return true;
+    }
+
 
     /**
      * Is the command-List wrapped in namespaces?
@@ -134,6 +152,8 @@ class CommandParser
     }
 
     /**
+     * Get details for the given commands. Commands outside the allowed namespaces are skipped.
+     *
      * @param string[] $commands
      * @return array<string, array<string, mixed>>
      * @throws Exception
@@ -146,7 +166,7 @@ class CommandParser
         $jsonDescriptor = new JsonDescriptor();
 
         foreach ($commands as $commandName) {
-            if (!$commandLoader->has($commandName)) {
+            if (!$this->isCommandAllowed($commandName) || !$commandLoader->has($commandName)) {
                 continue;
             }
 
@@ -177,16 +197,12 @@ class CommandParser
         $commandsList = [];
 
         foreach ($commands as $commandName) {
-            $namespaceId = explode(':', $commandName)[0];
-
             # Blacklisting and Whitelisting
-            if ((count($this->excludedNamespaces) > 0 && in_array($namespaceId, $this->excludedNamespaces, true))
-                ||
-                (count($this->includedNamespaces) > 0 && !in_array($namespaceId, $this->includedNamespaces, true))
-            ) {
+            if (!$this->isCommandAllowed($commandName)) {
                 continue;
             }
 
+            $namespaceId = explode(':', $commandName)[0];
             $commandsList[$namespaceId][$commandName] = $commandName;
         }
 

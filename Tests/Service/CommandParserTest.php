@@ -147,4 +147,53 @@ class CommandParserTest extends WebTestCase
         $this->assertArrayNotHasKey("debug", $commands);
         $this->assertSame("cache:clear", $commands["cache"]["cache:clear"]);
     }*/
+
+    public function testIsCommandAllowed(): void
+    {
+        $this->commandParser->setIncludedNamespaces([]);
+        $this->commandParser->setExcludedNamespaces(["debug"]);
+        $this->assertFalse($this->commandParser->isCommandAllowed("debug:container"));
+        $this->assertTrue($this->commandParser->isCommandAllowed("cache:clear"));
+        $this->assertTrue($this->commandParser->isCommandAllowed("about"));
+
+        $this->commandParser->setExcludedNamespaces([]);
+        $this->commandParser->setIncludedNamespaces(["cache"]);
+        $this->assertTrue($this->commandParser->isCommandAllowed("cache:clear"));
+        $this->assertFalse($this->commandParser->isCommandAllowed("debug:container"));
+        $this->assertFalse($this->commandParser->isCommandAllowed("about"));
+    }
+
+    /**
+     * Command details must respect excluded namespaces (explicit names and "all").
+     */
+    public function testBlacklistingGetCommandDetails(): void
+    {
+        $this->commandParser->setIncludedNamespaces([]);
+        $this->commandParser->setExcludedNamespaces(["debug"]);
+
+        $details = $this->commandParser->getCommandDetails(["about", "debug:container"]);
+        $this->assertArrayHasKey("about", $details);
+        $this->assertArrayNotHasKey("debug:container", $details);
+
+        $allowed = $this->commandParser->getAllowedCommandDetails();
+        $this->assertArrayHasKey("cache:clear", $allowed);
+        $this->assertArrayNotHasKey("debug:container", $allowed);
+    }
+
+    /**
+     * Command details must respect included namespaces (explicit names and "all").
+     */
+    public function testWhitelistingGetCommandDetails(): void
+    {
+        $this->commandParser->setExcludedNamespaces([]);
+        $this->commandParser->setIncludedNamespaces(["cache"]);
+
+        $allowed = $this->commandParser->getAllowedCommandDetails();
+        $this->assertArrayHasKey("cache:clear", $allowed);
+        $this->assertArrayNotHasKey("about", $allowed);
+        $this->assertArrayNotHasKey("debug:container", $allowed);
+
+        $this->expectException(CommandNotFoundException::class);
+        $this->commandParser->getCommandDetails(["debug:container"]);
+    }
 }

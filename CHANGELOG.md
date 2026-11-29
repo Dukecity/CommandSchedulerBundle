@@ -2,6 +2,16 @@
 - Read Upgrade
 - Add extensible entity architecture: extend `BaseScheduledCommand` to add custom fields (see README)
 - Ensure that the log file reside in the log directory and finish with a ".log" extension
+- Security: list actions (toggle, remove, execute, unlock) are POST-only and CSRF-protected; requires `symfony/security-csrf` (see UPGRADE)
+- Security: fix open redirect via the `referer` parameter of the execute/unlock actions
+- Security: fix path traversal in `logFile` (anchored validation + basename at execution)
+- Security: console command details API respects excluded/included namespaces
+- Return 404 instead of 500 for unknown scheduled command ids in list actions
+- Fix `/command-scheduler/monitor` returning 200 when exactly one command failed or is locked
+- Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`
+- Security: `/command-scheduler/monitor` no longer exposes `ARGUMENTS` and `LOGFILE`
+- Security: neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
+- Fix wrong argument order (http client / notifier) when wiring `SchedulerCommandSubscriber`
 - Add command `scheduler:disable` to disable one or all scheduled commands
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4

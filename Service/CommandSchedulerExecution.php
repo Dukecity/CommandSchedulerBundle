@@ -75,7 +75,8 @@ class CommandSchedulerExecution
             try{
                 $logOutput = new StreamOutput(
                     @fopen(
-                        $this->logPath.u($scheduledCommand->getLogFile())->ensureEnd('.log'),
+                        // basename(): never leave the log directory, even for entities not validated by the form
+                        $this->logPath.u(basename(str_replace('\\', '/', $scheduledCommand->getLogFile())))->ensureEnd('.log'),
                         'ab',
                         false
                     ),

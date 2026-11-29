@@ -217,11 +217,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
 
     if(class_exists(\Symfony\Component\Notifier\NotifierInterface::class))
-    {$notifier = service('notifier');}
+    {$notifier = service('notifier')->nullOnInvalid();}
     else { $notifier = null; }
 
     if(class_exists(\Symfony\Contracts\HttpClient\HttpClientInterface::class))
-    {$httpClient = service('http_client');}
+    {$httpClient = service('http_client')->nullOnInvalid();}
     else { $httpClient = null; }
 
     $services->set(SchedulerCommandSubscriber::class)
@@ -229,13 +229,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 service('logger'),
                 service('doctrine.orm.default_entity_manager'),
-                $notifier,
                 $httpClient,
+                $notifier,
                 '%dukecity_command_scheduler.monitor_mail%',
                 '%dukecity_command_scheduler.monitor_mail_subject%',
                 '%dukecity_command_scheduler.ping_back_provider%',
                 '%dukecity_command_scheduler.ping_back%',
                 '%dukecity_command_scheduler.ping_back_failed%',
+                '%dukecity_command_scheduler.ping_back_allow_private_network%',
             ]
         )
         ->tag('kernel.event_subscriber');

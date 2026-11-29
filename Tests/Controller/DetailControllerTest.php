@@ -66,7 +66,12 @@ class DetailControllerTest extends WebTestCase
             'command_scheduler_detail[notes]' => ''
         ];
 
-        $this->assertEquals($fixtureSet, $form->getValues());
+        $values = $form->getValues();
+        // the CSRF token is random, only check that it is present
+        $this->assertNotEmpty($values['command_scheduler_detail[_token]'] ?? null);
+        unset($values['command_scheduler_detail[_token]']);
+
+        $this->assertEquals($fixtureSet, $values);
     }
 
     /**
@@ -90,7 +95,7 @@ class DetailControllerTest extends WebTestCase
         ]);
         $crawler = $this->client->submit($form);
 
-        $this->assertEquals(1, $crawler->filterXPath('//a[contains(@href, "/command-scheduler/action/toggle/")]')->count());
+        $this->assertEquals(1, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
         $this->assertEquals('wtc', trim($crawler->filter('td')->eq(1)->text()));
     }
 
@@ -110,7 +115,7 @@ class DetailControllerTest extends WebTestCase
         $form->get('command_scheduler_detail[cronExpression]')->setValue('* * * * *');
         $crawler = $this->client->submit($form);
 
-        $this->assertEquals(5, $crawler->filterXPath('//a[contains(@href, "/command-scheduler/action/toggle/")]')->count());
+        $this->assertEquals(5, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
         $this->assertEquals('edited one', trim($crawler->filter('td')->eq(1)->text()));
     }
 
@@ -148,7 +153,7 @@ class DetailControllerTest extends WebTestCase
         $crawler = $this->client->submit($form);
 
         // Verify redirect to list with new entry
-        $this->assertEquals(1, $crawler->filterXPath('//a[contains(@href, "/command-scheduler/action/toggle/")]')->count());
+        $this->assertEquals(1, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
 
         // Verify the entity was created and is of correct type
         $container = $this->client->getContainer()->get('test.service_container');

@@ -60,7 +60,8 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     /** Log's file name (without path). */
     // #[Assert\NoSuspiciousCharacters] available in Symfony 6.3 only
     #[Assert\NotEqualTo('.log')]
-    #[Assert\Regex('/[\w_\-À-ÿ].*(\.log){1}/')] // https://regex101.com/r/Pxkn66/2
+    // plain file name only: no directory separators, must end with ".log"
+    #[Assert\Regex('/^[\w\-.À-ÿ]+\.log$/uD')]
     #[ORM\Column(type: Types::STRING, length: 150, nullable: true)]
     protected ?string $logFile = null;
 

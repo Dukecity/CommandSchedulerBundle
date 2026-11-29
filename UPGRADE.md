@@ -1,5 +1,67 @@
 # Upgrade to 6.0
 
+## Security: CSRF protection for list actions (BC break)
+
+The list actions `toggle`, `remove`, `execute` and `unlock` (`/command-scheduler/action/{action}/{id}`)
+now only accept `POST` requests with a valid CSRF token (token id `dukecity_command_scheduler_action`,
+field `_token`). `GET` requests return `405 Method Not Allowed`, invalid tokens `403`, unknown ids `404`.
+
+CSRF protection must be enabled in your application:
+
+```sh
+composer require symfony/security-csrf
+```
+
+```yaml
+# config/packages/framework.yaml
+framework:
+    csrf_protection: true
+```
+
+If you link to these routes yourself (e.g. custom templates or admin integrations), replace the links with
+POST forms:
+
+```twig
+<form method="post" action="{{ path('dukecity_command_scheduler_action_execute', {'id': command.id}) }}">
+    <input type="hidden" name="_token" value="{{ csrf_token('dukecity_command_scheduler_action') }}">
+    <button type="submit">Execute</button>
+</form>
+```
+
+The optional `referer` query parameter of `execute` and `unlock` now only accepts local paths
+(starting with a single `/`). Any other value redirects to the list.
+
+## Security: stricter `logFile` validation
+
+`logFile` must be a plain file name ending with `.log` (letters, digits, `_`, `-`, `.`), e.g. `my-command.log`.
+Paths such as `../x.log` or `sub/x.log` are rejected, and the executor only ever writes to
+`log_path` + basename. Check existing records for log files containing a directory.
+
+## Security: API respects excluded/included namespaces
+
+`/command-scheduler/api/console_commands_details/{commands}` and `CommandParser::getCommandDetails()` /
+`getAllowedCommandDetails()` no longer return commands outside the configured
+`excluded_command_namespaces` / `included_command_namespaces`.
+
+## Security: ping back URLs cannot target private networks
+
+Ping back requests (`pingBackUrl`, `pingBackFailedUrl`) to private/internal addresses (localhost,
+`10.0.0.0/8`, `192.168.0.0/16`, `169.254.169.254`, ...) are now blocked to prevent SSRF; blocked requests
+are logged as `ScheduledCommand: PingBack failed`. If you ping an internal monitoring service, opt in:
+
+```yaml
+dukecity_command_scheduler:
+    ping_back_allow_private_network: true
+```
+
+## Monitor endpoint no longer exposes arguments
+
+`/command-scheduler/monitor` no longer returns the `ARGUMENTS` and `LOGFILE` fields (they may contain
+secrets or internal paths). Use the protected `/command-scheduler/api/list` if you need them.
+It now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
+
+## Database
+
 There are new fields for the database.
 Please run migrations. (see README.md)
 
