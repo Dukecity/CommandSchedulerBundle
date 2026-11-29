@@ -10,9 +10,14 @@ class CronExpressionValidator extends ConstraintValidator
 {
     public function validate(mixed $value, Constraint $constraint): void
     {
-        $value = (string) $value;
+        if (null === $value || '' === $value) {
+            return;
+        }
 
-        if ('' === $value) {
+        if (!is_string($value)) {
+            $this->context->buildViolation('This value should be of type string.')
+                ->addViolation();
+
             return;
         }
 

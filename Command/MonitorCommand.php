@@ -143,7 +143,7 @@ HELP);
             $lastRunDate = $command->getLastExecution();
             if ($lastRunDate) {
                 $lastRunDateText = $lastRunDate->format('Y-m-d H:i').' ('
-                    .$this->dateTimeFormatter->formatDiff($command->getLastExecution()).')';
+                    .$this->dateTimeFormatter->formatDiff($lastRunDate).')';
             } else {
                 $lastRunDateText = '';
             }
@@ -151,7 +151,7 @@ HELP);
             $nextRunDate = $command->getNextRunDate();
             if ($nextRunDate) {
                 $nextRunDateText = $nextRunDate->format('Y-m-d H:i').' ('
-                 .$this->dateTimeFormatter->formatDiff($command->getLastExecution()).')';
+                 .$this->dateTimeFormatter->formatDiff($nextRunDate).')';
             } else {
                 $nextRunDateText = '';
             }

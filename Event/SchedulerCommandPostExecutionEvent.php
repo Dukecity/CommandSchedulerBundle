@@ -40,7 +40,9 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
 
     public function getRuntime(): ?\DateInterval
     {
-        return $this->profiling['runtime'] ?? null;
+        $runtime = $this->profiling['runtime'] ?? null;
+
+        return $runtime instanceof \DateInterval ? $runtime : null;
     }
 
     public function getException(): \Exception|\Error|\Throwable|null

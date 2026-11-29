@@ -17,6 +17,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:test', description: 'long running command', hidden: true)]
 class TestCommand extends Command
 {
+    use InputValueTrait;
+
     private SymfonyStyle $io;
     private int $runtime;
     private bool $returnFail;
@@ -38,7 +40,7 @@ class TestCommand extends Command
      */
     protected function initialize(InputInterface $input, OutputInterface $output): void
     {
-        $this->runtime = (int) ($input->getArgument('runtime') ?? 10);
+        $this->runtime = self::toInt($input->getArgument('runtime'), 10);
         $this->returnFail = (bool) ($input->getArgument('returnFail') ?? false);
 
         $this->io = new SymfonyStyle($input, $output);

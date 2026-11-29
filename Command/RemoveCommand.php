@@ -22,6 +22,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:remove', description: 'Remove a scheduled command', aliases: ['scheduler:delete'])]
 class RemoveCommand extends Command
 {
+    use InputValueTrait;
+
     private ObjectManager $em;
     private SymfonyStyle $io;
 
@@ -96,7 +98,7 @@ HELP
     {
         $io = new SymfonyStyle($input, $output);
 
-        $commandName = (string) $input->getArgument('name');
+        $commandName = self::toString($input->getArgument('name'));
 
         try {
             $command = $this->em->getRepository($this->scheduledCommandClass)->findOneBy(
@@ -121,14 +123,17 @@ HELP
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     public function getCommandNames(): array
     {
         $return = [];
         $commands = $this->em->getRepository($this->scheduledCommandClass)->findAll();
         foreach ($commands as $command) {
-            $return[] = $command->getName();
+            $name = $command->getName();
+            if (null !== $name) {
+                $return[] = $name;
+            }
         }
 
         return $return;

@@ -55,7 +55,12 @@ class ScheduledCommandMappingPass implements CompilerPassInterface
             $filteredCalls = [];
 
             foreach ($methodCalls as $methodCall) {
-                [$method, $arguments] = $methodCall;
+                if (!is_array($methodCall)) {
+                    $filteredCalls[] = $methodCall;
+                    continue;
+                }
+
+                [$method, $arguments] = $methodCall + [null, []];
 
                 // Keep all non-addDriver calls
                 if ('addDriver' !== $method) {
@@ -64,7 +69,7 @@ class ScheduledCommandMappingPass implements CompilerPassInterface
                 }
 
                 // For addDriver calls, check if it's the bundle's namespace
-                $namespace = $arguments[1] ?? null;
+                $namespace = is_array($arguments) ? ($arguments[1] ?? null) : null;
                 if ($namespace === $bundleNamespace) {
                     // Skip this call - don't add bundle's entity mapping
                     continue;

@@ -24,6 +24,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:unlock', description: 'Unlock one or all scheduled commands that have surpassed the lock timeout.')]
 class UnlockCommand extends Command
 {
+    use InputValueTrait;
+
     private ObjectManager $em;
     public const DEFAULT_LOCK_TIME = 3600; // 1 hour
     private SymfonyStyle $io;
@@ -73,9 +75,9 @@ class UnlockCommand extends Command
     protected function initialize(InputInterface $input, OutputInterface $output): void
     {
         $this->unlockAll = (bool) $input->getOption('all');
-        $this->scheduledCommandName = (string) $input->getArgument('name');
+        $this->scheduledCommandName = self::toString($input->getArgument('name'));
 
-        $this->lockTimeout = (int) $input->getOption('lock-timeout');
+        $this->lockTimeout = self::toInt($input->getOption('lock-timeout'));
 
         if (0 === $this->lockTimeout) {
             $this->lockTimeout = self::DEFAULT_LOCK_TIME;

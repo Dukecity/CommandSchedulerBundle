@@ -23,6 +23,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:add', description: 'Add a scheduled command')]
 class AddCommand extends Command
 {
+    use InputValueTrait;
+
     // use CommandReturnTrait;
     private ObjectManager $em;
 
@@ -66,12 +68,12 @@ class AddCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        $commandName = (string) $input->getArgument('name');
-        $command = (string) $input->getArgument('cmd');
-        $arguments = (string) $input->getArgument('arguments');
-        $cronExpression = (string) $input->getArgument('cronExpression');
-        $priority = (int) $input->getArgument('priority');
-        $logFile = (string) $input->getArgument('logFile');
+        $commandName = self::toString($input->getArgument('name'));
+        $command = self::toString($input->getArgument('cmd'));
+        $arguments = self::toString($input->getArgument('arguments'));
+        $cronExpression = self::toString($input->getArgument('cronExpression'));
+        $priority = self::toInt($input->getArgument('priority'));
+        $logFile = self::toString($input->getArgument('logFile'));
         $executeImmediately = (bool) $input->getArgument('executeImmediately');
         $disabled = (bool) $input->getArgument('disabled');
 

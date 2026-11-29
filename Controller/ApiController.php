@@ -24,7 +24,7 @@ class ApiController extends AbstractBaseController
     private CommandParser $commandParser;
     /** @var class-string<ScheduledCommandInterface> */
     private string $scheduledCommandClass = ScheduledCommand::class;
-    private ?ScheduledCommandQueryService $queryService = null;
+    private ScheduledCommandQueryService $queryService;
 
     public function setLockTimeout(int $lockTimeout): void
     {
@@ -81,7 +81,7 @@ class ApiController extends AbstractBaseController
                 $data['LOGFILE'] = $command->getLogFile();
             }
 
-            $jsonArray[$command->getName()] = $data;
+            $jsonArray[(string) $command->getName()] = $data;
         }
 
         return $jsonArray;
