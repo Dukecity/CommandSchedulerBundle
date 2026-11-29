@@ -42,4 +42,31 @@ class CronMonitorNotificationTest extends TestCase
         $this->assertStringContainsString('never-run: returncode -1', $notification->getContent());
         $this->assertStringContainsString('last execution: never', $notification->getContent());
     }
+
+    public function testFailedChatMessageListsCommandNames(): void
+    {
+        $notification = new CronMonitorNotification([
+            (new ScheduledCommand())->setName('first'),
+            (new ScheduledCommand())->setName('second'),
+        ], 'monitoring %s, %s');
+
+        $message = $notification->asChatMessage(new Recipient('a@example.com'))->getSubject();
+
+        $this->assertStringContainsString('The following commands need to be checked', $message);
+        $this->assertStringContainsString('first, second', $message);
+    }
+
+    public function testEmailMessage(): void
+    {
+        if (!class_exists(\Twig\Extra\CssInliner\CssInlinerExtension::class) || !class_exists(\Twig\Extra\Inky\InkyExtension::class)) {
+            self::markTestSkipped('Notification emails need twig/cssinliner-extra and twig/inky-extra (installed in apps using the email channel).');
+        }
+
+        $notification = new CronMonitorNotification([(new ScheduledCommand())->setName('broken')], 'monitoring %s, %s');
+
+        $email = $notification->asEmailMessage(new Recipient('admin@example.com'))->getMessage();
+
+        $this->assertStringStartsWith('monitoring ', $email->getSubject());
+        $this->assertSame('admin@example.com', $email->getTo()[0]->getAddress());
+    }
 }

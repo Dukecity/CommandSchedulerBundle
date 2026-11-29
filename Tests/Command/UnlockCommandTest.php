@@ -88,4 +88,34 @@ class UnlockCommandTest extends AbstractCommandTest
 
         $this->assertTrue($two->isLocked());
     }
+
+    public function testUnlockWithoutNameOrAllFails(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->normalize($this->executeCommand(UnlockCommand::class, [], [], 1)->getDisplay());
+
+        $this->assertStringContainsString('Either the name of a scheduled command or the --all option must be set.', $output);
+    }
+
+    public function testUnlockUnknownOrDisabledNameFails(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->normalize($this->executeCommand(UnlockCommand::class, ['name' => 'does-not-exist'], [], 1)->getDisplay());
+        $this->assertStringContainsString('Scheduled Command with name "does-not-exist" not found or is disabled.', $output);
+
+        // fixture 3 is disabled
+        $output = $this->normalize($this->executeCommand(UnlockCommand::class, ['name' => 'CommandTestThree'], [], 1)->getDisplay());
+        $this->assertStringContainsString('not found or is disabled', $output);
+    }
+
+    public function testUnlockNotLockedCommandIsSkipped(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->normalize($this->executeCommand(UnlockCommand::class, ['name' => 'CommandTestOne'])->getDisplay());
+
+        $this->assertStringContainsString('Skipping: Scheduled Command "CommandTestOne" is not locked.', $output);
+    }
 }

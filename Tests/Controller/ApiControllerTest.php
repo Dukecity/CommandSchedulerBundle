@@ -217,4 +217,15 @@ class ApiControllerTest extends WebTestCase
         $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('scheduler:execute', $commands);
     }
+
+    public function testTranslateInvalidCronExpression(): void
+    {
+        $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/not-a-cron/en');
+        self::assertResponseIsSuccessful();
+
+        $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(-1, $jsonArray['status']);
+        $this->assertSame('Not a valid Cron-Expression', $jsonArray['message']);
+    }
 }

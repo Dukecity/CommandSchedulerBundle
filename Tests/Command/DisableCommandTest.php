@@ -13,28 +13,40 @@ use Dukecity\CommandSchedulerBundle\Tests\Command\AbstractCommandTest;
 class DisableCommandTest extends AbstractCommandTest
 {
     /**
-     * Test scheduler:disable without --all option.
+     * Test scheduler:disable --all.
      */
-    public function tesDisableAll(): void
+    public function testDisableAll(): void
     {
-        // DataFixtures create 4 records
+        // DataFixtures create 5 records
         $this->loadScheduledCommandFixtures();
 
-        // One command is enabled
-        $output = $this->executeCommand(DisableCommand::class, ['--all' => true])->getDisplay();
+        $output = $this->normalize($this->executeCommand(DisableCommand::class, ['--all' => true])->getDisplay());
 
-        $this->assertStringContainsString('CommandTestTwo', $output);
-        $this->assertStringNotContainsString('CommandTestOne', $output);
-        $this->assertStringNotContainsString('CommandTestThree', $output);
+        $this->assertStringContainsString('Scheduled Command "CommandTestOne" has been disabled.', $output);
+        $this->assertStringContainsString('Scheduled Command "CommandTestFive" has been disabled.', $output);
 
-        try {
-            $this->em->clear();
-        } catch (MappingException $e) {
-            echo 'Error with Mapping '.$e->getMessage();
+        $this->em->clear();
+        foreach ($this->em->getRepository(ScheduledCommand::class)->findAll() as $command) {
+            $this->assertTrue($command->isDisabled(), $command->getName());
         }
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+    }
 
-        $this->assertFalse($two->isDisabled());
+    public function testDisableWithoutNameOrAllFails(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->normalize($this->executeCommand(DisableCommand::class, [], [], 1)->getDisplay());
+
+        $this->assertStringContainsString('Either the name of a scheduled command or the --all option must be set.', $output);
+    }
+
+    public function testDisableUnknownNameFails(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->normalize($this->executeCommand(DisableCommand::class, ['name' => 'does-not-exist'], [], 1)->getDisplay());
+
+        $this->assertStringContainsString('Scheduled Command with name "does-not-exist" not found.', $output);
     }
 
     /**
