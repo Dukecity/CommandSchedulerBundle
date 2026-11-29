@@ -5,7 +5,6 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Constraints;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\CronExpression;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\CronExpressionValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RequiresPhp;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 
@@ -49,8 +48,7 @@ class CronExpressionValidatorTest extends ConstraintValidatorTestCase
 
         if (Kernel::MAJOR_VERSION < 8) {
             $message = 'myMessage';
-        }
-        else {
+        } else {
             $message = 'The string "{{ string }}" is not a valid cron expression.';
         }
 
@@ -66,7 +64,7 @@ class CronExpressionValidatorTest extends ConstraintValidatorTestCase
     {
         return [
             ['*/10 * * *'],
-            //['*/5 * * * ?'],
+            // ['*/5 * * * ?'],
             ['sometimes'],
             ['never'],
             ['*****'],

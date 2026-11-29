@@ -14,7 +14,7 @@ class ScheduledCommandFactory
      * @param class-string<ScheduledCommandInterface> $entityClass
      */
     public function __construct(
-        private readonly string $entityClass
+        private readonly string $entityClass,
     ) {
     }
 

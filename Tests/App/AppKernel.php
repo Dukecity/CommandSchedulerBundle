@@ -13,7 +13,7 @@ use Symfony\Component\HttpKernel\Kernel;
  */
 class AppKernel extends Kernel
 {
-    #use MicroKernelTrait;
+    // use MicroKernelTrait;
 
     public function __construct()
     {
@@ -32,10 +32,10 @@ class AppKernel extends Kernel
             new \Doctrine\Bundle\FixturesBundle\DoctrineFixturesBundle(),
             new \Dukecity\CommandSchedulerBundle\DukecityCommandSchedulerBundle(),
             new \Liip\TestFixturesBundle\LiipTestFixturesBundle(),
-            #\Symfony\Bundle\DebugBundle\DebugBundle::class => ['dev' => true, 'test' => true],
+            // \Symfony\Bundle\DebugBundle\DebugBundle::class => ['dev' => true, 'test' => true],
             new \Symfony\Bundle\DebugBundle\DebugBundle(),
-            //new \Symfony\Bundle\WebProfilerBundle\WebProfilerBundle(),
-            //new \DAMA\DoctrineTestBundle\DAMADoctrineTestBundle::class => ['test' => true],
+            // new \Symfony\Bundle\WebProfilerBundle\WebProfilerBundle(),
+            // new \DAMA\DoctrineTestBundle\DAMADoctrineTestBundle::class => ['test' => true],
             new \Knp\Bundle\TimeBundle\KnpTimeBundle(),
         ];
     }

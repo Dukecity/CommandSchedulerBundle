@@ -61,7 +61,7 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
     public function getContent(): string
     {
         if ($this->isOk()) {
-            return "CronMonitoring: No errors found. All scheduled commands are fine.";
+            return 'CronMonitoring: No errors found. All scheduled commands are fine.';
         }
 
         $message = '';
@@ -79,8 +79,8 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
     }
 
     public function asEmailMessage(
-        Recipient | EmailRecipientInterface $recipient,
-        ?string $transport = null
+        Recipient|EmailRecipientInterface $recipient,
+        ?string $transport = null,
     ): ?EmailMessage {
         return EmailMessage::fromNotification($this, $recipient);
     }

@@ -1,4 +1,6 @@
-<?php /** @noinspection PhpCSValidationInspection */
+<?php
+
+/** @noinspection PhpCSValidationInspection */
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
@@ -8,8 +10,8 @@ use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Class DetailControllerTest.
@@ -29,7 +31,7 @@ class DetailControllerTest extends WebTestCase
 
         $this->databaseTool = $this->client->getContainer()->get(DatabaseToolCollection::class)->get();
     }
-    
+
     /**
      * Test "Create a new command" button.
      */
@@ -75,7 +77,7 @@ class DetailControllerTest extends WebTestCase
             'command_scheduler_detail[save]' => '',
             'command_scheduler_detail[pingBackUrl]' => '',
             'command_scheduler_detail[pingBackFailedUrl]' => '',
-            'command_scheduler_detail[notes]' => ''
+            'command_scheduler_detail[notes]' => '',
         ];
 
         $values = $form->getValues();

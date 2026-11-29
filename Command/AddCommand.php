@@ -23,7 +23,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:add', description: 'Add a scheduled command')]
 class AddCommand extends Command
 {
-    #use CommandReturnTrait;
+    // use CommandReturnTrait;
     private ObjectManager $em;
 
     /**
@@ -33,7 +33,7 @@ class AddCommand extends Command
         ManagerRegistry $managerRegistry,
         string $managerName,
         private readonly ScheduledCommandFactory $scheduledCommandFactory,
-        private readonly string $scheduledCommandClass
+        private readonly string $scheduledCommandClass,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 
@@ -54,9 +54,9 @@ class AddCommand extends Command
             ->addArgument('priority', InputArgument::OPTIONAL, 'priority', 0)
             ->addArgument('executeImmediately', InputArgument::OPTIONAL, 'executeImmediately', false)
             ->addArgument('disabled', InputArgument::OPTIONAL, 'disabled', false)
-            # TODO Think about Update?
-            #->addOption("--force", "-f", null, 'Force override', null)
-            ;
+            // TODO Think about Update?
+            // ->addOption("--force", "-f", null, 'Force override', null)
+        ;
     }
 
     /**
@@ -103,7 +103,7 @@ class AddCommand extends Command
             return Command::SUCCESS;
         } catch (\Exception $e) {
             $io->error(sprintf('Could not add the command %s', $commandName));
-            #var_dump($e->getMessage());
+            // var_dump($e->getMessage());
 
             return Command::FAILURE;
         }

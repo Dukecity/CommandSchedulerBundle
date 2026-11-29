@@ -46,12 +46,11 @@ class DetailController extends AbstractBaseController
         }
 
         $form = $this->createForm(ScheduledCommandType::class, $scheduledCommand, [
-            'validation_groups' => $validationGroups
+            'validation_groups' => $validationGroups,
         ]);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid())
-        {
+        if ($form->isSubmitted() && $form->isValid()) {
             // check if we have an xml-read error for commands
             if ('error' === $scheduledCommand->getCommand()) {
                 $this->addFlash('error', 'ERROR: please check php bin/console list --format=xml');

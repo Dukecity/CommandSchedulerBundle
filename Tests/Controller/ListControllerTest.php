@@ -80,13 +80,13 @@ class ListControllerTest extends WebTestCase
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
 
-        //toggle off
+        // toggle off
         $crawler = $this->submitAction('toggle', 1);
         $this->assertEquals(1, $crawler->filter(
             'form[action="/command-scheduler/action/toggle/1"] i[class="bi bi-power text-danger"]')
             ->count());
 
-        //toggle on
+        // toggle on
         $crawler = $this->submitAction('toggle', 1);
         $this->assertEquals(0, $crawler->filter('form[action="/command-scheduler/action/toggle/1"] i[class="bi bi-power text-danger"]')->count());
     }
@@ -99,7 +99,7 @@ class ListControllerTest extends WebTestCase
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
 
-        //call execute now button
+        // call execute now button
         $this->submitAction('execute', 1);
 
         $this->assertStringContainsString('Command &quot;CommandTestOne&quot; will be executed during the next', $this->client->getResponse()->getContent());

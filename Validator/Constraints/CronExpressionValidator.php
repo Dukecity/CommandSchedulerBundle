@@ -16,14 +16,13 @@ class CronExpressionValidator extends ConstraintValidator
             return;
         }
 
-       if(!($constraint instanceof CronExpression)){
-           return;
-       }
+        if (!$constraint instanceof CronExpression) {
+            return;
+        }
 
         try {
             new CronExpressionLib($value);
         } catch (\InvalidArgumentException) {
-
             $this->context->buildViolation($constraint->message)
                 ->setParameter('{{ string }}', $value)
                 ->addViolation();

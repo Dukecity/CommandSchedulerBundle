@@ -15,8 +15,8 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
  * @author  Julien Guyon <julienguyon@hotmail.com>
  */
 #[ORM\Entity(repositoryClass: ScheduledCommandRepository::class)]
-#[ORM\Table(name: "scheduled_command")]
-#[UniqueEntity(fields: ["name"], groups: ['new'])]
+#[ORM\Table(name: 'scheduled_command')]
+#[UniqueEntity(fields: ['name'], groups: ['new'])]
 class ScheduledCommand extends BaseScheduledCommand
 {
     // Inherits everything from BaseScheduledCommand

@@ -4,15 +4,13 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\RemoveCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
-use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Tester\CommandCompletionTester;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+// use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\HttpKernel\KernelInterface;
-#use Symfony\Bundle\FrameworkBundle\Console\Application;
-use Symfony\Component\Console\Application;
 
 /**
  * Class RemoveCommandTest.
@@ -57,7 +55,7 @@ class RemoveCommandTest extends AbstractCommandTest
     public function testComplete(array $input, array $expectedSuggestions): void
     {
         $cmd = static::getContainer()->get(RemoveCommand::class);
-        $cmd->setApplication(new \Symfony\Component\Console\Application('Test'));
+        $cmd->setApplication(new Application('Test'));
         $tester = new CommandCompletionTester($cmd);
 
         $suggestions = $tester->complete($input);
@@ -69,13 +67,13 @@ class RemoveCommandTest extends AbstractCommandTest
     {
         yield 'name' => [
             ['CommandTestT'],
-            ['CommandTestOne', 'CommandTestFour', 'CommandTestFive', 'CommandTestThree']
+            ['CommandTestOne', 'CommandTestFour', 'CommandTestFive', 'CommandTestThree'],
         ];
     }
 
     /**
      * @return MockObject&KernelInterface
-     *//*
+     */ /*
     private function getKernel(): KernelInterface
     {
         $container = $this->createMock(ContainerInterface::class);

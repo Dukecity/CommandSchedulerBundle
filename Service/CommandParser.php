@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
-use Exception;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Descriptor\JsonDescriptor;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
@@ -10,7 +9,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
- * Class CommandParser
+ * Class CommandParser.
  *
  * @author Julien Guyon <julienguyon@hotmail.com>
  */
@@ -22,18 +21,17 @@ class CommandParser
      * @param string[] $excludedCommands   Command names hidden in the UI and API
      */
     public function __construct(private readonly KernelInterface $kernel,
-                                private array $excludedNamespaces = [],
-                                private array $includedNamespaces = [],
-                                private array $excludedCommands = [])
+        private array $excludedNamespaces = [],
+        private array $includedNamespaces = [],
+        private array $excludedCommands = [])
     {
         if (!$this->isNamespacingValid($excludedNamespaces, $includedNamespaces)) {
             throw new \InvalidArgumentException('Cannot combine excludedNamespaces with includedNamespaces');
         }
     }
 
-
     /**
-     * There could be only whitelisting or blacklisting
+     * There could be only whitelisting or blacklisting.
      *
      * @param string[] $excludedNamespaces
      * @param string[] $includedNamespaces
@@ -41,9 +39,9 @@ class CommandParser
     public function isNamespacingValid(array $excludedNamespaces, array $includedNamespaces): bool
     {
         return !(
-                count($excludedNamespaces) > 0 &&
-                count($includedNamespaces) > 0
-                );
+            count($excludedNamespaces) > 0
+            && count($includedNamespaces) > 0
+        );
     }
 
     /**
@@ -71,7 +69,7 @@ class CommandParser
     }
 
     /**
-     * Get all available commands from symfony
+     * Get all available commands from symfony.
      *
      * @return string[] Command names
      */
@@ -99,12 +97,12 @@ class CommandParser
         return $this->extractCommands($this->getAvailableCommands());
     }
 
-
     /**
-     * Get Details for the commands, for the allowed Namespaces
+     * Get Details for the commands, for the allowed Namespaces.
      *
      * @return array<string, array<string, mixed>>
-     * @throws Exception
+     *
+     * @throws \Exception
      */
     public function getAllowedCommandDetails(): array
     {
@@ -133,28 +131,26 @@ class CommandParser
         return true;
     }
 
-
     /**
      * Is the command-List wrapped in namespaces?
      *
      * @param array<string, array<string, string>>|string[] $commands
+     *
      * @return string[]
      */
     public function reduceNamespacedCommands(array $commands): array
     {
-        if(count($commands)===0)
-        {return [];}
+        if (0 === count($commands)) {
+            return [];
+        }
 
-        # is namespaced?
-        if(is_array(current($commands)))
-        {
-            #var_dump("Command-Listing with namespaces");
+        // is namespaced?
+        if (is_array(current($commands))) {
+            // var_dump("Command-Listing with namespaces");
             $commandsExtracted = [];
 
-            foreach ($commands as $namespaces)
-            {
-                foreach ($namespaces as $cmd)
-                {
+            foreach ($commands as $namespaces) {
+                foreach ($namespaces as $cmd) {
                     $commandsExtracted[$cmd] = $cmd;
                 }
             }
@@ -169,8 +165,10 @@ class CommandParser
      * Get details for the given commands. Commands outside the allowed namespaces are skipped.
      *
      * @param string[] $commands
+     *
      * @return array<string, array<string, mixed>>
-     * @throws Exception
+     *
+     * @throws \Exception
      */
     public function getCommandDetails(array $commands): array
     {
@@ -193,8 +191,9 @@ class CommandParser
             $result[$commandName] = json_decode($buffer->fetch(), true);
         }
 
-        if(count($result)===0)
-        {throw new CommandNotFoundException('Cannot find a command with this names');}
+        if (0 === count($result)) {
+            throw new CommandNotFoundException('Cannot find a command with this names');
+        }
 
         return $result;
     }
@@ -203,15 +202,16 @@ class CommandParser
      * Extract an array of available Symfony commands from the JSON output.
      *
      * @param string[] $commands Command names
+     *
      * @return array<string, array<int|string, mixed>|string>
-     * ["namespaces"][0]
+     *                                                        ["namespaces"][0]
      */
     private function extractCommands(array $commands): array
     {
         $commandsList = [];
 
         foreach ($commands as $commandName) {
-            # Blacklisting and Whitelisting
+            // Blacklisting and Whitelisting
             if (!$this->isCommandAllowed($commandName)) {
                 continue;
             }

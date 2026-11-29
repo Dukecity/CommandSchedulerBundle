@@ -1,15 +1,12 @@
-<?php /** @noinspection ALL */
+<?php
+
+/** @noinspection ALL */
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
-use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
-use Liip\TestFixturesBundle\Test\FixturesTrait;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\Console\Application;
-use Symfony\Component\Console\Tester\CommandTester;
 
 /**
  * Class ExecuteCommandTest.
@@ -30,7 +27,7 @@ class ExecuteCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('CommandTestOne: debug:container', $output);
         $this->assertStringContainsString('CommandTestFour: debug:router', $output);
 
-        # the second call should show that no commands needs exceution
+        // the second call should show that no commands needs exceution
         $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
         $this->assertStringContainsString('Nothing to do', $output);
     }

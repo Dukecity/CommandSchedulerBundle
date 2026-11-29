@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
-use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 
 /**
@@ -11,7 +10,7 @@ use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 class ListCommandTest extends AbstractCommandTest
 {
     /**
-     * Test scheduler:list
+     * Test scheduler:list.
      */
     public function testListCommand(): void
     {

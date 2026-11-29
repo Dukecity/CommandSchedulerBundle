@@ -1,4 +1,6 @@
-<?php /** @noinspection PhpUnhandledExceptionInspection */
+<?php
+
+/** @noinspection PhpUnhandledExceptionInspection */
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
@@ -8,7 +10,7 @@ use Symfony\Component\Console\Exception\CommandNotFoundException;
 
 class CommandParserTest extends WebTestCase
 {
-    private CommandParser|null $commandParser = null;
+    private ?CommandParser $commandParser = null;
 
     /**
      * {@inheritdoc}
@@ -19,29 +21,29 @@ class CommandParserTest extends WebTestCase
         $normalContainer = $client->getContainer();
         $specialContainer = $normalContainer->get('test.service_container');
 
-        #$normalContainer->getParameter("excluded_command_namespaces"); # scheduler
+        // $normalContainer->getParameter("excluded_command_namespaces"); # scheduler
         $this->commandParser = $specialContainer->get(CommandParser::class);
     }
 
     public function testGetCommandDetails(): void
     {
-        # Single parameter
-        $commandDetails = $this->commandParser->getCommandDetails(["about"]);
+        // Single parameter
+        $commandDetails = $this->commandParser->getCommandDetails(['about']);
 
         $this->assertIsArray($commandDetails);
         $this->assertArrayHasKey('about', $commandDetails);
-        $this->assertSame("about", $commandDetails["about"]["name"]);
+        $this->assertSame('about', $commandDetails['about']['name']);
 
-        # Multiple parameters
+        // Multiple parameters
         $commandDetails = $this->commandParser->getCommandDetails(
-            ["about", "assets:install", "cache:clear"]
+            ['about', 'assets:install', 'cache:clear']
         );
 
         $this->assertIsArray($commandDetails);
         $this->assertArrayHasKey('about', $commandDetails);
-        $this->assertSame("about", $commandDetails["about"]["name"]);
+        $this->assertSame('about', $commandDetails['about']['name']);
 
-        $command = $commandDetails["about"];
+        $command = $commandDetails['about'];
         $this->assertArrayHasKey('name', $command);
         $this->assertArrayHasKey('usage', $command);
         $this->assertArrayHasKey('description', $command);
@@ -51,15 +53,14 @@ class CommandParserTest extends WebTestCase
     public function testGetCommandDetailsFailed(): void
     {
         $this->expectException(CommandNotFoundException::class);
-        $this->commandParser->getCommandDetails(["abc:install"]);
+        $this->commandParser->getCommandDetails(['abc:install']);
 
         $this->expectException(CommandNotFoundException::class);
         $this->commandParser->getCommandDetails([]);
     }
 
-
     /**
-     * Check if we get the command-list correct (Default config in config_test.yml)
+     * Check if we get the command-list correct (Default config in config_test.yml).
      */
     public function testGetCommands(): void
     {
@@ -67,11 +68,11 @@ class CommandParserTest extends WebTestCase
 
         $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
-        $this->assertSame("assets:install", $commands["assets"]["assets:install"]);
+        $this->assertSame('assets:install', $commands['assets']['assets:install']);
     }
 
     /**
-     * Check if we get the command-list correct (Default config in config_test.yml)
+     * Check if we get the command-list correct (Default config in config_test.yml).
      */
     public function testGetAllowedCommands(): void
     {
@@ -79,60 +80,58 @@ class CommandParserTest extends WebTestCase
 
         $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
-        $this->assertSame("about", $commands["about"]["name"]);
+        $this->assertSame('about', $commands['about']['name']);
 
         $this->assertArrayHasKey('assets:install', $commands);
         $this->assertArrayHasKey('cache:clear', $commands);
     }
 
-
     /**
-     * Check if we get the command-list correct
+     * Check if we get the command-list correct.
      */
     public function testIsNamespacingValid(): void
     {
-        $this->assertTrue($this->commandParser->isNamespacingValid(["debug", "doctrine"], []));
-        $this->assertTrue($this->commandParser->isNamespacingValid([], ["debug", "doctrine"]));
+        $this->assertTrue($this->commandParser->isNamespacingValid(['debug', 'doctrine'], []));
+        $this->assertTrue($this->commandParser->isNamespacingValid([], ['debug', 'doctrine']));
         $this->assertTrue($this->commandParser->isNamespacingValid([], []));
-        $this->assertFalse($this->commandParser->isNamespacingValid(["debug"], ["debug", "doctrine"]));
+        $this->assertFalse($this->commandParser->isNamespacingValid(['debug'], ['debug', 'doctrine']));
     }
 
-
     /**
-     * Check if we get the command-list correct
+     * Check if we get the command-list correct.
      */
     public function testBlacklistingGetCommands(): void
     {
-        $this->commandParser->setExcludedNamespaces(["debug", "doctrine"]);
+        $this->commandParser->setExcludedNamespaces(['debug', 'doctrine']);
         $this->commandParser->setIncludedNamespaces([]);
 
         $commands = $this->commandParser->getCommands();
 
         $this->assertIsArray($commands);
-        $this->assertArrayHasKey("cache", $commands);
-        $this->assertArrayNotHasKey("debug", $commands);
-        $this->assertSame("cache:clear", $commands["cache"]["cache:clear"]);
+        $this->assertArrayHasKey('cache', $commands);
+        $this->assertArrayNotHasKey('debug', $commands);
+        $this->assertSame('cache:clear', $commands['cache']['cache:clear']);
     }
 
     /**
-     * Check if we get the command-list correct
+     * Check if we get the command-list correct.
      */
     public function testWhitelistingGetCommands(): void
     {
         $this->commandParser->setExcludedNamespaces([]);
-        $this->commandParser->setIncludedNamespaces(["cache", "debug"]);
+        $this->commandParser->setIncludedNamespaces(['cache', 'debug']);
 
         $commands = $this->commandParser->getCommands();
 
         $this->assertIsArray($commands);
-        $this->assertArrayHasKey("debug", $commands);
-        $this->assertSame("debug:config", $commands["debug"]["debug:config"]);
-        $this->assertSame("debug:container", $commands["debug"]["debug:container"]);
+        $this->assertArrayHasKey('debug', $commands);
+        $this->assertSame('debug:config', $commands['debug']['debug:config']);
+        $this->assertSame('debug:container', $commands['debug']['debug:container']);
     }
 
     /**
      * TODO how to test? default it is always env="test" in AppKernel
-     * Check if we get the command-list correct
+     * Check if we get the command-list correct.
      */
     /*
     public function testEnvironmentGetCommands()
@@ -151,16 +150,16 @@ class CommandParserTest extends WebTestCase
     public function testIsCommandAllowed(): void
     {
         $this->commandParser->setIncludedNamespaces([]);
-        $this->commandParser->setExcludedNamespaces(["debug"]);
-        $this->assertFalse($this->commandParser->isCommandAllowed("debug:container"));
-        $this->assertTrue($this->commandParser->isCommandAllowed("cache:clear"));
-        $this->assertTrue($this->commandParser->isCommandAllowed("about"));
+        $this->commandParser->setExcludedNamespaces(['debug']);
+        $this->assertFalse($this->commandParser->isCommandAllowed('debug:container'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('cache:clear'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('about'));
 
         $this->commandParser->setExcludedNamespaces([]);
-        $this->commandParser->setIncludedNamespaces(["cache"]);
-        $this->assertTrue($this->commandParser->isCommandAllowed("cache:clear"));
-        $this->assertFalse($this->commandParser->isCommandAllowed("debug:container"));
-        $this->assertFalse($this->commandParser->isCommandAllowed("about"));
+        $this->commandParser->setIncludedNamespaces(['cache']);
+        $this->assertTrue($this->commandParser->isCommandAllowed('cache:clear'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('debug:container'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('about'));
     }
 
     /**
@@ -169,15 +168,15 @@ class CommandParserTest extends WebTestCase
     public function testBlacklistingGetCommandDetails(): void
     {
         $this->commandParser->setIncludedNamespaces([]);
-        $this->commandParser->setExcludedNamespaces(["debug"]);
+        $this->commandParser->setExcludedNamespaces(['debug']);
 
-        $details = $this->commandParser->getCommandDetails(["about", "debug:container"]);
-        $this->assertArrayHasKey("about", $details);
-        $this->assertArrayNotHasKey("debug:container", $details);
+        $details = $this->commandParser->getCommandDetails(['about', 'debug:container']);
+        $this->assertArrayHasKey('about', $details);
+        $this->assertArrayNotHasKey('debug:container', $details);
 
         $allowed = $this->commandParser->getAllowedCommandDetails();
-        $this->assertArrayHasKey("cache:clear", $allowed);
-        $this->assertArrayNotHasKey("debug:container", $allowed);
+        $this->assertArrayHasKey('cache:clear', $allowed);
+        $this->assertArrayNotHasKey('debug:container', $allowed);
     }
 
     /**
@@ -186,15 +185,15 @@ class CommandParserTest extends WebTestCase
     public function testWhitelistingGetCommandDetails(): void
     {
         $this->commandParser->setExcludedNamespaces([]);
-        $this->commandParser->setIncludedNamespaces(["cache"]);
+        $this->commandParser->setIncludedNamespaces(['cache']);
 
         $allowed = $this->commandParser->getAllowedCommandDetails();
-        $this->assertArrayHasKey("cache:clear", $allowed);
-        $this->assertArrayNotHasKey("about", $allowed);
-        $this->assertArrayNotHasKey("debug:container", $allowed);
+        $this->assertArrayHasKey('cache:clear', $allowed);
+        $this->assertArrayNotHasKey('about', $allowed);
+        $this->assertArrayNotHasKey('debug:container', $allowed);
 
         $this->expectException(CommandNotFoundException::class);
-        $this->commandParser->getCommandDetails(["debug:container"]);
+        $this->commandParser->getCommandDetails(['debug:container']);
     }
 
     /**
@@ -204,28 +203,28 @@ class CommandParserTest extends WebTestCase
     {
         $this->commandParser->setIncludedNamespaces([]);
         $this->commandParser->setExcludedNamespaces([]);
-        $this->commandParser->setExcludedCommands(["cache:clear", "about"]);
+        $this->commandParser->setExcludedCommands(['cache:clear', 'about']);
 
-        $this->assertFalse($this->commandParser->isCommandAllowed("cache:clear"));
-        $this->assertFalse($this->commandParser->isCommandAllowed("about"));
-        $this->assertTrue($this->commandParser->isCommandAllowed("cache:warmup"));
+        $this->assertFalse($this->commandParser->isCommandAllowed('cache:clear'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('about'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('cache:warmup'));
 
         $commands = $this->commandParser->getCommands();
-        $this->assertArrayNotHasKey("about", $commands);
-        $this->assertArrayNotHasKey("cache:clear", $commands["cache"]);
-        $this->assertArrayHasKey("cache:warmup", $commands["cache"]);
+        $this->assertArrayNotHasKey('about', $commands);
+        $this->assertArrayNotHasKey('cache:clear', $commands['cache']);
+        $this->assertArrayHasKey('cache:warmup', $commands['cache']);
 
         $details = $this->commandParser->getAllowedCommandDetails();
-        $this->assertArrayNotHasKey("cache:clear", $details);
-        $this->assertArrayHasKey("cache:warmup", $details);
+        $this->assertArrayNotHasKey('cache:clear', $details);
+        $this->assertArrayHasKey('cache:warmup', $details);
 
-        # combined with included namespaces
-        $this->commandParser->setIncludedNamespaces(["cache"]);
+        // combined with included namespaces
+        $this->commandParser->setIncludedNamespaces(['cache']);
         $commands = $this->commandParser->getCommands();
-        $this->assertSame(["cache"], array_keys($commands));
-        $this->assertArrayNotHasKey("cache:clear", $commands["cache"]);
+        $this->assertSame(['cache'], array_keys($commands));
+        $this->assertArrayNotHasKey('cache:clear', $commands['cache']);
 
         $this->expectException(CommandNotFoundException::class);
-        $this->commandParser->getCommandDetails(["cache:clear"]);
+        $this->commandParser->getCommandDetails(['cache:clear']);
     }
 }

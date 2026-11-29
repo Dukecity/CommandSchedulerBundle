@@ -53,7 +53,7 @@ class ScheduledCommandMappingPassTest extends TestCase
         $methodCalls = $container->getDefinition('doctrine.orm.default_metadata_driver')->getMethodCalls();
         $this->assertCount(2, $methodCalls);
 
-        $namespaces = array_map(fn($call) => $call[1][1], $methodCalls);
+        $namespaces = array_map(fn ($call) => $call[1][1], $methodCalls);
         $this->assertContains('Dukecity\\CommandSchedulerBundle\\Entity', $namespaces);
         $this->assertContains('App\\Entity', $namespaces);
     }
@@ -82,7 +82,7 @@ class ScheduledCommandMappingPassTest extends TestCase
         $methodCalls = $container->getDefinition('doctrine.orm.default_metadata_driver')->getMethodCalls();
         $this->assertCount(1, $methodCalls);
 
-        $namespaces = array_map(fn($call) => $call[1][1], $methodCalls);
+        $namespaces = array_map(fn ($call) => $call[1][1], $methodCalls);
         $this->assertNotContains('Dukecity\\CommandSchedulerBundle\\Entity', $namespaces);
         $this->assertContains('App\\Entity', $namespaces);
     }
@@ -113,7 +113,7 @@ class ScheduledCommandMappingPassTest extends TestCase
         $methodCalls = $container->getDefinition('doctrine.orm.default_metadata_driver')->getMethodCalls();
         $this->assertCount(2, $methodCalls);
 
-        $namespaces = array_map(fn($call) => $call[1][1], $methodCalls);
+        $namespaces = array_map(fn ($call) => $call[1][1], $methodCalls);
         $this->assertContains('App\\Entity', $namespaces);
         $this->assertContains('AnotherBundle\\Entity', $namespaces);
         $this->assertNotContains('Dukecity\\CommandSchedulerBundle\\Entity', $namespaces);

@@ -13,8 +13,8 @@ use Symfony\Component\Yaml\Yaml;
 class DukecityCommandSchedulerExtensionTest extends TestCase
 {
     /**
-     * @param array  $config
-     * @param array  $expected
+     * @param array $config
+     * @param array $expected
      */
     #[DataProvider('provideConfiguration')]
     public function testConfiguration(string $rootNode, array $config, array $expected): void

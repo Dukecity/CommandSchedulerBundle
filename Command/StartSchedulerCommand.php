@@ -1,4 +1,6 @@
-<?php /** @noinspection ALL */
+<?php
+
+/** @noinspection ALL */
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
@@ -22,7 +24,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'scheduler:start', description: 'Starts command scheduler')]
 class StartSchedulerCommand extends Command
 {
-    const PID_FILE = '.cron-pid';
+    public const PID_FILE = '.cron-pid';
 
     private ObjectManager $em;
 
@@ -60,7 +62,7 @@ if an non-catchable error occurs, the command won't be executed again unless the
 is solved and the task is unlocked manually
 
 HELP
-    );
+        );
     }
 
     /**

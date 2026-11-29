@@ -14,7 +14,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Command to force one, multiple or all scheduled commands to run on the next scheduler:execute
+ * Command to force one, multiple or all scheduled commands to run on the next scheduler:execute.
  */
 #[AsCommand(
     name: 'scheduler:execute-immediately',

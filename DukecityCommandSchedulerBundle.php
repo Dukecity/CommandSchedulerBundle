@@ -3,13 +3,13 @@
 namespace Dukecity\CommandSchedulerBundle;
 
 use Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DoctrineOrmMappingsPass;
+use Doctrine\ORM\Mapping\Driver\AttributeDriver;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\Compiler\ScheduledCommandMappingPass;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
-use Doctrine\ORM\Mapping\Driver\AttributeDriver;
 
 class DukecityCommandSchedulerBundle extends Bundle
 {
@@ -18,8 +18,7 @@ class DukecityCommandSchedulerBundle extends Bundle
         parent::build($container);
         $ormCompilerClass = DoctrineOrmMappingsPass::class;
 
-        if (class_exists($ormCompilerClass))
-        {
+        if (class_exists($ormCompilerClass)) {
             $namespaces = ['Dukecity\CommandSchedulerBundle\Entity'];
             $directories = [realpath(__DIR__.'/Entity')];
             // register the mapping for the entity manager configured with "doctrine_manager"

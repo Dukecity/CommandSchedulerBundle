@@ -14,9 +14,9 @@ use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Console\Output\ConsoleOutput;
 
 /**
  * Class ExecuteCommand : This class is the entry point to execute all scheduled command.
@@ -35,8 +35,8 @@ class ExecuteCommand extends Command
     private string $env;
 
     public function __construct(
-        private readonly CommandSchedulerExecution      $commandSchedulerExecution,
-        private readonly ScheduledCommandQueryService   $queryService,
+        private readonly CommandSchedulerExecution $commandSchedulerExecution,
+        private readonly ScheduledCommandQueryService $queryService,
     ) {
         parent::__construct();
     }
@@ -69,12 +69,10 @@ HELP
 
         $this->dumpMode = (string) $this->input->getOption('dump');
 
-        try{
+        try {
             $this->env = $this->input->getOption('env');
-        }
-        catch (\Exception)
-        {
-            $this->env = "test";
+        } catch (\Exception) {
+            $this->env = 'test';
         }
 
         // Store the original verbosity before apply the quiet parameter
@@ -104,75 +102,63 @@ HELP
             return Command::SUCCESS;
         }
 
-       # For Unittests ;(
-       if(is_a($this->output, ConsoleOutput::class))
-        {
+        // For Unittests ;(
+        if (is_a($this->output, ConsoleOutput::class)) {
             $sectionListing = $this->output->section();
             $sectionProgressbar = $this->output->section();
             $io = new SymfonyStyle($this->input, $sectionListing);
-        }
-       else
-        {
+        } else {
             $sectionProgressbar = $this->output;
             $io = new SymfonyStyle($this->input, $this->output);
-            #$this->env="test";
+            // $this->env="test";
         }
 
         $commandsToExecute = $this->queryService->findCommandsToExecute();
         $amountCommands = count($commandsToExecute);
 
-
         $io->title('Start : '.($this->dumpMode ? 'Dump' : 'Execute').' of '.$amountCommands.' scheduled command(s)');
 
+        if ($amountCommands >= 1) {
+            // dry-run ?
+            if ($this->input->getOption('dump')) {
+                foreach ($commandsToExecute as $command) {
+                    $io->info($command->getName().': '.$command->getCommand().' '.$command->getArguments());
+                }
+            } else {
+                // Execute
+                // $sectionProgressbar = $this->output->section();
+                $progress = new ProgressBar($sectionProgressbar);
+                $progress->setMessage('Start');
+                $progress->start($amountCommands);
 
-        if ($amountCommands >= 1)
-        {
-        # dry-run ?
-        if ($this->input->getOption('dump'))
-        {
-            foreach ($commandsToExecute as $command)
-            {
-                $io->info($command->getName().': '.$command->getCommand().' '.$command->getArguments());
-            }
-        }
-        else
-        {
-            # Execute
-            #$sectionProgressbar = $this->output->section();
-            $progress = new ProgressBar($sectionProgressbar);
-            $progress->setMessage('Start');
-            $progress->start($amountCommands);
+                foreach ($commandsToExecute as $command) {
+                    $progress->setMessage('Start Execution of '.$command->getCommand().' '.$command->getArguments());
+                    $io->comment('Start Execution of '.$command->getCommand().' '.$command->getArguments());
 
-            foreach ($commandsToExecute as $command)
-            {
-                $progress->setMessage('Start Execution of '.$command->getCommand().' '.$command->getArguments());
-                $io->comment('Start Execution of '.$command->getCommand().' '.$command->getArguments());
+                    $result = $this->commandSchedulerExecution->executeCommand($command, $this->env, $this->commandsVerbosity);
 
-                $result = $this->commandSchedulerExecution->executeCommand($command, $this->env, $this->commandsVerbosity);
+                    if (0 === $result) {
+                        $io->success($command->getName().': '.$command->getCommand().' '.$command->getArguments());
+                    } elseif (CommandSchedulerExecution::RESULT_LOCKED === $result) {
+                        $io->warning($command->getName().': SKIPPED (locked by another process): '.$command->getCommand().' '.$command->getArguments());
+                    } else {
+                        $io->error($command->getName().': ERROR '.$result.': '.$command->getCommand().' '.$command->getArguments());
+                    }
 
-                if ($result === 0) {
-                    $io->success($command->getName().': '.$command->getCommand().' '.$command->getArguments());
-                } elseif ($result === CommandSchedulerExecution::RESULT_LOCKED) {
-                    $io->warning($command->getName().': SKIPPED (locked by another process): '.$command->getCommand().' '.$command->getArguments());
-                } else {
-                    $io->error($command->getName().': ERROR '.$result.': '.$command->getCommand().' '.$command->getArguments());
+                    $progress->advance();
                 }
 
-                $progress->advance();
+                $progress->finish();
+
+                if (method_exists($sectionProgressbar, 'clear')) {
+                    $sectionProgressbar->clear();
+                }
+
+                $io->section('Finished Executions');
             }
-
-            $progress->finish();
-
-            if(method_exists($sectionProgressbar, 'clear'))
-            {$sectionProgressbar->clear();}
-
-            $io->section('Finished Executions');
-
-        }}
-        else {
+        } else {
             $io->success('Nothing to do.');
         }
-
 
         $this->release();
 
