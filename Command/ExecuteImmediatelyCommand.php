@@ -22,6 +22,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 class ExecuteImmediatelyCommand extends Command
 {
+    use InputValueTrait;
+
     private ObjectManager $em;
     private SymfonyStyle $io;
 
@@ -62,7 +64,7 @@ class ExecuteImmediatelyCommand extends Command
     {
         $this->all = (bool) $input->getOption('all');
         $this->scheduledCommandNames = array_values(array_unique(array_filter(
-            array_map('strval', (array) $input->getArgument('names')),
+            array_map(self::toString(...), (array) $input->getArgument('names')),
             static fn (string $name): bool => '' !== $name
         )));
 

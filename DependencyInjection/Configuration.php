@@ -88,6 +88,9 @@ class Configuration implements ConfigurationInterface
             return array_values(array_filter(array_map('trim', explode(',', $value)), static fn (string $v): bool => '' !== $v));
         }
 
-        return (array) $value;
+        return array_values(array_filter(array_map(
+            static fn (mixed $v): string => is_scalar($v) ? trim((string) $v) : '',
+            (array) $value
+        ), static fn (string $v): bool => '' !== $v));
     }
 }

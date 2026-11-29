@@ -18,7 +18,7 @@ class DetailController extends AbstractBaseController
 {
     /** @var class-string<ScheduledCommandInterface> */
     private string $scheduledCommandClass = ScheduledCommand::class;
-    private ?ScheduledCommandFactory $scheduledCommandFactory = null;
+    private ScheduledCommandFactory $scheduledCommandFactory;
 
     /**
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass

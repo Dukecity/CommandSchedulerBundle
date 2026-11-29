@@ -112,7 +112,7 @@ HELP
     {
         $input = new ArrayInput([]);
 
-        $console = $this->getApplication();
+        $console = $this->getApplication() ?? throw new \LogicException('The command is not registered in an application.');
         $command = $console->find('scheduler:execute');
 
         while (true) {

@@ -2,7 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
-use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
 use Symfony\Component\Console\Descriptor\JsonDescriptor;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -75,16 +75,24 @@ class CommandParser
      */
     public function getAvailableCommands(): array
     {
-        return $this->kernel
-            ->getContainer()
-            ->get('console.command_loader')
-            ->getNames();
+        return $this->getCommandLoader()->getNames();
+    }
+
+    private function getCommandLoader(): CommandLoaderInterface
+    {
+        $commandLoader = $this->kernel->getContainer()->get('console.command_loader');
+
+        if (!$commandLoader instanceof CommandLoaderInterface) {
+            throw new \LogicException('The service "console.command_loader" must implement '.CommandLoaderInterface::class.'.');
+        }
+
+        return $commandLoader;
     }
 
     /**
      * Execute the console command "list" and parse the output to have all available command.
      *
-     * @return array<string, string[]> ["Namespace1" => ["Command1", "Command2"]]
+     * @return array<string, array<string, string>> ["Namespace1" => ["Command1" => "Command1", "Command2" => "Command2"]]
      *
      * @throws \InvalidArgumentException
      */
@@ -100,7 +108,7 @@ class CommandParser
     /**
      * Get Details for the commands, for the allowed Namespaces.
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<string, array<mixed>>
      *
      * @throws \Exception
      */
@@ -134,9 +142,9 @@ class CommandParser
     /**
      * Is the command-List wrapped in namespaces?
      *
-     * @param array<string, array<string, string>>|string[] $commands
+     * @param array<string, array<string, string>>|array<string> $commands
      *
-     * @return string[]
+     * @return array<string>
      */
     public function reduceNamespacedCommands(array $commands): array
     {
@@ -144,21 +152,20 @@ class CommandParser
             return [];
         }
 
-        // is namespaced?
-        if (is_array(current($commands))) {
-            // var_dump("Command-Listing with namespaces");
-            $commandsExtracted = [];
+        $commandsExtracted = [];
 
-            foreach ($commands as $namespaces) {
-                foreach ($namespaces as $cmd) {
+        foreach ($commands as $key => $entry) {
+            if (is_array($entry)) {
+                // Command-Listing with namespaces
+                foreach ($entry as $cmd) {
                     $commandsExtracted[$cmd] = $cmd;
                 }
+            } else {
+                $commandsExtracted[$key] = $entry;
             }
-
-            return $commandsExtracted;
         }
 
-        return $commands;
+        return $commandsExtracted;
     }
 
     /**
@@ -166,7 +173,7 @@ class CommandParser
      *
      * @param string[] $commands
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<string, array<mixed>>
      *
      * @throws \Exception
      */
@@ -174,7 +181,7 @@ class CommandParser
     {
         $result = [];
 
-        $commandLoader = $this->kernel->getContainer()->get('console.command_loader');
+        $commandLoader = $this->getCommandLoader();
         $jsonDescriptor = new JsonDescriptor();
 
         foreach ($commands as $commandName) {
@@ -182,13 +189,15 @@ class CommandParser
                 continue;
             }
 
-            /** @var Command $command */
             $command = $commandLoader->get($commandName);
 
             $buffer = new BufferedOutput();
             $jsonDescriptor->describe($buffer, $command);
 
-            $result[$commandName] = json_decode($buffer->fetch(), true);
+            $details = json_decode($buffer->fetch(), true);
+            if (is_array($details)) {
+                $result[$commandName] = $details;
+            }
         }
 
         if (0 === count($result)) {
@@ -203,8 +212,7 @@ class CommandParser
      *
      * @param string[] $commands Command names
      *
-     * @return array<string, array<int|string, mixed>|string>
-     *                                                        ["namespaces"][0]
+     * @return array<string, array<string, string>> ["Namespace" => ["Command" => "Command"]]
      */
     private function extractCommands(array $commands): array
     {

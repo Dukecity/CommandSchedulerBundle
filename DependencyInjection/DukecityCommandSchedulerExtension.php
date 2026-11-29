@@ -31,16 +31,25 @@ class DukecityCommandSchedulerExtension extends Extension
         $loader->load('services.php');
 
         foreach ($config as $key => $value) {
+            if (!is_array($value) && !is_scalar($value) && null !== $value) {
+                throw new \InvalidArgumentException(sprintf('Unsupported value for dukecity_command_scheduler.%s.', $key));
+            }
+
             $container->setParameter('dukecity_command_scheduler.'.$key, $value);
+        }
+
+        $entityClass = $config['scheduled_command_class'];
+        if (!is_string($entityClass)) {
+            throw new \InvalidArgumentException('dukecity_command_scheduler.scheduled_command_class must be a class name.');
         }
 
         // Set parameter to control whether bundle's default entity mapping is enabled
         // This is used by DoctrineOrmMappingsPass in the bundle's build() method
-        $useDefaultEntity = ScheduledCommand::class === $config['scheduled_command_class'];
+        $useDefaultEntity = ScheduledCommand::class === $entityClass;
         $container->setParameter('dukecity_command_scheduler.use_default_entity', $useDefaultEntity);
 
         // Configure ResolveTargetEntity to map interface to configured entity class
-        $this->configureResolveTargetEntity($container, $config['scheduled_command_class']);
+        $this->configureResolveTargetEntity($container, $entityClass);
     }
 
     /**
@@ -50,7 +59,10 @@ class DukecityCommandSchedulerExtension extends Extension
     {
         $resolveTargetEntities = [];
         if ($container->hasParameter('doctrine.orm.resolve_target_entities')) {
-            $resolveTargetEntities = $container->getParameter('doctrine.orm.resolve_target_entities');
+            $existing = $container->getParameter('doctrine.orm.resolve_target_entities');
+            if (is_array($existing)) {
+                $resolveTargetEntities = $existing;
+            }
         }
 
         $resolveTargetEntities[ScheduledCommandInterface::class] = $entityClass;

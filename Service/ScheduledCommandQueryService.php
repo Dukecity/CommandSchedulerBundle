@@ -55,7 +55,7 @@ class ScheduledCommandQueryService
      */
     public function findFailedCommand(): array
     {
-        return $this->em->createQueryBuilder()
+        $result = $this->em->createQueryBuilder()
             ->select('command')
             ->from($this->scheduledCommandClass, 'command')
             ->where('command.disabled = :disabled')
@@ -64,6 +64,15 @@ class ScheduledCommandQueryService
             ->setParameter('disabled', false)
             ->getQuery()
             ->getResult();
+
+        if (!is_array($result)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $result,
+            static fn (mixed $command): bool => $command instanceof ScheduledCommandInterface
+        ));
     }
 
     /**
@@ -83,9 +92,9 @@ class ScheduledCommandQueryService
             if ($command->isExecuteImmediately()) {
                 $commands[] = $command;
             } else {
-                $cron = new CronExpression($command->getCronExpression());
                 try {
-                    $nextRunDate = $cron->getNextRunDate($command->getLastExecution());
+                    $cron = new CronExpression((string) $command->getCronExpression());
+                    $nextRunDate = $cron->getNextRunDate($command->getLastExecution() ?? 'now');
 
                     if ($nextRunDate < $now) {
                         $commands[] = $command;
@@ -112,7 +121,8 @@ class ScheduledCommandQueryService
             $lockedCommands = $this->findLockedCommand();
             foreach ($lockedCommands as $lockedCommand) {
                 $now = time();
-                if ($lockedCommand->getLastExecution()->getTimestamp() + $lockTimeout < $now) {
+                $lastExecution = $lockedCommand->getLastExecution();
+                if (null === $lastExecution || $lastExecution->getTimestamp() + $lockTimeout < $now) {
                     $failedCommands[] = $lockedCommand;
                 }
             }
@@ -139,6 +149,8 @@ class ScheduledCommandQueryService
 
         $query->setLockMode(LockMode::PESSIMISTIC_WRITE);
 
-        return $query->getOneOrNullResult();
+        $result = $query->getOneOrNullResult();
+
+        return $result instanceof ScheduledCommandInterface ? $result : null;
     }
 }

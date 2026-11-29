@@ -50,7 +50,11 @@ class CommandSchedulerExecution
     ) {
         $this->logger = $logger ?? new NullLogger();
         $this->em = $this->getEntityManager();
-        $this->logPath = u((string) $parameterBag->get('dukecity_command_scheduler.log_path'))->ensureEnd(DIRECTORY_SEPARATOR)->toString();
+        $logPath = $parameterBag->get('dukecity_command_scheduler.log_path');
+        if (!is_string($logPath)) {
+            throw new \InvalidArgumentException('The parameter "dukecity_command_scheduler.log_path" must be a string.');
+        }
+        $this->logPath = u($logPath)->ensureEnd(DIRECTORY_SEPARATOR)->toString();
 
         $this->application = new Application($kernel);
         $this->application->setAutoExit(false);
@@ -162,7 +166,7 @@ class CommandSchedulerExecution
      */
     private function findNotLockedCommandForUpdate(ScheduledCommandInterface $scheduledCommand): ?ScheduledCommandInterface
     {
-        return $this->em->createQueryBuilder()
+        $command = $this->em->createQueryBuilder()
             ->select('command')
             ->from($this->scheduledCommandClass, 'command')
             ->where('command.locked = false')
@@ -171,6 +175,8 @@ class CommandSchedulerExecution
             ->getQuery()
             ->setLockMode(LockMode::PESSIMISTIC_WRITE)
             ->getOneOrNullResult();
+
+        return $command instanceof ScheduledCommandInterface ? $command : null;
     }
 
     /**
@@ -187,7 +193,7 @@ class CommandSchedulerExecution
         try {
             $this->eventDispatcher->dispatch(new SchedulerCommandPreExecutionEvent($scheduledCommand));
 
-            $command = $this->application->find($scheduledCommand->getCommand());
+            $command = $this->application->find((string) $scheduledCommand->getCommand());
             $input = $this->getInputCommand($scheduledCommand, $command, $env);
 
             $command->ignoreValidationErrors();

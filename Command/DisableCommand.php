@@ -19,6 +19,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:disable', description: 'Command to disable one or all scheduled commands')]
 class DisableCommand extends Command
 {
+    use InputValueTrait;
+
     private ObjectManager $em;
     private SymfonyStyle $io;
 
@@ -55,7 +57,7 @@ class DisableCommand extends Command
     protected function initialize(InputInterface $input, OutputInterface $output): void
     {
         $this->disableAll = (bool) $input->getOption('all');
-        $this->scheduledCommandName = (string) $input->getArgument('name');
+        $this->scheduledCommandName = self::toString($input->getArgument('name'));
 
         $this->io = new SymfonyStyle($input, $output);
     }

@@ -47,7 +47,7 @@ class CustomSchedulerCommandSubscriber extends SchedulerCommandSubscriber
         $this->logger->info('CustomScheduledCommandPostExecution', [
             'name' => $event->getCommand()->getName(),
             "result" => $event->getResult(),
-            "runtime" => $event->getRuntime()->format('%S seconds'),
+            "runtime" => $event->getRuntime()?->format('%S seconds'),
         ]);
     }
 }

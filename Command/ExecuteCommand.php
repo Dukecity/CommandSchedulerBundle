@@ -26,10 +26,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:execute', description: 'Execute scheduled commands')]
 class ExecuteCommand extends Command
 {
+    use InputValueTrait;
+
     use LockableTrait;
 
     private string $dumpMode;
-    private ?int $commandsVerbosity = null;
+    private int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL;
     private OutputInterface $output;
     private InputInterface $input;
     private string $env;
@@ -67,10 +69,10 @@ HELP
         $this->output = $output;
         $this->input = $input;
 
-        $this->dumpMode = (string) $this->input->getOption('dump');
+        $this->dumpMode = self::toString($this->input->getOption('dump'));
 
         try {
-            $this->env = $this->input->getOption('env');
+            $this->env = self::toString($this->input->getOption('env'), 'test');
         } catch (\Exception) {
             $this->env = 'test';
         }
