@@ -49,6 +49,9 @@
       <directory>./Resources/doc/integrations</directory>
       <directory>./Tests</directory>
       <directory>./vendor</directory>
+      <!-- forks a background process with an endless scheduling loop: not measurable in tests
+           (scheduler:start / scheduler:stop are covered by StartStopSchedulerCommandTest) -->
+      <file>./Command/StartSchedulerCommand.php</file>
     </exclude>
   </source>
 
