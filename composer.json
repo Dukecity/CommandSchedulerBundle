@@ -44,7 +44,7 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
-        "easycorp/easyadmin-bundle": "^4.29.18",
+        "easycorp/easyadmin-bundle": "^5.10.4",
         "friendsofphp/php-cs-fixer": "^3.95",
         "liip/test-fixtures-bundle": "^3.9",
         "phpstan/phpstan": "^2.1",

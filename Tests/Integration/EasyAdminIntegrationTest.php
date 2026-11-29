@@ -36,6 +36,10 @@ class EasyAdminIntegrationTest extends WebTestCase
         $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
         $this->em = $container->get('doctrine')->getManager();
 
+        // EasyAdmin 5 builds its dashboard/route map while loading the routes (normally during cache:warmup);
+        // load them before generating admin URLs outside a request
+        $container->get('router')->getRouteCollection();
+
         $this->client->loginUser(new InMemoryUser('admin', 'admin', ['ROLE_ADMIN']));
     }
 
