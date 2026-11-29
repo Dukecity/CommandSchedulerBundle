@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dukecity\CommandSchedulerBundle\Command\AddCommand;
 use Dukecity\CommandSchedulerBundle\Command\DisableCommand;
+use Dukecity\CommandSchedulerBundle\Command\ExecuteImmediatelyCommand;
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
 use Dukecity\CommandSchedulerBundle\Command\MonitorCommand;
 use Dukecity\CommandSchedulerBundle\Command\RemoveCommand;
@@ -203,6 +204,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('console.command');
 
     $services->set(DisableCommand::class)
+        ->args(
+            [
+                service('doctrine'),
+                '%dukecity_command_scheduler.doctrine_manager%',
+                '%dukecity_command_scheduler.scheduled_command_class%',
+            ]
+        )
+        ->tag('console.command');
+
+    $services->set(ExecuteImmediatelyCommand::class)
         ->args(
             [
                 service('doctrine'),
