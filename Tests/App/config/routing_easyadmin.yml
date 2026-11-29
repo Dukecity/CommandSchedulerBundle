@@ -1,0 +1,15 @@
+logout:
+    path: /logout
+    methods: GET
+
+command_scheduler_routes:
+    resource: '../../../Resources/config/routing.php'
+
+# EasyAdmin pretty URLs
+easyadmin:
+    resource: .
+    type: easyadmin.routes
+
+easyadmin_dashboard:
+    resource: '../EasyAdmin/DashboardController.php'
+    type: attribute

@@ -211,4 +211,74 @@ class ListControllerTest extends WebTestCase
             $this->assertResponseRedirects('/command-scheduler/list', null, $action);
         }
     }
+
+    /**
+     * Every row has its action buttons as POST forms with the same non-empty CSRF token and a submit button.
+     */
+    public function testActionButtonsMarkup(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+
+        $forms = $crawler->filter('form[action^="/command-scheduler/action/"]');
+        // 5 commands x (toggle, remove, execute) + unlock for the locked command 2
+        $this->assertCount(16, $forms);
+
+        $tokens = [];
+        $forms->each(function (Crawler $form) use (&$tokens): void {
+            $this->assertSame('post', $form->attr('method'));
+            $this->assertCount(1, $form->filter('input[type="hidden"][name="_token"]'));
+            $tokens[] = $form->filter('input[name="_token"]')->attr('value');
+
+            $button = $form->filter('button[type="submit"]');
+            $this->assertCount(1, $button, (string) $form->attr('action'));
+            $this->assertCount(1, $button->filter('i[title]'), 'icon with a title (tooltip) inside the button');
+        });
+
+        $this->assertNotEmpty($tokens[0]);
+        $this->assertCount(1, array_unique($tokens), 'one CSRF token for all actions');
+    }
+
+    /**
+     * The confirm dialogs show the confirmation questions (not the button labels).
+     */
+    public function testConfirmDialogs(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+
+        // the message shown by confirm(): decode the JS string literal (Twig's js escaping uses \uXXXX)
+        $message = static function (string $action, int $id) use ($crawler): ?string {
+            $onsubmit = $crawler->filter(sprintf('form[action="/command-scheduler/action/%s/%d"]', $action, $id))->attr('onsubmit');
+            if (null === $onsubmit) {
+                return null;
+            }
+            self::assertMatchesRegularExpression("/^return confirm\\('([^']*)'\\)$/", $onsubmit);
+            preg_match("/^return confirm\\('([^']*)'\\)$/", $onsubmit, $m);
+
+            return json_decode('"'.$m[1].'"', false, 512, JSON_THROW_ON_ERROR);
+        };
+
+        $this->assertSame('Permanently delete this task ?', $message('remove', 1));
+        $this->assertSame('Force an execution for this task ?', $message('execute', 1));
+        $this->assertSame('The task may be running. Are you sure you want to unlock it ?', $message('unlock', 2));
+        // disabling an active command asks, enabling a disabled one (fixture 3) doesn't
+        $this->assertSame('The task may be running. Are you sure you want to disable it ?', $message('toggle', 1));
+        $this->assertNull($message('toggle', 3));
+    }
+
+    /**
+     * Translations containing quotes must not break the inline JavaScript of the confirm dialogs.
+     */
+    public function testConfirmDialogsAreJavaScriptEscaped(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        // French: "Le traitement est peut-être en cours d'exécution. ..."
+        $crawler = $this->client->request('GET', '/command-scheduler/list', [], [], ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
+
+        $onsubmit = (string) $crawler->filter('form[action="/command-scheduler/action/unlock/2"]')->attr('onsubmit');
+
+        $this->assertMatchesRegularExpression("/^return confirm\\('[^']*'\\)$/", $onsubmit, 'exactly one JS string literal');
+        $this->assertStringContainsString('d\\u0027ex', $onsubmit, 'apostrophe is escaped');
+    }
 }

@@ -35,7 +35,7 @@
             <tr {% if command.disabled == true %}class="text-muted" {% endif %}>
                 <td {% if command.disabled == false %}data-search="active" data-order="0"{% else %}data-search="deactivate" data-order="1"{% endif %}>
                     <form method="post" action="{{ path('dukecity_command_scheduler_action_toggle', {'id': command.id}) }}"
-                          class="d-inline" onsubmit="return confirm('{{ "action.disable"|trans|e('js') }}')">
+                          class="d-inline"{% if command.disabled == false %} onsubmit="return confirm('{{ "confirm.disable"|trans|e('js') }}')"{% endif %}>
                         <input type="hidden" name="_token" value="{{ csrfToken }}">
                         <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
                         {% if command.disabled == true %}
@@ -96,7 +96,7 @@
                 <td style="min-width: 150px;" class="action-container text-right">
                     {% if command.locked == true %}
                         <form method="post" action="{{ path('dukecity_command_scheduler_action_unlock', {'id': command.id}) }}"
-                              class="d-inline" onsubmit="return confirm('{{ "action.unlock"|trans|e('js') }}')">
+                              class="d-inline" onsubmit="return confirm('{{ "confirm.unlock"|trans|e('js') }}')">
                             <input type="hidden" name="_token" value="{{ csrfToken }}">
                             <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
                                 <i class="bi bi-lock-fill text-danger" title="{{ "action.unlock"|trans }}"></i>
