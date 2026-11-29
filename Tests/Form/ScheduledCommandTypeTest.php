@@ -48,6 +48,7 @@ class ScheduledCommandTypeTest extends WebTestCase
         $this->assertTrue($form->has('pingBackUrl'));
         $this->assertTrue($form->has('pingBackFailedUrl'));
         $this->assertTrue($form->has('notes'));
+        $this->assertTrue($form->has('tags'));
         $this->assertTrue($form->has('save'));
     }
 
@@ -95,6 +96,7 @@ class ScheduledCommandTypeTest extends WebTestCase
             'pingBackUrl' => '',
             'pingBackFailedUrl' => '',
             'notes' => 'Test notes',
+            'tags' => 'billing, nightly,, billing ',
         ];
 
         $form->submit($formData);
@@ -112,6 +114,24 @@ class ScheduledCommandTypeTest extends WebTestCase
         $this->assertFalse($submittedEntity->isExecuteImmediately());
         $this->assertFalse($submittedEntity->isDisabled());
         $this->assertSame('Test notes', $submittedEntity->getNotes());
+        $this->assertSame(['billing', 'nightly'], $submittedEntity->getTags());
+    }
+
+    public function testTagsAreRenderedCommaSeparated(): void
+    {
+        $entity = $this->entityFactory->create()->setTags(['billing', 'nightly']);
+        $form = $this->formFactory->create(ScheduledCommandType::class, $entity);
+
+        $this->assertSame('billing, nightly', $form->get('tags')->getViewData());
+    }
+
+    public function testEmptyTagsSubmitToEmptyList(): void
+    {
+        $entity = $this->entityFactory->create()->setTags(['old']);
+        $form = $this->formFactory->create(ScheduledCommandType::class, $entity);
+        $form->submit(['tags' => ''], false);
+
+        $this->assertSame([], $entity->getTags());
     }
 
     public function testFormTranslationDomain(): void

@@ -19,6 +19,15 @@
                 <target>Geplante Aufgaben</target>
             </trans-unit>
 
+            <trans-unit id="4">
+                <source>list.filter.tags</source>
+                <target>Nach Tag filtern</target>
+            </trans-unit>
+            <trans-unit id="5">
+                <source>list.filter.tags.all</source>
+                <target>Alle Tags</target>
+            </trans-unit>
+
             <!-- Actions -->
             <trans-unit id="100">
                 <source>action.delete</source>
@@ -150,6 +159,14 @@
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
                   <target>Bitte einmal ausführen, damit der Cronjob korrekt ausgeführt wird</target>
+            </trans-unit>
+            <trans-unit id="222">
+                 <source>detail.tags</source>
+                 <target>Tags</target>
+            </trans-unit>
+            <trans-unit id="223">
+                 <source>detail.tags.help</source>
+                 <target>Kommagetrennt, z. B. "billing, nightly"</target>
             </trans-unit>
             <trans-unit id="221">
                  <source>detail.card.header.title</source>

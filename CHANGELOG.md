@@ -29,6 +29,7 @@
 - Code quality: remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 1 finding)
 - Add option `excluded_commands` to hide single commands in the UI and API (combinable with the namespace options)
 - Add command `scheduler:disable` to disable one or all scheduled commands
+- Add tags: label scheduled commands in the edit form (comma separated), shown as a searchable column with a tag filter in the list, as `TAGS` in `/command-scheduler/api/list` and `/command-scheduler/monitor`, as a column of `scheduler:list` and in the EasyAdmin template (new nullable JSON column `tags`, see UPGRADE)
 - Add command `scheduler:execute-immediately` to force one, multiple or all scheduled commands to run on the next `scheduler:execute`
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4

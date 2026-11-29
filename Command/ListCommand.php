@@ -54,7 +54,7 @@ class ListCommand extends Command
 
         $table = new Table($output);
         $table->setStyle('box');
-        $table->setHeaders(['Name', 'Command', 'Arguments', 'Locked', 'LastExecution', 'NextExecution']);
+        $table->setHeaders(['Name', 'Command', 'Arguments', 'Tags', 'Locked', 'LastExecution', 'NextExecution']);
 
         foreach ($commands as $command) {
             $lockedInfo = match ($command->getLocked()) {
@@ -83,6 +83,7 @@ class ListCommand extends Command
                 $lastReturnName,
                 $command->getCommand(),
                 $command->getArguments(),
+                implode(', ', $command->getTags()),
                 $lockedInfo,
                 $lastRunDateText,
                 $nextRunDateText,

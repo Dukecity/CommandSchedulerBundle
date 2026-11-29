@@ -24,5 +24,8 @@ class ListCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('CommandTestTwo', $output);
         $this->assertStringContainsString('CommandTestThree', $output);
         $this->assertStringContainsString('CommandTestFour', $output);
+
+        $this->assertStringContainsString('Tags', $output);
+        $this->assertStringContainsString('billing, nightly', $output);
     }
 }

@@ -60,6 +60,32 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * Tags column and the tag filter (distinct, sorted tags of all commands).
+     */
+    public function testTags(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+
+        $this->assertSame(1, $crawler->filter('thead th:contains("Tags")')->count());
+        $first = $crawler->filter('td.tags')->first();
+        $this->assertSame(['billing', 'nightly'], $first->filter('span.badge')->each(static fn ($node) => $node->text()));
+        $this->assertSame(['billing', 'nightly'], json_decode((string) $first->attr('data-tags'), true, 512, JSON_THROW_ON_ERROR));
+
+        $options = $crawler->filter('#duketown-cronjobs-tag-filter option')->each(static fn ($node) => $node->attr('value'));
+        $this->assertSame(['', 'billing', 'nightly'], $options);
+    }
+
+    public function testTagFilterHiddenWithoutTags(): void
+    {
+        $this->databaseTool->loadFixtures([]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+        $this->assertSame(0, $crawler->filter('#duketown-cronjobs-tag-filter')->count());
+    }
+
+    /**
      * Test permanent deletion on command.
      */
     public function testRemove(): void

@@ -82,6 +82,18 @@ interface ScheduledCommandInterface
 
     public function setNotes(string $notes): static;
 
+    /**
+     * @return list<string>
+     */
+    public function getTags(): array;
+
+    /**
+     * @param iterable<string> $tags
+     */
+    public function setTags(iterable $tags): static;
+
+    public function hasTag(string $tag): bool;
+
     public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime;
 
     public function getCronExpressionTranslated(): string;

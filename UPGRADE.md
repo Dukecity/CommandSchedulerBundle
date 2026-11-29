@@ -1,5 +1,18 @@
 # Upgrade to 6.0
 
+## New column `tags`
+
+Scheduled commands can be tagged in the GUI. The entity got a new nullable JSON column `tags`
+(`getTags()`, `setTags()`, `hasTag()` on `ScheduledCommandInterface`). Update your schema:
+
+```sh
+php bin/console doctrine:migrations:diff && php bin/console doctrine:migrations:migrate
+# or: php bin/console doctrine:schema:update --force
+```
+
+Existing rows keep `NULL`, which reads as "no tags". Custom entities extending `BaseScheduledCommand`
+inherit the field.
+
 ## Security: CSRF protection for list actions (BC break)
 
 The list actions `toggle`, `remove`, `execute` and `unlock` (`/command-scheduler/action/{action}/{id}`)

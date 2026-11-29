@@ -229,6 +229,23 @@ class EasyAdminIntegrationTest extends WebTestCase
     }
 
     /**
+     * Tags are listed on the index and can be edited (one input per tag).
+     */
+    public function testTags(): void
+    {
+        $this->assertStringContainsString('billing', $this->index()->filter('table')->text());
+
+        $form = $this->editForm(1);
+        $this->assertSame('billing', $form['ScheduledCommand[tags][0]']->getValue());
+        $form['ScheduledCommand[tags][0]'] = ' weekly ';
+        $form['ScheduledCommand[tags][1]'] = '';
+        $this->client->submit($form);
+
+        $this->assertResponseRedirects();
+        $this->assertSame(['weekly'], $this->reload(1)->getTags());
+    }
+
+    /**
      * Emptied required fields show validation errors instead of a server error.
      */
     public function testEditEmptyRequiredFieldsShowValidationErrors(): void

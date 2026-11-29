@@ -19,6 +19,15 @@
                 <target>Geplande commando's</target>
             </trans-unit>
 
+            <trans-unit id="4">
+                <source>list.filter.tags</source>
+                <target>Filteren op tag</target>
+            </trans-unit>
+            <trans-unit id="5">
+                <source>list.filter.tags.all</source>
+                <target>Alle tags</target>
+            </trans-unit>
+
             <!-- Actions -->
             <trans-unit id="100">
                 <source>action.delete</source>
@@ -145,6 +154,14 @@
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
                   <target>Dit is een van de weinige problemen die de Cronjob heeft veroorzaakt</target>
+            </trans-unit>
+            <trans-unit id="222">
+                 <source>detail.tags</source>
+                 <target>Tags</target>
+            </trans-unit>
+            <trans-unit id="223">
+                 <source>detail.tags.help</source>
+                 <target>Kommagescheiden, bijv. "billing, nightly"</target>
             </trans-unit>
             <trans-unit id="221">
                  <source>detail.card.header.title</source>

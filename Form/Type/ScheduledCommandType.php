@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Form\Type;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -147,12 +148,36 @@ class ScheduledCommandType extends AbstractType
         );
 
         $builder->add(
+            'tags',
+            TextType::class,
+            [
+                'label' => 'detail.tags',
+                'required' => false,
+                'empty_data' => '',
+                'help' => 'detail.tags.help',
+            ]
+        );
+        // the entity stores a list, the GUI edits a comma separated string ("billing, nightly")
+        $builder->get('tags')->addModelTransformer(new CallbackTransformer(
+            self::tagsToString(...),
+            static fn (?string $tags): array => explode(',', (string) $tags),
+        ));
+
+        $builder->add(
             'save',
             SubmitType::class,
             [
                 'label' => 'action.save',
             ]
         );
+    }
+
+    /**
+     * @param list<string>|null $tags
+     */
+    private static function tagsToString(?array $tags): string
+    {
+        return implode(', ', $tags ?? []);
     }
 
     public function configureOptions(OptionsResolver $resolver): void
