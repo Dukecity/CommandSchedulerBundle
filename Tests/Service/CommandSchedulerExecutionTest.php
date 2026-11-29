@@ -1,0 +1,153 @@
+<?php
+
+namespace Dukecity\CommandSchedulerBundle\Tests\Service;
+
+use Doctrine\ORM\EntityManagerInterface;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
+use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Exception\CommandNotFoundException;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+
+class CommandSchedulerExecutionTest extends KernelTestCase
+{
+    private EntityManagerInterface $em;
+    private CommandSchedulerExecution $execution;
+
+    /** @var list<object> */
+    private array $events = [];
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        $container = self::getContainer();
+
+        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+
+        $this->em = $container->get('doctrine')->getManager();
+        $this->execution = $container->get(CommandSchedulerExecution::class);
+
+        /** @var EventDispatcherInterface $dispatcher */
+        $dispatcher = $container->get('event_dispatcher');
+        foreach ([SchedulerCommandPreExecutionEvent::class, SchedulerCommandPostExecutionEvent::class] as $eventClass) {
+            $dispatcher->addListener($eventClass, function (object $event): void {
+                $this->events[] = $event;
+            });
+        }
+    }
+
+    private function reload(int $id): ScheduledCommand
+    {
+        $this->em->clear();
+
+        return $this->em->find(ScheduledCommand::class, $id);
+    }
+
+    private function execute(int $id): int
+    {
+        return $this->execution->executeCommand($this->em->find(ScheduledCommand::class, $id), 'test');
+    }
+
+    public function testSuccessfulExecutionUnlocksAndStoresReturnCode(): void
+    {
+        $result = $this->execute(1);
+
+        $this->assertSame(0, $result);
+        $command = $this->reload(1);
+        $this->assertSame(0, $command->getLastReturnCode());
+        $this->assertFalse($command->isLocked());
+        $this->assertFalse($command->isExecuteImmediately());
+    }
+
+    /**
+     * A command locked by another process must neither run nor be unlocked.
+     */
+    public function testLockedCommandIsSkippedAndKeepsItsLock(): void
+    {
+        // fixture 2 ("CommandTestTwo") is locked
+        $before = $this->reload(2);
+        $this->assertTrue($before->isLocked());
+        $lastReturnCode = $before->getLastReturnCode();
+
+        $result = $this->execute(2);
+
+        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $result);
+        $this->assertSame([], $this->events, 'no execution events for a skipped command');
+
+        $after = $this->reload(2);
+        $this->assertTrue($after->isLocked(), 'lock of the other process must be kept');
+        $this->assertSame($lastReturnCode, $after->getLastReturnCode());
+    }
+
+    /**
+     * Command locked between loading it and executing it (e.g. by a scheduler on another host).
+     */
+    public function testCommandLockedInTheMeantimeIsSkipped(): void
+    {
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $this->assertFalse($command->isLocked());
+
+        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 1');
+
+        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $this->execution->executeCommand($command, 'test'));
+        $this->assertTrue($this->reload(1)->isLocked());
+    }
+
+    public function testUnknownCommandFailsAndIsUnlocked(): void
+    {
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command->setCommand('app:does-not-exist');
+        $this->em->flush();
+
+        $result = $this->execute(1);
+
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $result);
+        $after = $this->reload(1);
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
+        $this->assertFalse($after->isLocked(), 'a failed command must not stay locked');
+
+        $postEvent = end($this->events);
+        $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
+        $this->assertInstanceOf(CommandNotFoundException::class, $postEvent->getException());
+    }
+
+    public function testInvalidArgumentsFailAndAreUnlocked(): void
+    {
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command->setArguments('--this-option-does-not-exist');
+        $this->em->flush();
+
+        $result = $this->execute(1);
+
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $result);
+        $after = $this->reload(1);
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
+        $this->assertFalse($after->isLocked());
+    }
+
+    /**
+     * A command that closes the entity manager (e.g. after a database error) must not break the scheduler.
+     */
+    public function testClosedEntityManagerIsReset(): void
+    {
+        $dispatcher = self::getContainer()->get('event_dispatcher');
+        $dispatcher->addListener(SchedulerCommandPreExecutionEvent::class, function (): void {
+            $this->em->close();
+        });
+
+        $result = $this->execute(1);
+
+        $this->assertSame(0, $result);
+
+        $em = self::getContainer()->get('doctrine')->getManager();
+        $this->assertTrue($em->isOpen());
+        $em->clear();
+        $command = $em->find(ScheduledCommand::class, 1);
+        $this->assertSame(0, $command->getLastReturnCode());
+        $this->assertFalse($command->isLocked());
+    }
+}

@@ -2,14 +2,17 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -17,145 +20,175 @@ use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
-use Symfony\Component\Console\Command\Command;
 use function Symfony\Component\String\u;
 
 class CommandSchedulerExecution
 {
-    private string $env;
-    private null|string $logPath;
-    #private EntityManagerInterface $em;
-    private ObjectManager $em;
+    /** Return code when the command could not be found, its arguments are invalid or it threw an exception. */
+    public const RESULT_ERROR = -1;
+
+    /** Return code when the command was skipped because it is locked (e.g. running in another process). */
+    public const RESULT_LOCKED = -2;
+
+    private string $logPath;
+    private EntityManagerInterface $em;
     private Application $application;
+    private LoggerInterface $logger;
 
     /**
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
-        private readonly KernelInterface               $kernel,
-        protected ParameterBagInterface                $parameterBag,
-        private readonly ?LoggerInterface              $logger,
+        KernelInterface                                $kernel,
+        ParameterBagInterface                          $parameterBag,
+        ?LoggerInterface                               $logger,
         private readonly EventDispatcherInterface      $eventDispatcher,
         private readonly ManagerRegistry               $managerRegistry,
-        string                                         $managerName,
+        private readonly string                        $managerName,
         private readonly string                        $scheduledCommandClass,
-        private readonly ScheduledCommandQueryService  $queryService,
         )
     {
-        $this->em = $managerRegistry->getManager($managerName);
-        $this->logPath = u($this->parameterBag->get('dukecity_command_scheduler.log_path'))->ensureEnd(DIRECTORY_SEPARATOR);
+        $this->logger = $logger ?? new NullLogger();
+        $this->em = $this->getEntityManager();
+        $this->logPath = u((string) $parameterBag->get('dukecity_command_scheduler.log_path'))->ensureEnd(DIRECTORY_SEPARATOR)->toString();
 
         $this->application = new Application($kernel);
         $this->application->setAutoExit(false);
     }
 
-
-    private function getCommand(ScheduledCommandInterface $scheduledCommand): ?Command
-    {
-        try {
-            $command = $this->application->find($scheduledCommand->getCommand());
-        } catch (\InvalidArgumentException) {
-
-            return null;
-        }
-
-        return $command;
-    }
-
-    private function getLog(
+    /**
+     * Execute a scheduled command, unless it is locked by another process.
+     *
+     * @return int the return code of the command, RESULT_ERROR or RESULT_LOCKED
+     */
+    public function executeCommand(
         ScheduledCommandInterface $scheduledCommand,
-        int $commandsVerbosity = OutputInterface::OUTPUT_NORMAL
-        ): OutputInterface
+        string $env,
+        int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL): int
     {
-        // Use a StreamOutput or NullOutput to redirect write() and writeln() in a log file
-        if (!$this->logPath || empty($scheduledCommand->getLogFile())) {
-            $logOutput = new NullOutput();
-        } else {
-            // log into a file
-            try{
-                $logOutput = new StreamOutput(
-                    @fopen(
-                        // basename(): never leave the log directory, even for entities not validated by the form
-                        $this->logPath.u(basename(str_replace('\\', '/', $scheduledCommand->getLogFile())))->ensureEnd('.log'),
-                        'ab',
-                        false
-                    ),
-                    $commandsVerbosity
-                );
+        $id = $scheduledCommand->getId();
+
+        if (!$this->lockCommand($scheduledCommand)) {
+            // Locked by another process: don't run it and don't touch its state (the lock belongs to the other process)
+            $this->logger->warning('ScheduledCommand skipped, it is locked', ['name' => $scheduledCommand->getName()]);
+
+            return self::RESULT_LOCKED;
+        }
+
+        /** @var ScheduledCommandInterface $scheduledCommand */
+        $scheduledCommand = $this->em->find($this->scheduledCommandClass, $id);
+
+        $result = $this->doExecution($scheduledCommand, $env, $commandsVerbosity);
+
+        // A failing command (e.g. a database error) can close the entity manager: get a fresh one
+        if (!$this->em->isOpen()) {
+            $this->logger->notice('Entity manager closed by the scheduled command, resetting it', ['name' => $scheduledCommand->getName()]);
+            $this->managerRegistry->resetManager($this->managerName);
+            $this->em = $this->getEntityManager();
+        }
+
+        // Reactivate the command in DB
+        /** @var ScheduledCommandInterface $scheduledCommand */
+        $scheduledCommand = $this->em->find($this->scheduledCommandClass, $id);
+
+        $scheduledCommand->setLastReturnCode($result);
+        $scheduledCommand->setLocked(false);
+        $scheduledCommand->setExecuteImmediately(false);
+        $this->em->flush();
+
+        /*
+         * This clear() is necessary to avoid conflict between commands and to be sure that none entity are managed
+         * before entering in a new command
+         */
+        $this->em->clear();
+        gc_collect_cycles();
+
+        return $result;
+    }
+
+    private function getEntityManager(): EntityManagerInterface
+    {
+        $em = $this->managerRegistry->getManager($this->managerName);
+
+        if (!$em instanceof EntityManagerInterface) {
+            throw new \LogicException(sprintf('The manager "%s" must be a Doctrine ORM entity manager.', $this->managerName));
+        }
+
+        return $em;
+    }
+
+    /**
+     * Lock the command in the database (SELECT ... FOR UPDATE) to avoid parallel execution.
+     *
+     * @return bool false if the command is already locked by another process
+     */
+    private function lockCommand(ScheduledCommandInterface $scheduledCommand): bool
+    {
+        $connection = $this->em->getConnection();
+        $connection->beginTransaction();
+
+        try {
+            // reload the command from the database, it could have been locked in the meantime
+            // http://dev.mysql.com/doc/refman/5.7/en/innodb-locking-reads.html
+            $notLockedCommand = $this->findNotLockedCommandForUpdate($scheduledCommand);
+
+            if (null === $notLockedCommand) {
+                $connection->rollBack();
+
+                return false;
             }
-            catch(\Exception $e)
-            {
-                # fallback
-                $logOutput = new NullOutput();
-            }
+
+            $notLockedCommand->setLastExecution(new \DateTime());
+            $notLockedCommand->setLocked(true);
+            $this->em->flush();
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            $this->logger->error('ScheduledCommand could not be locked', [
+                'name' => $scheduledCommand->getName(),
+                'message' => $e->getMessage(),
+            ]);
+
+            return false;
         }
 
-        return $logOutput;
+        return true;
     }
 
     /**
-     * - Find command
+     * Same as ScheduledCommandQueryService::getNotLockedCommand(), but always on $this->em:
+     * the entity manager may have been reset after a failed command, and the row lock must be taken
+     * in the transaction of the entity manager that flushes the lock.
      */
-    private function prepareCommandExecution(ScheduledCommandInterface $scheduledCommand): ?Command
+    private function findNotLockedCommandForUpdate(ScheduledCommandInterface $scheduledCommand): ?ScheduledCommandInterface
     {
-        if(!($command = $this->getCommand($scheduledCommand)))
-        {
-            $scheduledCommand->setLastReturnCode(-1);
-            #$this->output->writeln('<error>Cannot find '.$scheduledCommand->getCommand().'</error>');
-        }
-
-        return $command;
+        return $this->em->createQueryBuilder()
+            ->select('command')
+            ->from($this->scheduledCommandClass, 'command')
+            ->where('command.locked = false')
+            ->andWhere('command.id = :id')
+            ->setParameter('id', $scheduledCommand->getId())
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getOneOrNullResult();
     }
 
-
     /**
-     * Get Input Command
-     * - call the command with args and environment
-     * - merge the definition of the commands
-     * - Disable interactive mode
+     * Run the command. Every failure (unknown command, invalid arguments, exception) results in RESULT_ERROR.
      */
-    private function getInputCommand(ScheduledCommandInterface $scheduledCommand, Command $command, string $env): StringInput
+    private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): int
     {
-        $inputCommand = new StringInput(
-            $scheduledCommand->getCommand().' '.$scheduledCommand->getArguments().' --env='.$env
-        );
-
-        # call the command with args and environment
-        /*$inputCommand = new ArrayInput(array_merge(
-            ['command' => $scheduledCommand->getCommand()],
-            $scheduledCommand->getArguments(),
-            ['--env' => $env],
-        ));*/
-
-        $command->mergeApplicationDefinition();
-        $inputCommand->bind($command->getDefinition());
-
-        // Disable interactive mode if the current command has no-interaction flag
-        if ($inputCommand->hasParameterOption(['--no-interaction', '-n'])) {
-            $inputCommand->setInteractive(false);
-        }
-
-        return $inputCommand;
-    }
-
-
-    /**
-     * Do the real execution of a command
-     */
-    private function doExecution(ScheduledCommandInterface $scheduledCommand, int $commandsVerbosity): int
-    {
-        $command = $this->prepareCommandExecution($scheduledCommand);
-
-        $input = $this->getInputCommand($scheduledCommand, $command, $this->env);
-
         $logOutput = $this->getLog($scheduledCommand, $commandsVerbosity);
 
         $startRun = new \DateTimeImmutable();
         $exception = null;
+        $result = self::RESULT_ERROR;
 
-        // Execute command and get return code
         try {
             $this->eventDispatcher->dispatch(new SchedulerCommandPreExecutionEvent($scheduledCommand));
+
+            $command = $this->application->find($scheduledCommand->getCommand());
+            $input = $this->getInputCommand($scheduledCommand, $command, $env);
 
             $command->ignoreValidationErrors();
             $result = $command->run($input, $logOutput);
@@ -163,10 +196,17 @@ class CommandSchedulerExecution
             $this->em->clear();
         } catch (\Throwable $e) {
             $exception = $e;
+            $result = self::RESULT_ERROR;
+
             $logOutput->writeln($e->getMessage());
             $logOutput->writeln($e->getTraceAsString());
 
-            $result = -1;
+            $this->logger->error('ScheduledCommand failed', [
+                'name' => $scheduledCommand->getName(),
+                'command' => $scheduledCommand->getCommand(),
+                'message' => $e->getMessage(),
+                'commandNotFound' => $e instanceof CommandNotFoundException,
+            ]);
         } finally {
             $endRun = new \DateTimeImmutable();
 
@@ -182,77 +222,49 @@ class CommandSchedulerExecution
         return $result;
     }
 
-
-    private function prepareExecution(ScheduledCommandInterface $scheduledCommand): void
+    /**
+     * Log into the configured log file of the command, or nowhere.
+     */
+    private function getLog(
+        ScheduledCommandInterface $scheduledCommand,
+        int $commandsVerbosity = OutputInterface::OUTPUT_NORMAL
+        ): OutputInterface
     {
-        //reload command from database before every execution to avoid parallel execution
-        $this->em->getConnection()->beginTransaction();
-        try {
-            $notLockedCommand = $this->queryService->getNotLockedCommand($scheduledCommand);
-
-            //$notLockedCommand will be locked for avoiding parallel calls:
-            // http://dev.mysql.com/doc/refman/5.7/en/innodb-locking-reads.html
-            if (null === $notLockedCommand) {
-                throw new \RuntimeException();
-            }
-
-            $scheduledCommand = $notLockedCommand;
-            $scheduledCommand->setLastExecution(new \DateTime());
-            $scheduledCommand->setLocked(true);
-            $this->em->persist($scheduledCommand);
-            $this->em->flush();
-            $this->em->getConnection()->commit();
-        } catch (\Throwable $e) {
-            $this->em->getConnection()->rollBack();
-            /*$this->output->writeln(
-                sprintf(
-                    '<error>Command %s is locked %s</error>',
-                    $scheduledCommand->getCommand(),
-                    (empty($e->getMessage()) ? '' : sprintf('(%s)', $e->getMessage()))
-                )
-            );*/
-
-            return;
+        if ('' === $this->logPath || empty($scheduledCommand->getLogFile())) {
+            return new NullOutput();
         }
+
+        // basename(): never leave the log directory, even for entities not validated by the form
+        $file = $this->logPath.u(basename(str_replace('\\', '/', $scheduledCommand->getLogFile())))->ensureEnd('.log');
+        $stream = @fopen($file, 'ab');
+
+        if (false === $stream) {
+            $this->logger->warning('ScheduledCommand log file could not be opened', ['file' => $file]);
+
+            return new NullOutput();
+        }
+
+        return new StreamOutput($stream, $commandsVerbosity);
     }
 
-    public function executeCommand(
-        ScheduledCommandInterface $scheduledCommand,
-        string $env,
-        int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL): int
+    /**
+     * Build the input of the command: arguments and environment, merged with the application definition.
+     * Invalid arguments throw an exception (handled as failed execution).
+     */
+    private function getInputCommand(ScheduledCommandInterface $scheduledCommand, Command $command, string $env): StringInput
     {
-        $this->env = $env;
-        $this->prepareExecution($scheduledCommand);
+        $inputCommand = new StringInput(
+            $scheduledCommand->getCommand().' '.$scheduledCommand->getArguments().' --env='.$env
+        );
 
-        /** @var ScheduledCommandInterface $scheduledCommand */
-        $scheduledCommand = $this->em->find($this->scheduledCommandClass, $scheduledCommand);
+        $command->mergeApplicationDefinition();
+        $inputCommand->bind($command->getDefinition());
 
-        $result = $this->doExecution($scheduledCommand, $commandsVerbosity);
-
-        if (false === $this->em->isOpen()) {
-            #$this->output->writeln('<comment>Entity manager closed by the last command.</comment>');
-            $this->em = $this->em->getConnection();
+        // Disable interactive mode if the current command has no-interaction flag
+        if ($inputCommand->hasParameterOption(['--no-interaction', '-n'])) {
+            $inputCommand->setInteractive(false);
         }
 
-        // Reactivate the command in DB
-        /** @var ScheduledCommandInterface $scheduledCommand */
-        $scheduledCommand = $this->em->find($this->scheduledCommandClass, $scheduledCommand);
-
-        $scheduledCommand->setLastReturnCode($result);
-        $scheduledCommand->setLocked(false);
-        $scheduledCommand->setExecuteImmediately(false);
-        $this->em->persist($scheduledCommand);
-        $this->em->flush();
-
-        /*
-         * This clear() is necessary to avoid conflict between commands and to be sure that none entity are managed
-         * before entering in a new command
-         */
-        $this->em->clear();
-
-        unset($command);
-        gc_collect_cycles();
-
-        return $result;
+        return $inputCommand;
     }
 }

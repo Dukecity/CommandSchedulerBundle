@@ -67,6 +67,18 @@ The list actions (toggle, remove, execute, unlock) are protected against CSRF an
 
 Check new URL /command-scheduler/list
 
+#### Monitoring
+`php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
+to `monitor_mail` if commands failed or are locked longer than `lock_timeout`. Use `--dump` to print the result instead.
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    monitor_mail: [ 'admin@example.com' ]
+    monitor_mail_subject: 'cronjob monitoring %%s, %%s'  # 1st %%s = hostname, 2nd %%s = date
+    send_ok: false                                     # true: also notify if no command failed
+```
+
 ## Features and Changelog
 
 Please read [Changelog](CHANGELOG.md)

@@ -45,7 +45,16 @@ HELP
         if (!extension_loaded('pcntl')) {
             throw new \RuntimeException('This command needs the pcntl extension to run.');
         }
-        if (!posix_kill(file_get_contents($pidFile), SIGINT)) {
+        $pid = (int) trim((string) file_get_contents($pidFile));
+
+        if ($pid <= 0) {
+            unlink($pidFile);
+            $output->writeln(sprintf('<comment>%s</comment>', 'Invalid PID file removed. Scheduler will be stopped before the next run.'));
+
+            return Command::SUCCESS;
+        }
+
+        if (!posix_kill($pid, SIGINT)) {
             if (!unlink($pidFile)) {
                 throw new \RuntimeException('Unable to stop scheduler.');
             }

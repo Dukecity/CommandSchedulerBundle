@@ -2,9 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\EntityManagerInterface;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Doctrine\Persistence\ObjectManager;
 use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -26,15 +24,11 @@ class StartSchedulerCommand extends Command
 {
     const PID_FILE = '.cron-pid';
 
-    private EntityManagerInterface $em;
+    private ObjectManager $em;
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
         ManagerRegistry $managerRegistry,
         string $managerName,
-        private readonly string $scheduledCommandClass = ''
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 
@@ -128,7 +122,8 @@ HELP
             }
 
             $command->run($input, $output);
-            $this->em->clear($this->scheduledCommandClass);
+            // detach all entities between runs (clear() takes no entity class since ORM 3)
+            $this->em->clear();
         }
     }
 }

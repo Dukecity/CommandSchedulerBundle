@@ -4,10 +4,10 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
+use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
@@ -28,27 +28,18 @@ use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
 #[AsCommand(name: 'scheduler:monitor', description: 'Monitor scheduled commands')]
 class MonitorCommand extends Command
 {
-    private ObjectManager $em;
-
-    //private ParameterBagInterface $params;
-
     /**
      * @param string[] $receiver
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
         private readonly EventDispatcherInterface         $eventDispatcher,
-        ManagerRegistry                                   $managerRegistry,
         private readonly DateTimeFormatter                $dateTimeFormatter,
-        string                                            $managerName,
         private readonly int | bool                       $lockTimeout,
         private readonly array                            $receiver,
         private readonly string                           $mailSubject,
-        private readonly bool                             $sendMailIfNoError = false,
-        private readonly string                           $scheduledCommandClass = '',
-        private readonly ?ScheduledCommandQueryService    $queryService = null,
+        private readonly bool                             $sendMailIfNoError,
+        private readonly ScheduledCommandQueryService     $queryService,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
         parent::__construct();
     }
 
@@ -92,17 +83,35 @@ HELP);
         if (count($failedCommands) > 0) {
             // if --dump option, don't send mail
             if ($dumpMode) {
+                $this->writeSubject($output);
                 $this->dump($output, $failedCommands);
             } else {
                 $this->eventDispatcher->dispatch(new SchedulerCommandFailedEvent($failedCommands));
             }
-        } elseif ($dumpMode) {
+
+            return Command::SUCCESS;
+        }
+
+        if ($dumpMode) {
             $output->writeln('<info>No errors found.</info>');
-        } /*elseif ($this->params->get('sendMailIfNoError')) {
-            $this->sendMails('No errors found.');
-        }*/
+
+            if ($this->sendMailIfNoError) {
+                $this->writeSubject($output);
+            }
+        } elseif ($this->sendMailIfNoError) {
+            // option "send_ok": report that everything is fine
+            $this->eventDispatcher->dispatch(new SchedulerCommandMonitorOkEvent());
+        }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Show the subject of the mail that would be sent (option "monitor_mail_subject").
+     */
+    private function writeSubject(OutputInterface $output): void
+    {
+        $output->writeln(sprintf('Mail subject: <comment>%s</comment>', CronMonitorNotification::formatSubject($this->mailSubject)));
     }
 
     /**
@@ -124,7 +133,7 @@ HELP);
             };
 
             $lastReturnInfo = match ($command->getLastReturnCode()) {
-                '', false, null => '',
+                null => '',
                 0 => '<info>0 (success)</info>',
                 // no break
             default => '<error>'.$command->getLastReturnCode().' (error)</error>'

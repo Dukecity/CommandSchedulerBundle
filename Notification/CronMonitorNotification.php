@@ -19,16 +19,36 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
      */
     public function __construct(private readonly array $scheduledCommands, private readonly string $subject)
     {
-        parent::__construct(sprintf($subject, gethostname(), date('Y-m-d H:i:s')));
+        parent::__construct(self::formatSubject($subject));
+    }
+
+    /**
+     * Fill the "monitor_mail_subject" placeholders: 1st %s = hostname, 2nd %s = date.
+     */
+    public static function formatSubject(string $subject): string
+    {
+        return sprintf($subject, gethostname(), date('Y-m-d H:i:s'));
+    }
+
+    /**
+     * No failed commands: an "everything is fine" report (option "send_ok").
+     */
+    public function isOk(): bool
+    {
+        return [] === $this->scheduledCommands;
     }
 
     public function getImportance(): string
     {
-        return self::IMPORTANCE_MEDIUM;
+        return $this->isOk() ? self::IMPORTANCE_LOW : self::IMPORTANCE_MEDIUM;
     }
 
     public function asChatMessage(RecipientInterface $recipient, ?string $transport = null): ?ChatMessage
     {
+        if ($this->isOk()) {
+            return new ChatMessage('[CronMonitoring] No errors found.');
+        }
+
         $arrFailedCommandNames = [];
         foreach ($this->scheduledCommands as $cmd) {
             $arrFailedCommandNames[] = $cmd->getName();
@@ -40,6 +60,10 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
 
     public function getContent(): string
     {
+        if ($this->isOk()) {
+            return "CronMonitoring: No errors found. All scheduled commands are fine.";
+        }
+
         $message = '';
         foreach ($this->scheduledCommands as $command) {
             $message .= sprintf(
@@ -47,7 +71,7 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
                 $command->getName(),
                 $command->getLastReturnCode(),
                 $command->getLocked(),
-                $command->getLastExecution()->format('Y-m-d H:i')
+                $command->getLastExecution()?->format('Y-m-d H:i') ?? 'never'
             );
         }
 

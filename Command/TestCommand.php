@@ -17,7 +17,7 @@ class TestCommand extends Command
 {
     private SymfonyStyle $io;
     private int $runtime;
-    private bool|int $returnFail;
+    private bool $returnFail;
 
     /**
      * {@inheritdoc}

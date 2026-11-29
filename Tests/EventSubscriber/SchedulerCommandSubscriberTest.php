@@ -4,13 +4,19 @@ namespace Dukecity\CommandSchedulerBundle\Tests\EventSubscriber;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
+use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Notifier\Notification\Notification;
+use Symfony\Component\Notifier\NotifierInterface;
+use Symfony\Component\Notifier\Recipient\RecipientInterface;
 
 class SchedulerCommandSubscriberTest extends TestCase
 {
@@ -75,5 +81,74 @@ class SchedulerCommandSubscriberTest extends TestCase
         $this->dispatchPostExecution('http://93.184.215.14/ping', false, $client);
 
         $this->assertSame(1, $client->getRequestsCount());
+    }
+
+    public function testMonitorOkEventSendsOkNotification(): void
+    {
+        $sent = [];
+        $notifier = $this->createMock(NotifierInterface::class);
+        $notifier->expects($this->once())->method('send')
+            ->willReturnCallback(static function (Notification $notification, RecipientInterface ...$recipients) use (&$sent): void {
+                $sent[] = [$notification, $recipients];
+            });
+
+        $subscriber = new SchedulerCommandSubscriber(
+            new NullLogger(),
+            $this->createStub(EntityManagerInterface::class),
+            new MockHttpClient(),
+            $notifier,
+            ['monitor@example.com'],
+            'ok %s, %s',
+        );
+
+        $subscriber->onScheduledCommandMonitorOk(new SchedulerCommandMonitorOkEvent());
+
+        $this->assertCount(1, $sent);
+        [$notification, $recipients] = $sent[0];
+        $this->assertInstanceOf(CronMonitorNotification::class, $notification);
+        $this->assertTrue($notification->isOk());
+        $this->assertStringStartsWith('ok '.gethostname().', ', $notification->getSubject());
+        $this->assertSame('monitor@example.com', $recipients[0]->getEmail());
+    }
+
+    public function testMonitorOkEventIsSubscribed(): void
+    {
+        $this->assertArrayHasKey(SchedulerCommandMonitorOkEvent::class, SchedulerCommandSubscriber::getSubscribedEvents());
+    }
+
+    public function testFailedEventSendsNotification(): void
+    {
+        $failed = (new ScheduledCommand())->setName('broken')->setLastReturnCode(1);
+
+        $notifier = $this->createMock(NotifierInterface::class);
+        $notifier->expects($this->once())->method('send')
+            ->with($this->callback(static fn (CronMonitorNotification $n): bool => !$n->isOk()));
+
+        $subscriber = new SchedulerCommandSubscriber(
+            new NullLogger(),
+            $this->createStub(EntityManagerInterface::class),
+            new MockHttpClient(),
+            $notifier,
+            ['monitor@example.com'],
+        );
+
+        $subscriber->onScheduledCommandFailed(new SchedulerCommandFailedEvent([$failed]));
+    }
+
+    public function testNotificationsAreOptional(): void
+    {
+        $subscriber = new SchedulerCommandSubscriber(
+            new NullLogger(),
+            $this->createStub(EntityManagerInterface::class),
+            new MockHttpClient(),
+            null,
+            ['monitor@example.com'],
+        );
+
+        // no notifier configured: nothing is sent, nothing fails
+        $subscriber->onScheduledCommandFailed(new SchedulerCommandFailedEvent([]));
+        $subscriber->onScheduledCommandMonitorOk(new SchedulerCommandMonitorOkEvent());
+
+        $this->addToAssertionCount(1);
     }
 }

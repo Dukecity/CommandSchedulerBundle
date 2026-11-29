@@ -26,7 +26,7 @@ class ScheduledCommandType extends AbstractType
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
-        private readonly string $scheduledCommandClass = ''
+        private readonly string $scheduledCommandClass,
     ) {
     }
 

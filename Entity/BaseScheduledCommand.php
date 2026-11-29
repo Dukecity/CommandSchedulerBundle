@@ -20,8 +20,7 @@ use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
 abstract class BaseScheduledCommand implements ScheduledCommandInterface
 {
     #[ORM\Id, ORM\Column(type: Types::INTEGER), ORM\GeneratedValue(strategy: 'AUTO')]
-    protected $id; # temporary, otherwise EasyAdminBundle could not create new entries
-    #protected ?int $id = null;
+    protected ?int $id = null;
 
     // see https://www.doctrine-project.org/projects/doctrine-orm/en/2.9/reference/transactions-and-concurrency.html
     #[ORM\Version]
