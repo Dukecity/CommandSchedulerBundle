@@ -20,6 +20,7 @@ use Symfony\Component\Console\Output\StreamOutput;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
+
 use function Symfony\Component\String\u;
 
 class CommandSchedulerExecution
@@ -39,15 +40,14 @@ class CommandSchedulerExecution
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
-        KernelInterface                                $kernel,
-        ParameterBagInterface                          $parameterBag,
-        ?LoggerInterface                               $logger,
-        private readonly EventDispatcherInterface      $eventDispatcher,
-        private readonly ManagerRegistry               $managerRegistry,
-        private readonly string                        $managerName,
-        private readonly string                        $scheduledCommandClass,
-        )
-    {
+        KernelInterface $kernel,
+        ParameterBagInterface $parameterBag,
+        ?LoggerInterface $logger,
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly ManagerRegistry $managerRegistry,
+        private readonly string $managerName,
+        private readonly string $scheduledCommandClass,
+    ) {
         $this->logger = $logger ?? new NullLogger();
         $this->em = $this->getEntityManager();
         $this->logPath = u((string) $parameterBag->get('dukecity_command_scheduler.log_path'))->ensureEnd(DIRECTORY_SEPARATOR)->toString();
@@ -211,10 +211,10 @@ class CommandSchedulerExecution
             $endRun = new \DateTimeImmutable();
 
             $profiling = [
-                "startRun" => $startRun,
-                "endRun"   => $endRun,
-                "runtime" => $startRun->diff($endRun),
-                ];
+                'startRun' => $startRun,
+                'endRun' => $endRun,
+                'runtime' => $startRun->diff($endRun),
+            ];
 
             $this->eventDispatcher->dispatch(new SchedulerCommandPostExecutionEvent($scheduledCommand, $result, $logOutput, $profiling, $exception));
         }
@@ -227,9 +227,8 @@ class CommandSchedulerExecution
      */
     private function getLog(
         ScheduledCommandInterface $scheduledCommand,
-        int $commandsVerbosity = OutputInterface::OUTPUT_NORMAL
-        ): OutputInterface
-    {
+        int $commandsVerbosity = OutputInterface::OUTPUT_NORMAL,
+    ): OutputInterface {
         if ('' === $this->logPath || empty($scheduledCommand->getLogFile())) {
             return new NullOutput();
         }

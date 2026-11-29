@@ -1,4 +1,6 @@
-<?php /** @noinspection ALL */
+<?php
+
+/** @noinspection ALL */
 
 declare(strict_types=1);
 
@@ -12,11 +14,11 @@ if (!file_exists($file)) {
 /** @noinspection PhpIncludeInspection */
 $autoload = require $file;
 
-# https://github.com/symfony/symfony/issues/53812#issuecomment-1962740145
+// https://github.com/symfony/symfony/issues/53812#issuecomment-1962740145
 set_exception_handler([new ErrorHandler(), 'handleException']);
 
 if (is_dir(__DIR__.'/../build')) {
-    #echo "Removing files in the build directory.\n".__DIR__."\n";
+    // echo "Removing files in the build directory.\n".__DIR__."\n";
     $files = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator(__DIR__.'/../build/', RecursiveDirectoryIterator::SKIP_DOTS),
         RecursiveIteratorIterator::CHILD_FIRST
@@ -33,8 +35,7 @@ if (is_dir(__DIR__.'/../build')) {
 
 // Legacy for doctrine/annotation v1
 // Registers automatically all doctrine annotations when required
-if(method_exists(AnnotationRegistry::class, 'registerLoader'))
-{
+if (method_exists(AnnotationRegistry::class, 'registerLoader')) {
     AnnotationRegistry::registerLoader(function ($class) use ($autoload) {
         $autoload->loadClass($class);
 

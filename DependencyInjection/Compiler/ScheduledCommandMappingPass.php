@@ -27,7 +27,7 @@ class ScheduledCommandMappingPass implements CompilerPassInterface
         $useDefaultEntity = $container->getParameter('dukecity_command_scheduler.use_default_entity');
 
         // If using default entity, keep the mapping
-        if ($useDefaultEntity === true) {
+        if (true === $useDefaultEntity) {
             return;
         }
 
@@ -46,7 +46,7 @@ class ScheduledCommandMappingPass implements CompilerPassInterface
             }
 
             $class = $definition->getClass();
-            if ($class === null || !str_contains($class, 'MappingDriverChain')) {
+            if (null === $class || !str_contains($class, 'MappingDriverChain')) {
                 continue;
             }
 
@@ -58,7 +58,7 @@ class ScheduledCommandMappingPass implements CompilerPassInterface
                 [$method, $arguments] = $methodCall;
 
                 // Keep all non-addDriver calls
-                if ($method !== 'addDriver') {
+                if ('addDriver' !== $method) {
                     $filteredCalls[] = $methodCall;
                     continue;
                 }

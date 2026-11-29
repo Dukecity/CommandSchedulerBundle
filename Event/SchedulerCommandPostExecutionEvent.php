@@ -11,11 +11,11 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
      * @param array<string, mixed>|null $profiling
      */
     public function __construct(
-        private readonly ScheduledCommandInterface              $command,
-        private readonly int                                    $result,
-        private readonly ?OutputInterface                       $log = null,
-        private readonly ?array                                 $profiling = null,
-        private readonly \Exception|\Error|\Throwable|null      $exception = null)
+        private readonly ScheduledCommandInterface $command,
+        private readonly int $result,
+        private readonly ?OutputInterface $log = null,
+        private readonly ?array $profiling = null,
+        private readonly \Exception|\Error|\Throwable|null $exception = null)
     {
         parent::__construct($command);
     }
@@ -40,7 +40,7 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
 
     public function getRuntime(): ?\DateInterval
     {
-        return $this->profiling["runtime"] ?? null;
+        return $this->profiling['runtime'] ?? null;
     }
 
     public function getException(): \Exception|\Error|\Throwable|null

@@ -14,7 +14,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Command to disable one or all scheduled commands
+ * Command to disable one or all scheduled commands.
  */
 #[AsCommand(name: 'scheduler:disable', description: 'Command to disable one or all scheduled commands')]
 class DisableCommand extends Command
@@ -23,7 +23,7 @@ class DisableCommand extends Command
     private SymfonyStyle $io;
 
     private bool $disableAll;
-    private string|null $scheduledCommandName = null;
+    private ?string $scheduledCommandName = null;
 
     /**
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
@@ -46,7 +46,7 @@ class DisableCommand extends Command
         $this
             ->addArgument('name', InputArgument::OPTIONAL, 'Name of the command to disable')
             ->addOption('all', 'A', InputOption::VALUE_NONE, 'Disable all scheduled commands')
-            ;
+        ;
     }
 
     /**
@@ -73,14 +73,13 @@ class DisableCommand extends Command
 
         $repository = $this->em->getRepository($this->scheduledCommandClass);
 
-        # disable ALL
+        // disable ALL
         if ($this->disableAll) {
             // disable all commands
             $commands = $repository->findAll();
 
             if ($commands) {
                 foreach ($commands as $command) {
-
                     // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
                     if ($command->getCommand() !== $this->getName()) {
                         $this->disable($command);
@@ -88,7 +87,7 @@ class DisableCommand extends Command
                 }
             }
         } else {
-            # disable one
+            // disable one
             $scheduledCommand = $repository->findOneBy(['name' => $this->scheduledCommandName]);
 
             if (null === $scheduledCommand) {
@@ -102,10 +101,9 @@ class DisableCommand extends Command
                 return Command::FAILURE;
             }
 
-            # only if it is not already disabled
-            if(!$scheduledCommand->isDisabled())
-            {
-             $this->disable($scheduledCommand);
+            // only if it is not already disabled
+            if (!$scheduledCommand->isDisabled()) {
+                $this->disable($scheduledCommand);
             }
         }
 

@@ -30,7 +30,7 @@ class ListCommand extends Command
         ManagerRegistry $managerRegistry,
         private readonly DateTimeFormatter $dateTimeFormatter,
         string $managerName,
-        private readonly string $scheduledCommandClass
+        private readonly string $scheduledCommandClass,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
         parent::__construct();
@@ -56,37 +56,38 @@ class ListCommand extends Command
         $table->setStyle('box');
         $table->setHeaders(['Name', 'Command', 'Arguments', 'Locked', 'LastExecution', 'NextExecution']);
 
-        foreach ($commands as $command)
-        {
-            $lockedInfo = match ($command->getLocked())
-            {
+        foreach ($commands as $command) {
+            $lockedInfo = match ($command->getLocked()) {
                 true => '<error>LOCKED</error>',
-                default => '<info>NO</info>'
+                default => '<info>NO</info>',
             };
 
-                $lastReturnName = match ($command->getLastReturnCode())
-                {
-                    null, 0 => '<info>'.$command->getName().'</info>',
-                    default => '<error>'.$command->getName().'</error>'
-                };
+            $lastReturnName = match ($command->getLastReturnCode()) {
+                null, 0 => '<info>'.$command->getName().'</info>',
+                default => '<error>'.$command->getName().'</error>',
+            };
 
-                if($nextRunDate = $command->getNextRunDate())
-                {$nextRunDateText = $this->dateTimeFormatter->formatDiff($nextRunDate);}
-                else {$nextRunDateText = "";}
+            if ($nextRunDate = $command->getNextRunDate()) {
+                $nextRunDateText = $this->dateTimeFormatter->formatDiff($nextRunDate);
+            } else {
+                $nextRunDateText = '';
+            }
 
-                if($lastRunDate = $command->getLastExecution())
-                {$lastRunDateText = $this->dateTimeFormatter->formatDiff($lastRunDate);}
-                else {$lastRunDateText = "";}
+            if ($lastRunDate = $command->getLastExecution()) {
+                $lastRunDateText = $this->dateTimeFormatter->formatDiff($lastRunDate);
+            } else {
+                $lastRunDateText = '';
+            }
 
-                $table->addRow([
+            $table->addRow([
                 $lastReturnName,
                 $command->getCommand(),
                 $command->getArguments(),
                 $lockedInfo,
                 $lastRunDateText,
-                $nextRunDateText
+                $nextRunDateText,
                 // $command->getNextRunDateForHumans(),
-                ]);
+            ]);
         }
 
         $table->render();

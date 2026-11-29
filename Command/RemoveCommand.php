@@ -11,7 +11,6 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
-use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -20,7 +19,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Remove a command.
  */
-#[AsCommand(name: 'scheduler:remove', description: 'Remove a scheduled command', aliases:['scheduler:delete'])]
+#[AsCommand(name: 'scheduler:remove', description: 'Remove a scheduled command', aliases: ['scheduler:delete'])]
 class RemoveCommand extends Command
 {
     private ObjectManager $em;
@@ -32,7 +31,7 @@ class RemoveCommand extends Command
     public function __construct(
         ManagerRegistry $managerRegistry,
         string $managerName,
-        private readonly string $scheduledCommandClass
+        private readonly string $scheduledCommandClass,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 
@@ -61,7 +60,7 @@ You can list all available commands with
 
 HELP
             )
-           ;
+        ;
     }
 
     protected function initialize(InputInterface $input, OutputInterface $output): void
@@ -80,7 +79,7 @@ HELP
             'If you prefer to not use this interactive wizard, provide the',
             'arguments required by this command as follows:',
             '',
-            ' <info>$ php bin/console '. $this->getName().' name</info>',
+            ' <info>$ php bin/console '.$this->getName().' name</info>',
             '',
             'Now we\'ll ask you for the value of all the missing command arguments.',
             '',
@@ -104,8 +103,9 @@ HELP
                 ['name' => $commandName]
             );
 
-            if(!$command)
-            {throw new \InvalidArgumentException('Command with that name not found');}
+            if (!$command) {
+                throw new \InvalidArgumentException('Command with that name not found');
+            }
 
             $this->em->remove($command);
             $this->em->flush();
@@ -127,7 +127,7 @@ HELP
     {
         $return = [];
         $commands = $this->em->getRepository($this->scheduledCommandClass)->findAll();
-        foreach ($commands as $command){
+        foreach ($commands as $command) {
             $return[] = $command->getName();
         }
 

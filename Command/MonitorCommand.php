@@ -4,20 +4,20 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
+// use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
-//use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
 
 /**
  * Class MonitorCommand
@@ -32,13 +32,13 @@ class MonitorCommand extends Command
      * @param string[] $receiver
      */
     public function __construct(
-        private readonly EventDispatcherInterface         $eventDispatcher,
-        private readonly DateTimeFormatter                $dateTimeFormatter,
-        private readonly int | bool                       $lockTimeout,
-        private readonly array                            $receiver,
-        private readonly string                           $mailSubject,
-        private readonly bool                             $sendMailIfNoError,
-        private readonly ScheduledCommandQueryService     $queryService,
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly DateTimeFormatter $dateTimeFormatter,
+        private readonly int|bool $lockTimeout,
+        private readonly array $receiver,
+        private readonly string $mailSubject,
+        private readonly bool $sendMailIfNoError,
+        private readonly ScheduledCommandQueryService $queryService,
     ) {
         parent::__construct();
     }
@@ -118,6 +118,7 @@ HELP);
      * Print a table of locked Commands to console.
      *
      * @param ScheduledCommandInterface[] $failedCommands
+     *
      * @throws \Exception
      */
     private function dump(OutputInterface $output, array $failedCommands): void
@@ -129,34 +130,29 @@ HELP);
         foreach ($failedCommands as $command) {
             $lockedInfo = match ($command->getLocked()) {
                 true => '<error>LOCKED</error>',
-            default => ''
+                default => '',
             };
 
             $lastReturnInfo = match ($command->getLastReturnCode()) {
                 null => '',
                 0 => '<info>0 (success)</info>',
                 // no break
-            default => '<error>'.$command->getLastReturnCode().' (error)</error>'
+                default => '<error>'.$command->getLastReturnCode().' (error)</error>',
             };
 
-
             $lastRunDate = $command->getLastExecution();
-            if($lastRunDate)
-            {
+            if ($lastRunDate) {
                 $lastRunDateText = $lastRunDate->format('Y-m-d H:i').' ('
                     .$this->dateTimeFormatter->formatDiff($command->getLastExecution()).')';
-            }
-            else {
+            } else {
                 $lastRunDateText = '';
             }
 
             $nextRunDate = $command->getNextRunDate();
-            if($nextRunDate)
-            {
+            if ($nextRunDate) {
                 $nextRunDateText = $nextRunDate->format('Y-m-d H:i').' ('
                  .$this->dateTimeFormatter->formatDiff($command->getLastExecution()).')';
-            }
-            else {
+            } else {
                 $nextRunDateText = '';
             }
 
@@ -165,7 +161,7 @@ HELP);
                 $lastReturnInfo,
                 $lockedInfo,
                 $lastRunDateText,
-                $nextRunDateText
+                $nextRunDateText,
             ]);
         }
 

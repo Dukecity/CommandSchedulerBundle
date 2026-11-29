@@ -3,7 +3,6 @@
 namespace App\Tests\App;
 
 use Dukecity\CommandSchedulerBundle\DukecityCommandSchedulerBundle;
-use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\HttpKernel\Kernel;
 

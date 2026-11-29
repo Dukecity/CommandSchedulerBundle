@@ -35,7 +35,7 @@ class ListController extends AbstractBaseController
         $scheduledCommands = $this->getDoctrineManager()->getRepository(
             $this->scheduledCommandClass
         )->findAll();
-        #)->findAllSortedByNextRuntime();
+        // )->findAllSortedByNextRuntime();
 
         return $this->render(
             '@DukecityCommandScheduler/List/index.html.twig',
@@ -76,7 +76,7 @@ class ListController extends AbstractBaseController
         $this->getDoctrineManager()->flush();
 
         // Add a flash message and do a redirect to the list
-        $this->addFlash('success', $this->translator->trans('flash.execute', ["%name%" => $scheduledCommand->getName()], 'DukecityCommandScheduler'));
+        $this->addFlash('success', $this->translator->trans('flash.execute', ['%name%' => $scheduledCommand->getName()], 'DukecityCommandScheduler'));
 
         return $this->redirectToReferer($request);
     }

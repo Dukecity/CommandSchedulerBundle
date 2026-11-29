@@ -4,36 +4,35 @@ namespace Dukecity\CommandSchedulerBundle\EventSubscriber;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandCreatedEvent;
-use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
-use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 
 class SchedulerCommandSubscriber implements EventSubscriberInterface
 {
     /**
      * @param string[] $monitor_mail
      */
-    public function __construct(protected LoggerInterface          $logger,
-                                protected EntityManagerInterface   $em,
-                                protected HttpClientInterface|null $httpClient = null,
-                                protected NotifierInterface|null   $notifier = null,
-                                private readonly array             $monitor_mail = [],
-                                private readonly string            $monitor_mail_subject = 'CronMonitor:',
-                                private readonly ?string           $ping_back_provider = null,
-                                private readonly bool              $ping_back = true,
-                                private readonly bool              $ping_back_failed = true,
-                                private readonly bool              $ping_back_allow_private_network = false,
-                                )
-    {
+    public function __construct(protected LoggerInterface $logger,
+        protected EntityManagerInterface $em,
+        protected ?HttpClientInterface $httpClient = null,
+        protected ?NotifierInterface $notifier = null,
+        private readonly array $monitor_mail = [],
+        private readonly string $monitor_mail_subject = 'CronMonitor:',
+        private readonly ?string $ping_back_provider = null,
+        private readonly bool $ping_back = true,
+        private readonly bool $ping_back_failed = true,
+        private readonly bool $ping_back_allow_private_network = false,
+    ) {
         $httpClient = $httpClient ?: (class_exists(HttpClient::class) ? HttpClient::create() : null);
 
         // Ping back URLs are user input: block requests to internal networks (SSRF) unless explicitly allowed
@@ -50,11 +49,11 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            SchedulerCommandCreatedEvent::class         => ['onScheduledCommandCreated',        -10],
-            SchedulerCommandFailedEvent::class          => ['onScheduledCommandFailed',         20],
-            SchedulerCommandMonitorOkEvent::class       => ['onScheduledCommandMonitorOk',      20],
-            SchedulerCommandPreExecutionEvent::class    => ['onScheduledCommandPreExecution',   10],
-            SchedulerCommandPostExecutionEvent::class   => ['onScheduledCommandPostExecution',  30],
+            SchedulerCommandCreatedEvent::class => ['onScheduledCommandCreated',        -10],
+            SchedulerCommandFailedEvent::class => ['onScheduledCommandFailed',         20],
+            SchedulerCommandMonitorOkEvent::class => ['onScheduledCommandMonitorOk',      20],
+            SchedulerCommandPreExecutionEvent::class => ['onScheduledCommandPreExecution',   10],
+            SchedulerCommandPostExecutionEvent::class => ['onScheduledCommandPostExecution',  30],
         ];
     }
 
@@ -100,52 +99,43 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
 
     public function onScheduledCommandPreExecution(SchedulerCommandPreExecutionEvent $event): void
     {
-        #var_dump('ScheduledCommandPreExecution');
+        // var_dump('ScheduledCommandPreExecution');
         $this->logger->info('ScheduledCommandPreExecution', ['name' => $event->getCommand()->getName()]);
     }
 
     public function onScheduledCommandPostExecution(SchedulerCommandPostExecutionEvent $event): void
     {
-        #var_dump('ScheduledCommandPostExecution');
+        // var_dump('ScheduledCommandPostExecution');
 
-        # success?
-        if($event->getResult() === 0)
-        {
+        // success?
+        if (0 === $event->getResult()) {
             $pingBackUrl = $event->getCommand()->getPingBackUrl();
             $check = $this->ping_back;
-        }
-        else
-        {
+        } else {
             $pingBackUrl = $event->getCommand()->getPingBackFailedUrl();
             $check = $this->ping_back_failed;
         }
 
-        # pingBack
-        if($check && $this->httpClient && $pingBackUrl)
-        {
-            try{
-                $response = $this->httpClient->request("POST", $pingBackUrl);
+        // pingBack
+        if ($check && $this->httpClient && $pingBackUrl) {
+            try {
+                $response = $this->httpClient->request('POST', $pingBackUrl);
 
-                if($response->getStatusCode() === 200)
-                {
-                    # correct
+                if (200 === $response->getStatusCode()) {
+                    // correct
                     $this->logger->debug('ScheduledCommand: PingBack success', [
                         'name' => $event->getCommand()->getName(),
                         'pingBackUrl' => $pingBackUrl,
                     ]);
-                }
-                else
-                {
+                } else {
                     $this->logger->error('ScheduledCommand: PingBack failed', [
                         'name' => $event->getCommand()->getName(),
                         'pingBackUrl' => $pingBackUrl,
-                        'statusCode' => $response->getStatusCode()
+                        'statusCode' => $response->getStatusCode(),
                     ]);
                 }
-            }
-            catch (\Exception $e)
-            {
-                # PingBackFailed
+            } catch (\Exception $e) {
+                // PingBackFailed
                 $this->logger->error('ScheduledCommand: PingBack failed', [
                     'name' => $event->getCommand()->getName(),
                     'message' => $e->getMessage(),
@@ -155,10 +145,10 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
 
         $this->logger->info('ScheduledCommandPostExecution', [
             'name' => $event->getCommand()->getName(),
-            "result" => $event->getResult(),
-            #"log" => $event->getLog(),
-            "runtime" => $event->getRuntime()->format('%S seconds'),
-            #"exception" => $event->getException()?->getMessage() ?? null
+            'result' => $event->getResult(),
+            // "log" => $event->getLog(),
+            'runtime' => $event->getRuntime()->format('%S seconds'),
+            // "exception" => $event->getException()?->getMessage() ?? null
         ]);
     }
 }

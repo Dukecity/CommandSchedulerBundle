@@ -41,7 +41,7 @@ class ScheduledCommandType extends AbstractType
                 'required' => true,
             ];
 
-            if (! is_null($scheduledCommand->getId())) {
+            if (!is_null($scheduledCommand->getId())) {
                 $options['attr'] = ['readonly' => 'readonly'];
             }
 
@@ -83,7 +83,7 @@ class ScheduledCommandType extends AbstractType
             [
                 'label' => 'detail.logFile',
                 'required' => false,
-                'help' => 'File will be stored to the root "log" folder and append ".log" if not provided.'
+                'help' => 'File will be stored to the root "log" folder and append ".log" if not provided.',
             ],
         );
 
@@ -142,7 +142,7 @@ class ScheduledCommandType extends AbstractType
             [
                 'label' => 'detail.notes',
                 'required' => false,
-                'empty_data' => ''
+                'empty_data' => '',
             ]
         );
 

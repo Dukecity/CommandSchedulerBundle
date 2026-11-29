@@ -3,7 +3,6 @@
 namespace Dukecity\CommandSchedulerBundle\Service;
 
 use Cron\CronExpression;
-use DateTime;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
@@ -78,7 +77,7 @@ class ScheduledCommandQueryService
     {
         $enabledCommands = $this->findEnabledCommand();
         $commands = [];
-        $now = new DateTime();
+        $now = new \DateTime();
 
         foreach ($enabledCommands as $command) {
             if ($command->isExecuteImmediately()) {

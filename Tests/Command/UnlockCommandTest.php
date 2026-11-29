@@ -5,7 +5,6 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 use Doctrine\Persistence\Mapping\MappingException;
 use Dukecity\CommandSchedulerBundle\Command\UnlockCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
-use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 
 /**
  * Class UnlockCommandTest.

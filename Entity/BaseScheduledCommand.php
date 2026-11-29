@@ -3,12 +3,11 @@
 namespace Dukecity\CommandSchedulerBundle\Entity;
 
 use Cron\CronExpression as CronExpressionLib;
-use DateTime;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
 use Lorisleiva\CronTranslator\CronTranslator;
 use Symfony\Component\Validator\Constraints as Assert;
-use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
 
 /**
  * Base class for scheduled command entities.
@@ -27,8 +26,8 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     #[ORM\Column(type: Types::INTEGER)]
     protected int $version = 0;
 
-    #[ORM\Column(name: "created_at", type: Types::DATETIME_MUTABLE, nullable: true)]
-    protected ?DateTime $createdAt = null;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE, nullable: true)]
+    protected ?\DateTime $createdAt = null;
 
     #[Assert\NotBlank]
     #[ORM\Column(type: Types::STRING, length: 150, unique: true, nullable: false)]
@@ -47,11 +46,11 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     #[Assert\NotBlank]
     #[AssertDukecity\CronExpression]
     #[ORM\Column(type: Types::STRING, length: 200, nullable: true)]
-    protected string $cronExpression = "";
+    protected string $cronExpression = '';
 
-    #[Assert\Type(DateTime::class)]
+    #[Assert\Type(\DateTime::class)]
     #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    protected ?DateTime $lastExecution = null;
+    protected ?\DateTime $lastExecution = null;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     protected ?int $lastReturnCode = null;
@@ -64,7 +63,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     #[ORM\Column(type: Types::STRING, length: 150, nullable: true)]
     protected ?string $logFile = null;
 
-    ##[Assert\Type(Integer::class)]
+    // #[Assert\Type(Integer::class)]
     #[ORM\Column(type: Types::INTEGER, nullable: false)]
     protected int $priority = 0;
 
@@ -94,7 +93,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
      */
     public function __construct()
     {
-        $this->createdAt = new DateTime();
+        $this->createdAt = new \DateTime();
         $this->version = 1;
     }
 
@@ -163,12 +162,12 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getLastExecution(): ?DateTime
+    public function getLastExecution(): ?\DateTime
     {
         return $this->lastExecution;
     }
 
-    public function setLastExecution(DateTime $lastExecution): static
+    public function setLastExecution(\DateTime $lastExecution): static
     {
         $this->lastExecution = $lastExecution;
 
@@ -262,12 +261,12 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getCreatedAt(): ?DateTime
+    public function getCreatedAt(): ?\DateTime
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(DateTime $createdAt): static
+    public function setCreatedAt(\DateTime $createdAt): static
     {
         $this->createdAt = $createdAt;
 
@@ -313,14 +312,14 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     /**
      * @throws \Exception
      */
-    public function getNextRunDate(bool $checkExecuteImmediately = true): ?DateTime
+    public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime
     {
         if ($this->getDisabled() || $this->getLocked()) {
             return null;
         }
 
         if ($checkExecuteImmediately && $this->getExecuteImmediately()) {
-            return new DateTime();
+            return new \DateTime();
         }
 
         return (new CronExpressionLib($this->getCronExpression()))->getNextRunDate();

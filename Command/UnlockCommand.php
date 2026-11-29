@@ -29,22 +29,22 @@ class UnlockCommand extends Command
     private SymfonyStyle $io;
 
     private bool $unlockAll;
-    private string | null $scheduledCommandName = null;
+    private ?string $scheduledCommandName = null;
 
     /**
      * UnlockCommand constructor.
      *
-     * @param ManagerRegistry $managerRegistry
-     * @param string          $managerName
-     * @param int             $lockTimeout     Number of seconds after a command is considered as timeout
+     * @param ManagerRegistry                         $managerRegistry
+     * @param string                                  $managerName
+     * @param int                                     $lockTimeout           Number of seconds after a command is considered as timeout
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
-        ManagerRegistry                                $managerRegistry,
-        string                                         $managerName,
-        private int                                    $lockTimeout,
-        private readonly string                        $scheduledCommandClass,
-        private readonly ScheduledCommandQueryService  $queryService,
+        ManagerRegistry $managerRegistry,
+        string $managerName,
+        private int $lockTimeout,
+        private readonly string $scheduledCommandClass,
+        private readonly ScheduledCommandQueryService $queryService,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 
@@ -75,7 +75,7 @@ class UnlockCommand extends Command
         $this->unlockAll = (bool) $input->getOption('all');
         $this->scheduledCommandName = (string) $input->getArgument('name');
 
-        $this->lockTimeout = (int)$input->getOption('lock-timeout');
+        $this->lockTimeout = (int) $input->getOption('lock-timeout');
 
         if (0 === $this->lockTimeout) {
             $this->lockTimeout = self::DEFAULT_LOCK_TIME;
@@ -104,7 +104,6 @@ class UnlockCommand extends Command
 
             if ($failedCommands) {
                 foreach ($failedCommands as $failedCommand) {
-
                     // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
                     if ($failedCommand->getCommand() !== $this->getName()) {
                         $this->unlock($failedCommand);
@@ -143,9 +142,9 @@ class UnlockCommand extends Command
             return false;
         }
 
-        if ($this->lockTimeout &&
-            null !== $command->getLastExecution() &&
-            $command->getLastExecution() >= (new \DateTime())->sub(
+        if ($this->lockTimeout
+            && null !== $command->getLastExecution()
+            && $command->getLastExecution() >= (new \DateTime())->sub(
                 new \DateInterval(sprintf('PT%dS', $this->lockTimeout))
             )
         ) {

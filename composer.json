@@ -45,6 +45,7 @@
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
         "easycorp/easyadmin-bundle": "^4.29.18",
+        "friendsofphp/php-cs-fixer": "^3.95",
         "liip/test-fixtures-bundle": "^3.9",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^13.4.8",
@@ -82,7 +83,9 @@
         ]
     },
     "scripts": {
-        "phpstan": "phpstan analyse --memory-limit=2048M"
+        "phpstan": "phpstan analyse --memory-limit=2048M",
+        "cscheck": "php-cs-fixer fix --dry-run --diff --ansi",
+        "csfix": "php-cs-fixer fix --ansi"
     },
     "config": {
         "preferred-install": {

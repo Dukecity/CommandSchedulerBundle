@@ -2,8 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Entity;
 
-use DateTime;
-
 /**
  * Interface for scheduled command entities.
  *
@@ -34,9 +32,9 @@ interface ScheduledCommandInterface
 
     public function setCronExpression(string $cronExpression): static;
 
-    public function getLastExecution(): ?DateTime;
+    public function getLastExecution(): ?\DateTime;
 
-    public function setLastExecution(DateTime $lastExecution): static;
+    public function setLastExecution(\DateTime $lastExecution): static;
 
     public function getLogFile(): ?string;
 
@@ -68,9 +66,9 @@ interface ScheduledCommandInterface
 
     public function setLocked(bool $locked): static;
 
-    public function getCreatedAt(): ?DateTime;
+    public function getCreatedAt(): ?\DateTime;
 
-    public function setCreatedAt(DateTime $createdAt): static;
+    public function setCreatedAt(\DateTime $createdAt): static;
 
     public function getPingBackUrl(): ?string;
 
@@ -84,7 +82,7 @@ interface ScheduledCommandInterface
 
     public function setNotes(string $notes): static;
 
-    public function getNextRunDate(bool $checkExecuteImmediately = true): ?DateTime;
+    public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime;
 
     public function getCronExpressionTranslated(): string;
 

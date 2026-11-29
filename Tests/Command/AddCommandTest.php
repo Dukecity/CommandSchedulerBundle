@@ -1,12 +1,12 @@
-<?php /** @noinspection PhpArrayShapeAttributeCanBeAddedInspection */
+<?php
+
+/** @noinspection PhpArrayShapeAttributeCanBeAddedInspection */
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\AddCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 
 /**
  * Class AddCommandTest.
@@ -32,7 +32,7 @@ class AddCommandTest extends AbstractCommandTest
     }
 
     /**
-     * Check
+     * Check.
      */
     public function testDuplicateAdd(): void
     {
@@ -44,15 +44,14 @@ class AddCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('successfully', $output);
 
         // Check if in DB
-        $cmd_check = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $this->testCommand["name"]]);
-        self::assertSame($this->testCommand["priority"], $cmd_check->getPriority());
-        //$this->assertInstanceOf($cmd_check, ScheduledCommand);
+        $cmd_check = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $this->testCommand['name']]);
+        self::assertSame($this->testCommand['priority'], $cmd_check->getPriority());
+        // $this->assertInstanceOf($cmd_check, ScheduledCommand);
 
         // Fails now
         $output = $this->executeCommand(AddCommand::class, $this->testCommand, [], 1)->getDisplay();
         $this->assertStringContainsString('Could not', $output);
 
-        //
         $output = $this->executeCommand(AddCommand::class, [
             'name' => 'myCommand',
             'cmd' => 'debug:router',
@@ -76,24 +75,24 @@ class AddCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('successfully', $output);
 
         // Check if in DB
-        $cmd_check = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $command["name"]]);
+        $cmd_check = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $command['name']]);
 
         $this->assertInstanceOf(ScheduledCommand::class, $cmd_check);
-        self::assertSame($command["name"], $cmd_check->getName());
-        self::assertSame($command["cmd"], $cmd_check->getCommand());
-        self::assertSame($command["arguments"], $cmd_check->getArguments());
-        self::assertSame($command["cronExpression"], $cmd_check->getCronExpression());
-        self::assertSame($command["priority"] ?? 0, $cmd_check->getPriority());
-        self::assertSame($command["logFile"] ?? '', $cmd_check->getLogFile());
-        self::assertSame($command["executeImmediately"] ?? false, $cmd_check->getExecuteImmediately());
-        self::assertSame($command["disabled"] ?? false, $cmd_check->getDisabled());
+        self::assertSame($command['name'], $cmd_check->getName());
+        self::assertSame($command['cmd'], $cmd_check->getCommand());
+        self::assertSame($command['arguments'], $cmd_check->getArguments());
+        self::assertSame($command['cronExpression'], $cmd_check->getCronExpression());
+        self::assertSame($command['priority'] ?? 0, $cmd_check->getPriority());
+        self::assertSame($command['logFile'] ?? '', $cmd_check->getLogFile());
+        self::assertSame($command['executeImmediately'] ?? false, $cmd_check->getExecuteImmediately());
+        self::assertSame($command['disabled'] ?? false, $cmd_check->getDisabled());
     }
 
     /** @noinspection PhpArrayShapeAttributeCanBeAddedInspection */
     public static function getValidValues(): array
     {
         return [
-            'command1' => ["command" => [
+            'command1' => ['command' => [
                 'name' => 'myCommand',
                 'cmd' => 'debug:router',
                 'arguments' => '',
@@ -103,7 +102,7 @@ class AddCommandTest extends AbstractCommandTest
                 'executeImmediately' => false,
                 'disabled' => false,
             ]],
-            'command2' => ["command" => [
+            'command2' => ['command' => [
                 'name' => '',
                 'cmd' => 'debug:router',
                 'arguments' => 'env="test"',
@@ -113,44 +112,41 @@ class AddCommandTest extends AbstractCommandTest
                 'executeImmediately' => true,
                 'disabled' => true,
             ]],
-            'minimumParameters' => ["command" => [
+            'minimumParameters' => ['command' => [
                 'name' => 'myCommand',
                 'cmd' => 'debug:router',
                 'arguments' => '',
                 'cronExpression' => '@daily',
-            ]]
+            ]],
         ];
     }
-
-
 
     public function testInvalidArguments(): void
     {
         $command = $this->testCommand;
         $command['xxxx'] = 'avc';
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(\InvalidArgumentException::class);
         $this->executeCommand(AddCommand::class, $command)->getDisplay();
     }
 
     #[DataProvider('getInvalidRuntimeValues')]
     public function testInvalidRuntimeValues(array $command = []): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
         $this->executeCommand(AddCommand::class, $command)->getDisplay();
     }
-
 
     public static function getInvalidRuntimeValues(): array
     {
         return [
-            'requiredParameterMissing1' => ["command" => [
+            'requiredParameterMissing1' => ['command' => [
                 'name' => 'myCommand',
             ]],
-            'requiredParameterMissing3' => ["command" => [
+            'requiredParameterMissing3' => ['command' => [
                 'name' => 'myCommand',
                 'cmd' => 'debug:router',
                 'arguments' => '',
-            ]]
+            ]],
         ];
     }
 
@@ -159,15 +155,15 @@ class AddCommandTest extends AbstractCommandTest
     {
         $output = $this->executeCommand(AddCommand::class, $command, [], 1)->getDisplay();
 
-        # Symfony\Component\Console\Exception\RuntimeException: Not enough arguments (missing: "name, cmd, arguments, cronExpression").
-        # Could not add the command
+        // Symfony\Component\Console\Exception\RuntimeException: Not enough arguments (missing: "name, cmd, arguments, cronExpression").
+        // Could not add the command
         $this->assertStringNotContainsString('successfully', $output);
     }
 
     public static function getInvalidValues(): array
     {
         return [
-            'cmdNotAvailable' => ["command" => [
+            'cmdNotAvailable' => ['command' => [
                 'name' => 'myCommand',
                 'cmd' => 'debug:rout',
                 'arguments' => '',
@@ -177,14 +173,14 @@ class AddCommandTest extends AbstractCommandTest
                 'executeImmediately' => false,
                 'disabled' => false,
             ]],
-            'wrongDatatypPriority' => ["command" => [
+            'wrongDatatypPriority' => ['command' => [
                 'name' => 'myCommand',
                 'cmd' => 'debug:rout',
                 'arguments' => '',
                 'cronExpression' => '@daily',
-                'priority' => "a2",
+                'priority' => 'a2',
             ]],
-            'wrongCronExpression' => ["command" => [
+            'wrongCronExpression' => ['command' => [
                 'name' => 'myCommand',
                 'cmd' => 'debug:rout',
                 'arguments' => '',

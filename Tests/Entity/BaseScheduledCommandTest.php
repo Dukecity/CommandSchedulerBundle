@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Entity;
 
-use DateTime;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
@@ -44,7 +43,7 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertFalse($entity->isDisabled());
         $this->assertFalse($entity->isLocked());
         $this->assertFalse($entity->isExecuteImmediately());
-        $this->assertInstanceOf(DateTime::class, $entity->getCreatedAt());
+        $this->assertInstanceOf(\DateTime::class, $entity->getCreatedAt());
         $this->assertSame('', $entity->getNotes());
     }
 
@@ -84,8 +83,8 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertSame($entity, $entity->setArguments('args'));
         $this->assertSame($entity, $entity->setLogFile('test.log'));
         $this->assertSame($entity, $entity->setLastReturnCode(0));
-        $this->assertSame($entity, $entity->setLastExecution(new DateTime()));
-        $this->assertSame($entity, $entity->setCreatedAt(new DateTime()));
+        $this->assertSame($entity, $entity->setLastExecution(new \DateTime()));
+        $this->assertSame($entity, $entity->setCreatedAt(new \DateTime()));
         $this->assertSame($entity, $entity->setPingBackUrl('https://example.com'));
         $this->assertSame($entity, $entity->setPingBackFailedUrl('https://example.com/fail'));
         $this->assertSame($entity, $entity->setNotes('notes'));
@@ -103,8 +102,8 @@ class BaseScheduledCommandTest extends WebTestCase
 
         $nextRunDate = $entity->getNextRunDate();
 
-        $this->assertInstanceOf(DateTime::class, $nextRunDate);
-        $this->assertGreaterThan(new DateTime(), $nextRunDate);
+        $this->assertInstanceOf(\DateTime::class, $nextRunDate);
+        $this->assertGreaterThan(new \DateTime(), $nextRunDate);
     }
 
     /**
@@ -158,9 +157,9 @@ class BaseScheduledCommandTest extends WebTestCase
 
         $nextRunDate = $entity->getNextRunDate(true);
 
-        $this->assertInstanceOf(DateTime::class, $nextRunDate);
+        $this->assertInstanceOf(\DateTime::class, $nextRunDate);
         // Should be "now" (within a few seconds)
-        $now = new DateTime();
+        $now = new \DateTime();
         $diff = abs($now->getTimestamp() - $nextRunDate->getTimestamp());
         $this->assertLessThan(5, $diff);
     }
@@ -176,9 +175,9 @@ class BaseScheduledCommandTest extends WebTestCase
         // When checkExecuteImmediately is false, it should use cron expression
         $nextRunDate = $entity->getNextRunDate(false);
 
-        $this->assertInstanceOf(DateTime::class, $nextRunDate);
+        $this->assertInstanceOf(\DateTime::class, $nextRunDate);
         // Should be in the future (not now)
-        $this->assertGreaterThan(new DateTime(), $nextRunDate);
+        $this->assertGreaterThan(new \DateTime(), $nextRunDate);
     }
 
     public function testGetCronExpressionTranslated(): void

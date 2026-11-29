@@ -1,4 +1,6 @@
-<?php /** @noinspection PhpMissingFieldTypeInspection */
+<?php
+
+/** @noinspection PhpMissingFieldTypeInspection */
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
@@ -56,11 +58,11 @@ class TestCommand extends Command
             $this->io->info('Output after '.$i.' Seconds');
         }
 
-        # fake fail?
-        if ($this->returnFail)
-        {
-         $this->io->info('Response-Code is forced to '.Command::FAILURE);
-         return Command::FAILURE;
+        // fake fail?
+        if ($this->returnFail) {
+            $this->io->info('Response-Code is forced to '.Command::FAILURE);
+
+            return Command::FAILURE;
         }
 
         return Command::SUCCESS;

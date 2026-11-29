@@ -3,8 +3,8 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
 use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\OptimisticLockException;
 use Doctrine\ORM\Exception\ORMException;
+use Doctrine\ORM\OptimisticLockException;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
@@ -26,7 +26,7 @@ class ApiControllerTest extends WebTestCase
     {
         $this->client = self::createClient();
         $this->client->followRedirects();
-        
+
         $this->em = static::$kernel->getContainer()
             ->get('doctrine')
             ->getManager();
@@ -48,8 +48,8 @@ class ApiControllerTest extends WebTestCase
 
         $this->assertGreaterThanOrEqual(1, count($jsonArray));
         $this->assertArrayHasKey('about', $jsonArray);
-        $this->assertSame("assets:install", $jsonArray["assets"]["assets:install"]);
-        $this->assertSame("debug:autowiring", $jsonArray["debug"]["debug:autowiring"]);
+        $this->assertSame('assets:install', $jsonArray['assets']['assets:install']);
+        $this->assertSame('debug:autowiring', $jsonArray['debug']['debug:autowiring']);
     }
 
     /**
@@ -66,7 +66,7 @@ class ApiControllerTest extends WebTestCase
 
         $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
-        $this->assertSame("about", $commands["about"]["name"]);
+        $this->assertSame('about', $commands['about']['name']);
 
         $this->assertArrayHasKey('assets:install', $commands);
         $this->assertArrayHasKey('cache:clear', $commands);
@@ -86,7 +86,7 @@ class ApiControllerTest extends WebTestCase
 
         $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
-        $this->assertSame("about", $commands["about"]["name"]);
+        $this->assertSame('about', $commands['about']['name']);
 
         $this->assertArrayHasKey('assets:install', $commands);
         $this->assertArrayHasKey('cache:clear', $commands);
@@ -170,7 +170,7 @@ class ApiControllerTest extends WebTestCase
 
         try {
             $this->em->flush();
-        } catch (OptimisticLockException | ORMException $e) {
+        } catch (OptimisticLockException|ORMException $e) {
         }
 
         // One command is locked in fixture (2), another have a -1 return code as lastReturn (4)
@@ -183,7 +183,7 @@ class ApiControllerTest extends WebTestCase
     }
 
     /**
-     * Test translations
+     * Test translations.
      */
     public function testTranslateCronExpression(): void
     {
@@ -193,8 +193,8 @@ class ApiControllerTest extends WebTestCase
         $jsonResponse = $this->client->getResponse()->getContent();
         $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
 
-        $this->assertSame(0, $jsonArray["status"]);
-        $this->assertSame("Every minute", $jsonArray["message"]);
+        $this->assertSame(0, $jsonArray['status']);
+        $this->assertSame('Every minute', $jsonArray['message']);
     }
 
     /**

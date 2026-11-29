@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Entity;
 
-use DateTime;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -57,7 +56,7 @@ class CustomScheduledCommandTest extends TestCase
         $this->entity->setNotes('Custom notes');
         $this->assertSame('Custom notes', $this->entity->getNotes());
 
-        $now = new DateTime();
+        $now = new \DateTime();
         $this->entity->setLastExecution($now);
         $this->assertSame($now, $this->entity->getLastExecution());
 
@@ -115,8 +114,8 @@ class CustomScheduledCommandTest extends TestCase
 
         $nextRunDate = $this->entity->getNextRunDate();
 
-        $this->assertInstanceOf(DateTime::class, $nextRunDate);
-        $this->assertGreaterThan(new DateTime(), $nextRunDate);
+        $this->assertInstanceOf(\DateTime::class, $nextRunDate);
+        $this->assertGreaterThan(new \DateTime(), $nextRunDate);
     }
 
     public function testCronTranslationWorksOnCustomEntity(): void
@@ -146,7 +145,7 @@ class CustomScheduledCommandTest extends TestCase
         $this->assertFalse($entity->isDisabled());
         $this->assertFalse($entity->isLocked());
         $this->assertFalse($entity->isExecuteImmediately());
-        $this->assertInstanceOf(DateTime::class, $entity->getCreatedAt());
+        $this->assertInstanceOf(\DateTime::class, $entity->getCreatedAt());
         $this->assertSame('', $entity->getNotes());
         $this->assertNull($entity->getCustomField());
         $this->assertNull($entity->getCategory());

@@ -2,15 +2,15 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Cron\CronExpression as CronExpressionLib;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Lorisleiva\CronTranslator\CronTranslator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Lorisleiva\CronTranslator\CronTranslator;
 
 /**
  * Class ApiController.
@@ -56,8 +56,10 @@ class ApiController extends AbstractBaseController
 
     /**
      * @param ScheduledCommandInterface[] $commands
-     * @param bool $withDetails include ARGUMENTS and LOGFILE (may contain secrets / internal paths)
+     * @param bool                        $withDetails include ARGUMENTS and LOGFILE (may contain secrets / internal paths)
+     *
      * @return array<string, mixed>
+     *
      * @throws \Exception
      */
     private function getCommandsAsArray(array $commands, bool $withDetails = true): array
@@ -85,17 +87,15 @@ class ApiController extends AbstractBaseController
         return $jsonArray;
     }
 
-
     /**
      * List all available (with the allowed namespaces) symfony console commands.
-     * The commands are grouped by namespaces (like the regular "list" command from symfony
+     * The commands are grouped by namespaces (like the regular "list" command from symfony.
      */
     public function getConsoleCommands(): JsonResponse
     {
         try {
-         return $this->json($this->commandParser->getCommands());
-        }
-        catch (\Exception $e) {
+            return $this->json($this->commandParser->getCommands());
+        } catch (\Exception $e) {
             $this->logger->error('Get Console Commands by API failed', ['message' => $e->getMessage()]);
         }
 
@@ -103,26 +103,23 @@ class ApiController extends AbstractBaseController
         return $this->json([], Response::HTTP_EXPECTATION_FAILED);
     }
 
-
     /**
-     * Get Details for symfony console commands (if in allowed namespaces)
+     * Get Details for symfony console commands (if in allowed namespaces).
      *
      * @param string $commands all | list of commands , separated
+     *
      * @example cache:clear,assets:install
      */
-    public function getConsoleCommandsDetails(string $commands="all"): JsonResponse
+    public function getConsoleCommandsDetails(string $commands = 'all'): JsonResponse
     {
         try {
-
-            if($commands!=="all")
-            {
-                return $this->json($this->commandParser->getCommandDetails(explode(",", $commands)));
+            if ('all' !== $commands) {
+                return $this->json($this->commandParser->getCommandDetails(explode(',', $commands)));
             }
 
-            # all commands
+            // all commands
             return $this->json($this->commandParser->getAllowedCommandDetails());
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             $this->logger->error('Get Console Commands details by API failed', ['message' => $e->getMessage()]);
         }
 
@@ -177,29 +174,27 @@ class ApiController extends AbstractBaseController
         return $response->setStatusCode(Response::HTTP_EXPECTATION_FAILED);
     }
 
-
     /**
-     * Translate cron expression
+     * Translate cron expression.
      *
      * @return JsonResponse Status = 0 (ok)
      */
     public function translateCronExpression(string $cronExpression, string $lang = 'en'): JsonResponse
     {
-        try{
-            if(CronExpressionLib::isValidExpression($cronExpression))
-            {
+        try {
+            if (CronExpressionLib::isValidExpression($cronExpression)) {
                 $msg = CronTranslator::translate($cronExpression, $lang);
-                return new JsonResponse(["status" => 0, "message" => $msg]);
+
+                return new JsonResponse(['status' => 0, 'message' => $msg]);
             }
 
-            $msg = "Not a valid Cron-Expression";
-            return new JsonResponse(["status" => -1, "message" => $msg]);
-        }
-        catch (\Exception)
-        {
-            $msg = "Could not translate Cron-Expression";
+            $msg = 'Not a valid Cron-Expression';
+
+            return new JsonResponse(['status' => -1, 'message' => $msg]);
+        } catch (\Exception) {
+            $msg = 'Could not translate Cron-Expression';
         }
 
-        return new JsonResponse(["status" => -2, "message" => $msg]);
+        return new JsonResponse(['status' => -2, 'message' => $msg]);
     }
 }
