@@ -20,6 +20,7 @@
 - Fix: an unknown command or invalid arguments crashed `scheduler:execute` and left the command locked forever; they now fail with return code -1
 - Fix: a scheduled command closing the entity manager broke the scheduler; the manager is now reset
 - Fix: the query service ignored the `doctrine_manager` option and always used the default entity manager
+- Fix: the bundle entity was always mapped on the default entity manager instead of the one configured with `doctrine_manager`; now covered by an integration test with two entity managers
 - Fix: `scheduler:stop` no longer sends a signal when the PID file is empty or invalid
 - Implement option `send_ok`: `scheduler:monitor` also notifies if no command failed (new `SchedulerCommandMonitorOkEvent`)
 - `scheduler:monitor --dump` shows the mail subject built from `monitor_mail_subject`
