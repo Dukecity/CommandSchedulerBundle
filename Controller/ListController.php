@@ -2,8 +2,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,20 +19,12 @@ class ListController extends AbstractBaseController
     /** CSRF token id shared by all state-changing list actions (toggle, remove, execute, unlock). */
     public const CSRF_TOKEN_ID = 'dukecity_command_scheduler_action';
 
-    private int $lockTimeout = 3600;
-    private LoggerInterface $logger;
-    private string $scheduledCommandClass = '';
+    /** @var class-string<ScheduledCommandInterface> */
+    private string $scheduledCommandClass = ScheduledCommand::class;
 
-    public function setLockTimeout(int $lockTimeout): void
-    {
-        $this->lockTimeout = $lockTimeout;
-    }
-
-    public function setLogger(LoggerInterface $logger): void
-    {
-        $this->logger = $logger;
-    }
-
+    /**
+     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     */
     public function setScheduledCommandClass(string $scheduledCommandClass): void
     {
         $this->scheduledCommandClass = $scheduledCommandClass;

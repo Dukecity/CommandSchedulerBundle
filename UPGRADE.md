@@ -60,6 +60,20 @@ dukecity_command_scheduler:
 secrets or internal paths). Use the protected `/command-scheduler/api/list` if you need them.
 It now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
 
+## Changed constructors and services
+
+Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
+
+- `CommandSchedulerExecution`: removed the last argument (`ScheduledCommandQueryService`).
+  `executeCommand()` now returns `CommandSchedulerExecution::RESULT_LOCKED` (-2) without running the command if it
+  is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
+- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandQueryService)`.
+- `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandQueryService` is required.
+- `StartSchedulerCommand`: removed `$scheduledCommandClass`.
+- `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
+- `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
+- `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.
+
 ## Database
 
 There are new fields for the database.

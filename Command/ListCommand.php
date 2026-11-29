@@ -66,7 +66,7 @@ class ListCommand extends Command
 
                 $lastReturnName = match ($command->getLastReturnCode())
                 {
-                    '', false, null, 0 => '<info>'.$command->getName().'</info>',
+                    null, 0 => '<info>'.$command->getName().'</info>',
                     default => '<error>'.$command->getName().'</error>'
                 };
 

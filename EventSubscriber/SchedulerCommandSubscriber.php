@@ -19,7 +19,7 @@ use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 class SchedulerCommandSubscriber implements EventSubscriberInterface
 {
     /**
-     * TODO check if parameters needed
+     * @param string[] $monitor_mail
      */
     public function __construct(protected LoggerInterface          $logger,
                                 protected EntityManagerInterface   $em,

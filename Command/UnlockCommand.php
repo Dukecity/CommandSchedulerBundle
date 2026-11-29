@@ -42,9 +42,9 @@ class UnlockCommand extends Command
     public function __construct(
         ManagerRegistry                                $managerRegistry,
         string                                         $managerName,
-        private int                                    $lockTimeout = self::DEFAULT_LOCK_TIME,
-        private readonly string                        $scheduledCommandClass = '',
-        private readonly ?ScheduledCommandQueryService $queryService = null,
+        private int                                    $lockTimeout,
+        private readonly string                        $scheduledCommandClass,
+        private readonly ScheduledCommandQueryService  $queryService,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 

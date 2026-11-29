@@ -2,6 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Cron\CronExpression as CronExpressionLib;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
@@ -21,7 +22,8 @@ class ApiController extends AbstractBaseController
     private int $lockTimeout = 3600;
     private LoggerInterface $logger;
     private CommandParser $commandParser;
-    private string $scheduledCommandClass = '';
+    /** @var class-string<ScheduledCommandInterface> */
+    private string $scheduledCommandClass = ScheduledCommand::class;
     private ?ScheduledCommandQueryService $queryService = null;
 
     public function setLockTimeout(int $lockTimeout): void
@@ -39,6 +41,9 @@ class ApiController extends AbstractBaseController
         $this->commandParser = $commandParser;
     }
 
+    /**
+     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     */
     public function setScheduledCommandClass(string $scheduledCommandClass): void
     {
         $this->scheduledCommandClass = $scheduledCommandClass;

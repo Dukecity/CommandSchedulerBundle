@@ -4,10 +4,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
@@ -28,27 +26,18 @@ use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
 #[AsCommand(name: 'scheduler:monitor', description: 'Monitor scheduled commands')]
 class MonitorCommand extends Command
 {
-    private ObjectManager $em;
-
-    //private ParameterBagInterface $params;
-
     /**
      * @param string[] $receiver
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
         private readonly EventDispatcherInterface         $eventDispatcher,
-        ManagerRegistry                                   $managerRegistry,
         private readonly DateTimeFormatter                $dateTimeFormatter,
-        string                                            $managerName,
         private readonly int | bool                       $lockTimeout,
         private readonly array                            $receiver,
         private readonly string                           $mailSubject,
-        private readonly bool                             $sendMailIfNoError = false,
-        private readonly string                           $scheduledCommandClass = '',
-        private readonly ?ScheduledCommandQueryService    $queryService = null,
+        private readonly bool                             $sendMailIfNoError,
+        private readonly ScheduledCommandQueryService     $queryService,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
         parent::__construct();
     }
 
@@ -124,7 +113,7 @@ HELP);
             };
 
             $lastReturnInfo = match ($command->getLastReturnCode()) {
-                '', false, null => '',
+                null => '',
                 0 => '<info>0 (success)</info>',
                 // no break
             default => '<error>'.$command->getLastReturnCode().' (error)</error>'

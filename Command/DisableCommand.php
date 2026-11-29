@@ -31,7 +31,7 @@ class DisableCommand extends Command
     public function __construct(
         ManagerRegistry $managerRegistry,
         string $managerName,
-        private readonly string $scheduledCommandClass = ''
+        private readonly string $scheduledCommandClass,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 

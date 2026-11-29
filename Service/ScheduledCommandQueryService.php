@@ -18,6 +18,9 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
  */
 class ScheduledCommandQueryService
 {
+    /**
+     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     */
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly string $scheduledCommandClass,

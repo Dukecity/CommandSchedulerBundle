@@ -2,6 +2,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Symfony\Component\HttpFoundation\Request;
@@ -14,9 +16,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class DetailController extends AbstractBaseController
 {
-    private string $scheduledCommandClass = '';
+    /** @var class-string<ScheduledCommandInterface> */
+    private string $scheduledCommandClass = ScheduledCommand::class;
     private ?ScheduledCommandFactory $scheduledCommandFactory = null;
 
+    /**
+     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     */
     public function setScheduledCommandClass(string $scheduledCommandClass): void
     {
         $this->scheduledCommandClass = $scheduledCommandClass;

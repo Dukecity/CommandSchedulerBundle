@@ -13,6 +13,12 @@
 - Security: neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
 - Fix wrong argument order (http client / notifier) when wiring `SchedulerCommandSubscriber`
 - Docs: rewrite the EasyAdmin integration (CSRF-protected execute/unlock/toggle actions, drop EasyAdmin 2 YAML)
+- Fix: a command locked by another process (e.g. a scheduler on another host) was executed anyway and then unlocked; it is now skipped (`CommandSchedulerExecution::RESULT_LOCKED`)
+- Fix: an unknown command or invalid arguments crashed `scheduler:execute` and left the command locked forever; they now fail with return code -1
+- Fix: a scheduled command closing the entity manager broke the scheduler; the manager is now reset
+- Fix: the query service ignored the `doctrine_manager` option and always used the default entity manager
+- Fix: `scheduler:stop` no longer sends a signal when the PID file is empty or invalid
+- Code quality: remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 3 findings)
 - Add command `scheduler:disable` to disable one or all scheduled commands
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4

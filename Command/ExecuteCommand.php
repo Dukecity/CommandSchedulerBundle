@@ -5,11 +5,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\LockableTrait;
@@ -19,7 +16,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Console\Output\ConsoleOutput;
 
 /**
@@ -32,27 +28,16 @@ class ExecuteCommand extends Command
 {
     use LockableTrait;
 
-    //private ObjectManager | EntityManager $em;
-    private ObjectManager $em;
     private string $dumpMode;
     private ?int $commandsVerbosity = null;
     private OutputInterface $output;
     private InputInterface $input;
     private string $env;
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
         private readonly CommandSchedulerExecution      $commandSchedulerExecution,
-        private readonly EventDispatcherInterface       $eventDispatcher,
-        ManagerRegistry                                 $managerRegistry,
-        string                                          $managerName,
-        private readonly string                         $scheduledCommandClass,
         private readonly ScheduledCommandQueryService   $queryService,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -140,7 +125,7 @@ HELP
         $io->title('Start : '.($this->dumpMode ? 'Dump' : 'Execute').' of '.$amountCommands.' scheduled command(s)');
 
 
-        if (is_iterable($commandsToExecute) && $amountCommands >= 1)
+        if ($amountCommands >= 1)
         {
         # dry-run ?
         if ($this->input->getOption('dump'))
@@ -165,10 +150,13 @@ HELP
 
                 $result = $this->commandSchedulerExecution->executeCommand($command, $this->env, $this->commandsVerbosity);
 
-                if($result===0)
-                {$io->success($command->getName().': '.$command->getCommand().' '.$command->getArguments());}
-                else
-                {$io->error($command->getName().': ERROR '.$result.': '.$command->getCommand().' '.$command->getArguments());}
+                if ($result === 0) {
+                    $io->success($command->getName().': '.$command->getCommand().' '.$command->getArguments());
+                } elseif ($result === CommandSchedulerExecution::RESULT_LOCKED) {
+                    $io->warning($command->getName().': SKIPPED (locked by another process): '.$command->getCommand().' '.$command->getArguments());
+                } else {
+                    $io->error($command->getName().': ERROR '.$result.': '.$command->getCommand().' '.$command->getArguments());
+                }
 
                 $progress->advance();
             }
