@@ -322,7 +322,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
             return new \DateTime();
         }
 
-        return (new CronExpressionLib((string) $this->getCronExpression()))->getNextRunDate();
+        return new CronExpressionLib((string) $this->getCronExpression())->getNextRunDate();
     }
 
     public function getCronExpressionTranslated(): string

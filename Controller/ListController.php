@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 class ListController extends AbstractBaseController
 {
     /** CSRF token id shared by all state-changing list actions (toggle, remove, execute, unlock). */
-    public const CSRF_TOKEN_ID = 'dukecity_command_scheduler_action';
+    public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_action';
 
     /** @var class-string<ScheduledCommandInterface> */
     private string $scheduledCommandClass = ScheduledCommand::class;
