@@ -108,6 +108,8 @@ class ApiControllerTest extends WebTestCase
         $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
         $this->assertCount(5, $jsonArray);
         $this->assertSame('CommandTestOne', $jsonArray['CommandTestOne']['NAME']);
+        $this->assertSame(['billing', 'nightly'], $jsonArray['CommandTestOne']['TAGS']);
+        $this->assertSame([], $jsonArray['CommandTestTwo']['TAGS']);
     }
 
     /**
@@ -130,6 +132,7 @@ class ApiControllerTest extends WebTestCase
         // arguments and log files are not exposed by the monitor endpoint
         foreach ($jsonArray as $command) {
             $this->assertArrayHasKey('NAME', $command);
+            $this->assertArrayHasKey('TAGS', $command);
             $this->assertArrayNotHasKey('ARGUMENTS', $command);
             $this->assertArrayNotHasKey('LOGFILE', $command);
         }

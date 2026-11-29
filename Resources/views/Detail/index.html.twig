@@ -25,6 +25,7 @@
 
                 {{ form_row( scheduledCommandForm.logFile, {'attr': styleConfiguration|merge({'placeholder': 'myFile.log'}) } ) }}
                 {{ form_row( scheduledCommandForm.priority, {'attr': styleConfiguration } ) }}
+                {{ form_row( scheduledCommandForm.tags, {'attr': styleConfiguration|merge({'placeholder': 'billing, nightly'}) } ) }}
                 <div>
                     {{ form_row(scheduledCommandForm.executeImmediately, {label_attr: {class: 'checkbox-custom'} }) }}
                 </div>

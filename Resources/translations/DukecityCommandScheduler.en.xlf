@@ -19,6 +19,15 @@
                 <target>Scheduled commands</target>
             </trans-unit>
 
+            <trans-unit id="4">
+                <source>list.filter.tags</source>
+                <target>Filter by tag</target>
+            </trans-unit>
+            <trans-unit id="5">
+                <source>list.filter.tags.all</source>
+                <target>All tags</target>
+            </trans-unit>
+
             <!-- Actions -->
             <trans-unit id="100">
                 <source>action.delete</source>
@@ -149,6 +158,14 @@
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
                   <target>Please run once to ensure the cronjob is executed correctly</target>
+            </trans-unit>
+            <trans-unit id="222">
+                 <source>detail.tags</source>
+                 <target>Tags</target>
+            </trans-unit>
+            <trans-unit id="223">
+                 <source>detail.tags.help</source>
+                 <target>Comma separated, e.g. "billing, nightly"</target>
             </trans-unit>
             <trans-unit id="221">
                  <source>detail.card.header.title</source>

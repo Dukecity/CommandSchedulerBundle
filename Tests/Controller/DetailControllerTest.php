@@ -78,6 +78,7 @@ class DetailControllerTest extends WebTestCase
             'command_scheduler_detail[pingBackUrl]' => '',
             'command_scheduler_detail[pingBackFailedUrl]' => '',
             'command_scheduler_detail[notes]' => '',
+            'command_scheduler_detail[tags]' => 'billing, nightly',
         ];
 
         $values = $form->getValues();
@@ -131,6 +132,30 @@ class DetailControllerTest extends WebTestCase
 
         $this->assertEquals(5, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
         $this->assertEquals('edited one', trim($crawler->filter('td')->eq(1)->text()));
+    }
+
+    /**
+     * Tags entered in the GUI are persisted and shown as badges in the list.
+     */
+    public function testEditSaveTags(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $form = $crawler->selectButton('Save')->form();
+        $form->get('command_scheduler_detail[tags]')->setValue('billing, nightly, <b>x</b>');
+        $crawler = $this->client->submit($form);
+
+        $badges = $crawler->filter('td.tags')->first()->filter('span.badge');
+        $this->assertSame(['billing', 'nightly', '<b>x</b>'], $badges->each(static fn ($node) => $node->text()));
+
+        $this->client->getContainer()->get('doctrine')->getManager()->clear();
+        $command = $this->client->getContainer()->get('doctrine')->getRepository(ScheduledCommand::class)->find(1);
+        $this->assertSame(['billing', 'nightly', '<b>x</b>'], $command->getTags());
+
+        // editing again shows the stored tags
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $this->assertSame('billing, nightly, <b>x</b>', $crawler->filter('input[name="command_scheduler_detail[tags]"]')->attr('value'));
     }
 
     /**

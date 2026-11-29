@@ -9,7 +9,17 @@
 {% set csrfToken = csrf_token('dukecity_command_scheduler_action') %}
 
 <div class="card">
-    <div class="card-header">{{ 'list.title'|trans }}</div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>{{ 'list.title'|trans }}</span>
+        {% if tags is not empty %}
+        <select id="duketown-cronjobs-tag-filter" class="form-select form-select-sm w-auto" aria-label="{{ 'list.filter.tags'|trans }}">
+            <option value="">{{ 'list.filter.tags.all'|trans }}</option>
+            {% for tag in tags %}
+                <option value="{{ tag }}">{{ tag }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+    </div>
     <div class="card-body">
     <table id="duketown-cronjobs" class="table table-striped table-hover table-bordered" style="width:100%">
         <thead>
@@ -18,6 +28,7 @@
                 <th data-searchable="true" data-orderable="true">{{ "detail.name"|trans }}</th>
                 <th data-visible="false" data-searchable="true" data-orderable="true" ´>{{ "detail.command"|trans }}</th>
                 <th data-searchable="true" data-orderable="true">{{ "detail.command"|trans }}</th>
+                <th data-searchable="true" data-orderable="true">{{ "detail.tags"|trans }}</th>
                 <th data-searchable="false" data-orderable="false">{{ "detail.cronExpression"|trans }}</th>
                 <th data-searchable="true" data-orderable="false">{{ "detail.logFile"|trans }}</th>
                 <th data-searchable="false" data-orderable="true">{{ "detail.lastExecution"|trans }}</th>
@@ -60,6 +71,12 @@
                 </td>
                 <td>
                     {{ command.command }} {{ command.arguments }}
+                </td>
+                <td class="tags" data-tags="{{ command.tags|json_encode }}" data-search="{{ command.tags|join(' ') }}" data-order="{{ command.tags|join(', ') }}">
+                    {#- one space between the badges keeps the CSV export readable ("billing nightly") -#}
+                    {%- for tag in command.tags -%}
+                        {% if not loop.first %} {% endif %}<span class="badge bg-info text-dark">{{ tag }}</span>
+                    {%- endfor -%}
                 </td>
                 <td>
                     <span title="{{ command.getCronExpressionTranslated() }}">{{ command.cronExpression }}</span>
@@ -173,10 +190,10 @@ document.addEventListener("DOMContentLoaded", function ()
         /*rowGroup: {
             dataSrc: 1
         },*/
-        order: [[ 7, "desc" ], [ 8, "desc" ]],
+        order: [[ 8, "desc" ], [ 9, "desc" ]],
         columnDefs: [
             {
-                target: [2, 3, 8],
+                target: [2, 3, 9],
                 columnControl: {
                     target: 0,
                     content: [['searchList']]
@@ -187,8 +204,48 @@ document.addEventListener("DOMContentLoaded", function ()
         ordering: true,
         info: false,
         search: false,
-        responsive: true
+        responsive: true,
+        // remember the selected tag together with the rest of the table state
+        stateSaveParams: function (settings, data) {
+            var tagFilter = document.getElementById('duketown-cronjobs-tag-filter');
+            data.dukecityTag = tagFilter ? tagFilter.value : '';
+        }
     } );
+
+    dukecityTagFilter(tableDuketownCronjobs, 4, document.getElementById('duketown-cronjobs-tag-filter'));
 } );
+
+// filter the list by exactly one tag (a cell can hold several tags, so the column search list can't be used)
+function dukecityTagFilter(table, column, select)
+{
+    if (!select) {
+        return;
+    }
+
+    var rowTags = {};
+    table.rows().indexes().each(function (rowIdx) {
+        try {
+            rowTags[rowIdx] = JSON.parse(table.cell(rowIdx, column).node().dataset.tags || '[]');
+        } catch (e) {
+            rowTags[rowIdx] = [];
+        }
+    });
+
+    var apply = function () {
+        var tag = select.value;
+        table.column(column).search.fixed('dukecity-tag', tag === '' ? '' : function (cellData, rowData, rowIdx) {
+            return (rowTags[rowIdx] || []).indexOf(tag) !== -1;
+        });
+        table.draw();
+    };
+
+    var saved = table.state.loaded();
+    if (saved && saved.dukecityTag && Array.prototype.some.call(select.options, function (o) { return o.value === saved.dukecityTag; })) {
+        select.value = saved.dukecityTag;
+    }
+
+    select.addEventListener('change', apply);
+    apply();
+}
 {% endblock javascript %}
 

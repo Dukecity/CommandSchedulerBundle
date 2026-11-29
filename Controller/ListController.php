@@ -37,9 +37,15 @@ class ListController extends AbstractBaseController
         )->findAll();
         // )->findAllSortedByNextRuntime();
 
+        $tags = array_values(array_unique(array_merge([], ...array_map(
+            static fn (ScheduledCommandInterface $command): array => $command->getTags(),
+            $scheduledCommands
+        ))));
+        natcasesort($tags);
+
         return $this->render(
             '@DukecityCommandScheduler/List/index.html.twig',
-            ['scheduledCommands' => $scheduledCommands]
+            ['scheduledCommands' => $scheduledCommands, 'tags' => array_values($tags)]
         );
     }
 

@@ -13,6 +13,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use EasyCorp\Bundle\EasyAdminBundle\Field\ArrayField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
@@ -122,6 +123,8 @@ class ScheduledCommandCrudController extends AbstractCrudController
         $pingBackUrl = UrlField::new('pingBackUrl');
         $pingBackFailedUrl = UrlField::new('pingBackFailedUrl');
         $notes = TextareaField::new('notes')->setEmptyData('');
+        // one input per tag; the entity trims them and drops empty entries and duplicates
+        $tags = ArrayField::new('tags');
 
         if (Crud::PAGE_INDEX === $pageName) {
             return [
@@ -130,6 +133,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
                 $disabled,
                 $command,
                 $arguments,
+                $tags,
                 $cronExpression,
                 $priority,
                 $lastExecution,
@@ -140,7 +144,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
 
         if (Crud::PAGE_DETAIL === $pageName) {
             return [
-                $id, $name, $command, $arguments, $cronExpression, $priority, $logFile,
+                $id, $name, $command, $arguments, $tags, $cronExpression, $priority, $logFile,
                 $disabled, $locked, $executeImmediately, $lastExecution, $lastReturnCode,
                 $pingBackUrl, $pingBackFailedUrl, $notes,
             ];
@@ -155,6 +159,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
             $cronExpression,
             $priority,
             $logFile,
+            $tags,
             $disabled,
             $executeImmediately,
             FormField::addFieldset('Monitoring'),

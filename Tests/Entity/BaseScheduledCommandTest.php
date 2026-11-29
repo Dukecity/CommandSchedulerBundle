@@ -45,6 +45,32 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertFalse($entity->isExecuteImmediately());
         $this->assertInstanceOf(\DateTime::class, $entity->getCreatedAt());
         $this->assertSame('', $entity->getNotes());
+        $this->assertSame([], $entity->getTags());
+    }
+
+    public function testTagsAreNormalized(): void
+    {
+        $entity = $this->factory->create();
+        $entity->setTags([' billing ', '', 'nightly', 'billing', '  ', 'Billing']);
+
+        $this->assertSame(['billing', 'nightly', 'Billing'], $entity->getTags());
+        $this->assertTrue($entity->hasTag('nightly'));
+        $this->assertFalse($entity->hasTag('weekly'));
+    }
+
+    public function testTagsValidation(): void
+    {
+        $validator = self::getContainer()->get('validator');
+        $entity = $this->factory->create()
+            ->setName('test')
+            ->setCommand('test:cmd')
+            ->setCronExpression('@daily');
+
+        $entity->setTags(['ok']);
+        $this->assertCount(0, $validator->validateProperty($entity, 'tags'));
+
+        $entity->setTags([str_repeat('x', 51)]);
+        $this->assertCount(1, $validator->validateProperty($entity, 'tags'));
     }
 
     public function testFluentInterface(): void
@@ -88,6 +114,7 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertSame($entity, $entity->setPingBackUrl('https://example.com'));
         $this->assertSame($entity, $entity->setPingBackFailedUrl('https://example.com/fail'));
         $this->assertSame($entity, $entity->setNotes('notes'));
+        $this->assertSame($entity, $entity->setTags(['tag']));
     }
 
     #[DataProvider('cronExpressionProvider')]

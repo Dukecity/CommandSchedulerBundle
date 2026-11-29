@@ -18,6 +18,8 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\MappedSuperclass]
 abstract class BaseScheduledCommand implements ScheduledCommandInterface
 {
+    public const int TAG_MAX_LENGTH = 50;
+
     #[ORM\Id, ORM\Column(type: Types::INTEGER), ORM\GeneratedValue(strategy: 'AUTO')]
     protected ?int $id = null;
 
@@ -87,6 +89,19 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
 
     #[ORM\Column(type: Types::TEXT, options: ['default' => ''])]
     protected string $notes = '';
+
+    /**
+     * Free-form labels to group and filter commands (e.g. "billing", "nightly").
+     * Nullable so the column can be added to existing tables without a default value.
+     *
+     * @var list<string>|null
+     */
+    #[Assert\All([
+        new Assert\NotBlank(),
+        new Assert\Length(max: self::TAG_MAX_LENGTH),
+    ])]
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    protected ?array $tags = [];
 
     /**
      * Init new ScheduledCommand.
@@ -307,6 +322,39 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         $this->notes = $notes;
 
         return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getTags(): array
+    {
+        return $this->tags ?? [];
+    }
+
+    /**
+     * Tags are trimmed, empty tags and duplicates are removed (case-sensitive).
+     *
+     * @param iterable<string> $tags
+     */
+    public function setTags(iterable $tags): static
+    {
+        $normalized = [];
+        foreach ($tags as $tag) {
+            $tag = trim((string) $tag);
+            if ('' !== $tag && !in_array($tag, $normalized, true)) {
+                $normalized[] = $tag;
+            }
+        }
+
+        $this->tags = $normalized;
+
+        return $this;
+    }
+
+    public function hasTag(string $tag): bool
+    {
+        return in_array($tag, $this->getTags(), true);
     }
 
     /**

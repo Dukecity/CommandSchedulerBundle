@@ -19,6 +19,15 @@
                 <target>Agendar comandos</target>
             </trans-unit>
 
+            <trans-unit id="4">
+                <source>list.filter.tags</source>
+                <target>Filtrar por tag</target>
+            </trans-unit>
+            <trans-unit id="5">
+                <source>list.filter.tags.all</source>
+                <target>Todas as tags</target>
+            </trans-unit>
+
             <!-- Actions -->
             <trans-unit id="100">
                 <source>action.delete</source>
@@ -146,6 +155,14 @@
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
                   <target>Execute uma vez para garantir que o cronjob seja executado corretamente</target>
+            </trans-unit>
+            <trans-unit id="222">
+                 <source>detail.tags</source>
+                 <target>Tags</target>
+            </trans-unit>
+            <trans-unit id="223">
+                 <source>detail.tags.help</source>
+                 <target>Separadas por vírgula, por exemplo "billing, nightly"</target>
             </trans-unit>
             <trans-unit id="221">
                  <source>detail.card.header.title</source>
