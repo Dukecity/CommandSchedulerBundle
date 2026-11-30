@@ -111,9 +111,11 @@ class ScheduledCommandQueryService
     /**
      * Find all failed and timed out commands.
      *
+     * @param int|false $lockTimeout seconds after which a locked command is timed out, false: locked commands never time out
+     *
      * @return ScheduledCommandInterface[]
      */
-    public function findFailedAndTimeoutCommands(int|bool $lockTimeout = false): array
+    public function findFailedAndTimeoutCommands(int|false $lockTimeout = false): array
     {
         $failedCommands = $this->findFailedCommand();
 

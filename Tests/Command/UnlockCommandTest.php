@@ -117,4 +117,25 @@ class UnlockCommandTest extends AbstractCommandTest
 
         $this->assertStringContainsString('Skipping: Scheduled Command "CommandTestOne" is not locked.', $output);
     }
+
+    /**
+     * Without --lock-timeout the configured "lock_timeout" (300 seconds in the test app) is used,
+     * not the hard coded default of one hour.
+     */
+    public function testUnlockUsesConfiguredLockTimeout(): void
+    {
+        // DataFixtures create 4 records
+        $this->loadScheduledCommandFixtures();
+
+        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $two->setLastExecution(new \DateTimeImmutable('-10 minutes'));
+        $this->em->flush();
+
+        $output = $this->executeCommand(UnlockCommand::class, ['name' => 'CommandTestTwo'])->getDisplay();
+
+        $this->assertStringNotContainsString('Skipping', $output);
+        $this->em->clear();
+        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $this->assertFalse($two->isLocked());
+    }
 }

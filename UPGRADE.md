@@ -153,6 +153,13 @@ Even then `ARGUMENTS` and `LOGFILE` are never returned (they may contain secrets
 protected `/command-scheduler/api/list` if you need them.
 The endpoint now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
 
+## `lock_timeout` is validated
+
+`lock_timeout` must be `false` (default: locked commands never time out) or a positive number of seconds
+(also as numeric string, e.g. from an env var); `0` / `null` mean `false`, anything else is rejected.
+`scheduler:unlock` now uses the configured `lock_timeout` when `--lock-timeout` is not given (previously always
+one hour); without both it still defaults to one hour.
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
@@ -162,7 +169,10 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
 - `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandQueryService)`.
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandQueryService` is required.
-- `StartSchedulerCommand`: removed `$scheduledCommandClass`.
+- `StartSchedulerCommand`: removed `$scheduledCommandClass`, new required `$pidFile`; `StopSchedulerCommand`: new required `$pidFile`.
+- `ApiController::setLockTimeout()`, `MonitorCommand`, `UnlockCommand` and `ScheduledCommandQueryService::findFailedAndTimeoutCommands()`
+  take `int|false` as lock timeout (`false`: no timeout).
+- `CommandParser`: new optional last argument `$allowDangerousCommands`; `ApiController::setMonitorDetails()`.
 - `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
 - `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
 - `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.

@@ -10,6 +10,8 @@
 - Security: the `referer` redirect of the execute/unlock actions is relative and no longer uses the Host header
 - Return 404 instead of 500 for unknown scheduled command ids in list actions
 - Fix `/command-scheduler/monitor` returning 200 when exactly one command failed or is locked
+- Fix: without `lock_timeout` (default `false`) `/command-scheduler/monitor` reported every running (locked) command as timed out; `false` became a timeout of 0 seconds. `lock_timeout` is now validated (`false` or a positive number of seconds)
+- Fix: `scheduler:unlock` ignored the configured `lock_timeout` and always used one hour unless `--lock-timeout` was given
 - Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`
 - Security: `/command-scheduler/monitor` only returns the number of failed commands (`{"FAILED": n}`); the list of failed commands is opt-in via `monitor_endpoint_details: true` and never contains `ARGUMENTS` and `LOGFILE` (BC break, see UPGRADE)
 - Security: commands with direct database / secrets / code generation access (`doctrine:query:sql`, `doctrine:schema:drop`, `secrets:*`, `make:*`, ...) are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE

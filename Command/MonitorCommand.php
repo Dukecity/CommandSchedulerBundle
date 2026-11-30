@@ -34,7 +34,7 @@ class MonitorCommand extends Command
     public function __construct(
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DateTimeFormatter $dateTimeFormatter,
-        private readonly int|bool $lockTimeout,
+        private readonly int|false $lockTimeout,
         private readonly array $receiver,
         private readonly string $mailSubject,
         private readonly bool $sendMailIfNoError,

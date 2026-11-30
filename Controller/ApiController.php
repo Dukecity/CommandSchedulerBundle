@@ -25,7 +25,8 @@ class ApiController extends AbstractBaseController
      */
     public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
 
-    private int $lockTimeout = 3600;
+    /** Seconds after which a locked command is reported as timed out, false: never. */
+    private int|false $lockTimeout = false;
     private LoggerInterface $logger;
     private CommandParser $commandParser;
     /** @var class-string<ScheduledCommandInterface> */
@@ -33,7 +34,7 @@ class ApiController extends AbstractBaseController
     private ScheduledCommandQueryService $queryService;
     private bool $monitorDetails = false;
 
-    public function setLockTimeout(int $lockTimeout): void
+    public function setLockTimeout(int|false $lockTimeout): void
     {
         $this->lockTimeout = $lockTimeout;
     }

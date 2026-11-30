@@ -31,6 +31,7 @@ class UnlockCommand extends Command
     private SymfonyStyle $io;
 
     private bool $unlockAll;
+    private int $lockTimeout = self::DEFAULT_LOCK_TIME;
     private ?string $scheduledCommandName = null;
 
     /**
@@ -38,13 +39,13 @@ class UnlockCommand extends Command
      *
      * @param ManagerRegistry                         $managerRegistry
      * @param string                                  $managerName
-     * @param int                                     $lockTimeout           Number of seconds after a command is considered as timeout
+     * @param int|false                               $configuredLockTimeout Number of seconds after a command is considered as timeout, false: use DEFAULT_LOCK_TIME
      * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
      */
     public function __construct(
         ManagerRegistry $managerRegistry,
         string $managerName,
-        private int $lockTimeout,
+        private readonly int|false $configuredLockTimeout,
         private readonly string $scheduledCommandClass,
         private readonly ScheduledCommandQueryService $queryService,
     ) {
@@ -77,10 +78,11 @@ class UnlockCommand extends Command
         $this->unlockAll = (bool) $input->getOption('all');
         $this->scheduledCommandName = self::toString($input->getArgument('name'));
 
+        // --lock-timeout, else the configured "lock_timeout", else the default
         $this->lockTimeout = self::toInt($input->getOption('lock-timeout'));
 
-        if (0 === $this->lockTimeout) {
-            $this->lockTimeout = self::DEFAULT_LOCK_TIME;
+        if (0 >= $this->lockTimeout) {
+            $this->lockTimeout = false !== $this->configuredLockTimeout ? $this->configuredLockTimeout : self::DEFAULT_LOCK_TIME;
         }
 
         $this->io = new SymfonyStyle($input, $output);
