@@ -227,4 +227,38 @@ class CommandParserTest extends WebTestCase
         $this->expectException(CommandNotFoundException::class);
         $this->commandParser->getCommandDetails(['cache:clear']);
     }
+
+    /**
+     * Commands with direct database / secrets / code generation access are excluded by default,
+     * even with empty excluded_commands / namespaces.
+     */
+    public function testDangerousCommandsAreExcludedByDefault(): void
+    {
+        $this->commandParser->setIncludedNamespaces([]);
+        $this->commandParser->setExcludedNamespaces([]);
+        $this->commandParser->setExcludedCommands([]);
+
+        foreach (['doctrine:query:sql', 'dbal:run-sql', 'doctrine:schema:drop', 'doctrine:database:drop', 'secrets:set', 'secrets:reveal', 'make:command'] as $name) {
+            $this->assertFalse($this->commandParser->isCommandAllowed($name), $name);
+        }
+        $this->assertTrue($this->commandParser->isCommandAllowed('doctrine:schema:validate'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('cache:clear'));
+
+        $commands = $this->commandParser->reduceNamespacedCommands($this->commandParser->getCommands());
+        $this->assertArrayNotHasKey('doctrine:query:sql', $commands);
+        $this->assertArrayNotHasKey('dbal:run-sql', $commands);
+        $this->assertArrayNotHasKey('secrets:set', $commands);
+    }
+
+    public function testDangerousCommandsCanBeAllowed(): void
+    {
+        $parser = new CommandParser(self::$kernel, [], [], [], true);
+
+        $this->assertTrue($parser->isCommandAllowed('doctrine:query:sql'));
+        $this->assertTrue($parser->isCommandAllowed('secrets:set'));
+
+        // explicit exclusions still apply
+        $parser->setExcludedCommands(['doctrine:query:sql']);
+        $this->assertFalse($parser->isCommandAllowed('doctrine:query:sql'));
+    }
 }

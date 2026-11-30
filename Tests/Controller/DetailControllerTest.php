@@ -115,6 +115,28 @@ class DetailControllerTest extends WebTestCase
     }
 
     /**
+     * The form schedules commands on the server: a submission without a valid CSRF token must not be saved.
+     */
+    public function testNewSaveWithoutValidCsrfTokenIsRejected(): void
+    {
+        $this->databaseTool->loadFixtures([]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
+        $form = $crawler->selectButton('Save')->form();
+
+        $form->setValues([
+            'command_scheduler_detail[name]' => 'csrf',
+            'command_scheduler_detail[command]' => 'about',
+            'command_scheduler_detail[cronExpression]' => '@daily',
+            'command_scheduler_detail[_token]' => 'invalid',
+        ]);
+        $this->client->submit($form);
+
+        $em = $this->client->getContainer()->get('doctrine')->getManager();
+        $this->assertNull($em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'csrf']));
+    }
+
+    /**
      * Test "Edit and save a scheduling".
      */
     public function testEditSave(): void

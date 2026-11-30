@@ -88,6 +88,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%dukecity_command_scheduler.excluded_command_namespaces%',
                 '%dukecity_command_scheduler.included_command_namespaces%',
                 '%dukecity_command_scheduler.excluded_commands%',
+                '%dukecity_command_scheduler.allow_dangerous_commands%',
             ]
         );
 
@@ -194,11 +195,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 service('doctrine'),
                 '%dukecity_command_scheduler.doctrine_manager%',
+                '%dukecity_command_scheduler.pid_file%',
             ]
         )
         ->tag('console.command');
 
     $services->set(StopSchedulerCommand::class)
+        ->args(
+            [
+                '%dukecity_command_scheduler.pid_file%',
+            ]
+        )
         ->tag('console.command');
 
     $services->set(TestCommand::class)
