@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\StopSchedulerCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Process\Process;
 
 class StartStopSchedulerCommandTest extends AbstractCommandTest
@@ -189,6 +190,27 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
         } finally {
             unlink($this->pidFile);
         }
+    }
+
+    /**
+     * A PID file owned by another user (e.g. root) is never trusted: no signal is sent.
+     */
+    public function testStopRefusesPidFileOfAnotherUser(): void
+    {
+        if (!extension_loaded('pcntl') || !function_exists('posix_geteuid')) {
+            self::markTestSkipped('The pcntl and posix extensions are required.');
+        }
+
+        // a regular file that always exists and belongs to root
+        $foreignFile = '/etc/hosts';
+        if (!is_file($foreignFile) || is_link($foreignFile) || fileowner($foreignFile) === posix_geteuid()) {
+            self::markTestSkipped(sprintf('Needs "%s" as a regular file owned by another user.', $foreignFile));
+        }
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('is owned by another user');
+
+        (new CommandTester(new StopSchedulerCommand($foreignFile)))->execute([]);
     }
 
     public function testStopWhenNotRunning(): void

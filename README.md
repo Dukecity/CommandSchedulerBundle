@@ -104,6 +104,10 @@ dukecity_command_scheduler:
     send_ok: false                                     # true: also notify if no command failed
 ```
 
+For external uptime checks, `GET /command-scheduler/monitor` returns HTTP 200 if all commands are fine and
+HTTP 417 with `{"FAILED": <count>}` otherwise. Set `monitor_endpoint_details: true` to list the failed commands
+(name, command, tags, state). Only exempt this route from the `^/command-scheduler` access rule if you need to.
+
 ## Features and Changelog
 
 Please read [Changelog](CHANGELOG.md)

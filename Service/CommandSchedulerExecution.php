@@ -265,6 +265,13 @@ class CommandSchedulerExecution
 
         // basename(): never leave the log directory, even for entities not validated by the form
         $file = $this->logPath.u(basename(str_replace('\\', '/', $scheduledCommand->getLogFile())))->ensureEnd('.log');
+
+        if (!is_dir($this->logPath) && !@mkdir($this->logPath, 0775, true) && !is_dir($this->logPath)) {
+            $this->logger->warning('ScheduledCommand log directory could not be created', ['directory' => $this->logPath]);
+
+            return new NullOutput();
+        }
+
         $stream = @fopen($file, 'ab');
 
         if (false === $stream) {

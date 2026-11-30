@@ -25,14 +25,16 @@ class ApiController extends AbstractBaseController
      */
     public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
 
-    private int $lockTimeout = 3600;
+    /** Seconds after which a locked command is reported as timed out, false: never. */
+    private int|false $lockTimeout = false;
     private LoggerInterface $logger;
     private CommandParser $commandParser;
     /** @var class-string<ScheduledCommandInterface> */
     private string $scheduledCommandClass = ScheduledCommand::class;
     private ScheduledCommandQueryService $queryService;
+    private bool $monitorDetails = false;
 
-    public function setLockTimeout(int $lockTimeout): void
+    public function setLockTimeout(int|false $lockTimeout): void
     {
         $this->lockTimeout = $lockTimeout;
     }
@@ -58,6 +60,14 @@ class ApiController extends AbstractBaseController
     public function setQueryService(ScheduledCommandQueryService $queryService): void
     {
         $this->queryService = $queryService;
+    }
+
+    /**
+     * Option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them.
+     */
+    public function setMonitorDetails(bool $monitorDetails): void
+    {
+        $this->monitorDetails = $monitorDetails;
     }
 
     /**
@@ -150,15 +160,19 @@ class ApiController extends AbstractBaseController
      * External check to monitor the health of the scheduled commands.
      *
      * method checks if there are jobs which are enabled but did not return 0 on last execution or are locked.
-     * if a match is found, HTTP status 417 is sent along with an array
-     * if no matches found, HTTP status 200 is sent with an empty array.
+     * if a match is found, HTTP status 417 is sent along with {"FAILED": <count>}
+     * (or the failed commands without arguments / log files, if "monitor_endpoint_details" is enabled)
+     * if no matches found, HTTP status 200 is sent with an empty object.
      */
     public function monitorAction(): JsonResponse
     {
         $failedCommands = $this->queryService->findFailedAndTimeoutCommands($this->lockTimeout);
 
-        // the monitor endpoint is often exposed to external uptime checks: don't leak arguments / log paths
-        $jsonArray = $this->getCommandsAsArray($failedCommands, false);
+        // the monitor endpoint is often exposed to external uptime checks: by default don't reveal
+        // anything about the commands, never arguments / log paths
+        $jsonArray = $this->monitorDetails
+            ? $this->getCommandsAsArray($failedCommands, false)
+            : ['FAILED' => count($failedCommands)];
 
         if (count($failedCommands) > 0) {
             $this->logger->debug(

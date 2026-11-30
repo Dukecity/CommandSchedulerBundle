@@ -28,17 +28,30 @@ class Configuration implements ConfigurationInterface
                     ->info('The entity class to use for scheduled commands. Must implement ScheduledCommandInterface.')
                 ->end()
                 ->scalarNode('doctrine_manager')->defaultValue('default')->end()
-                ->scalarNode('log_path')->defaultValue('%kernel.logs_dir%')->end()
+                ->scalarNode('log_path')
+                    ->info('Directory of the scheduled command log files. Keep it apart from the application logs: the log file name is chosen in the GUI ("prod.log" would write into the application log).')
+                    ->defaultValue('%kernel.logs_dir%/command-scheduler')
+                ->end()
                 ->scalarNode('pid_file')
                     ->info('PID file of the scheduler daemon (scheduler:start / scheduler:stop). Keep it out of shared directories like /tmp.')
                     ->defaultValue('%kernel.project_dir%/var/command-scheduler.pid')
                 ->end()
-                ->scalarNode('lock_timeout')->defaultValue(false)->end()
+                ->scalarNode('lock_timeout')
+                    ->info('Seconds after which a locked (running) command is considered as timed out by the monitor and scheduler:unlock. false: locked commands never time out.')
+                    ->defaultValue(false)
+                    ->validate()
+                        ->always(self::normalizeLockTimeout(...))
+                    ->end()
+                ->end()
                 ->scalarNode('ping_back_provider')->defaultValue(null)->end()
                 ->booleanNode('ping_back')->defaultValue(true)->end()
                 ->booleanNode('ping_back_failed')->defaultValue(true)->end()
                 ->booleanNode('ping_back_allow_private_network')
                     ->info('Allow ping back URLs to target private/internal networks (localhost, 10.0.0.0/8, 169.254.169.254, ...). Disabled to prevent SSRF.')
+                    ->defaultValue(false)
+                ->end()
+                ->booleanNode('monitor_endpoint_details')
+                    ->info('/command-scheduler/monitor also returns name, command, tags and state of the failed commands. Disabled: only the number of failed commands (the endpoint is often exposed to external uptime checks).')
                     ->defaultValue(false)
                 ->end()
                 ->arrayNode('monitor_mail')
@@ -79,6 +92,23 @@ class Configuration implements ConfigurationInterface
             ->end();
 
         return $treeBuilder;
+    }
+
+    /**
+     * false / null / 0 disable the timeout, otherwise a positive number of seconds (also as string, e.g. from an env var).
+     * Never let false reach an int parameter: it would silently become a timeout of 0 seconds.
+     */
+    private static function normalizeLockTimeout(mixed $value): int|false
+    {
+        if (null === $value || false === $value || 0 === $value || '0' === $value || '' === $value) {
+            return false;
+        }
+
+        if ((is_int($value) && $value > 0) || (is_string($value) && ctype_digit($value))) {
+            return (int) $value;
+        }
+
+        throw new \InvalidArgumentException(sprintf('"lock_timeout" must be false or a positive number of seconds, got %s.', get_debug_type($value)));
     }
 
     /**

@@ -126,6 +126,23 @@ class ApiControllerTest extends WebTestCase
         $this->client->request('GET', '/command-scheduler/monitor');
         self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
 
+        // by default only the number of failed commands is returned, nothing about the commands themselves
+        $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['FAILED' => 2], $jsonArray);
+    }
+
+    /**
+     * With "monitor_endpoint_details" the failed commands are listed, still without arguments and log files.
+     */
+    public function testMonitorWithErrorsAndDetails(): void
+    {
+        // DataFixtures create 4 records
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        self::getContainer()->get(ApiController::class)->setMonitorDetails(true);
+
+        $this->client->request('GET', '/command-scheduler/monitor');
+        self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
+
         // We expect 2 commands
         $jsonResponse = $this->client->getResponse()->getContent();
         $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
@@ -157,7 +174,47 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
 
         $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        $this->assertCount(1, $jsonArray);
+        $this->assertSame(['FAILED' => 1], $jsonArray);
+    }
+
+    /**
+     * Without "lock_timeout" (default: false) a command that is running (locked) is not a failure:
+     * false must not be treated as a timeout of 0 seconds.
+     */
+    public function testMonitorWithoutLockTimeoutIgnoresRunningCommands(): void
+    {
+        // DataFixtures create 4 records
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        self::getContainer()->get(ApiController::class)->setLockTimeout(false);
+
+        // command 2 is locked: it started a few seconds ago. Command 4 failed: make it successful
+        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
+        $two->setLastExecution(new \DateTimeImmutable('-5 seconds'));
+        $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
+        $four->setLastReturnCode(0);
+        $this->em->flush();
+
+        $this->client->request('GET', '/command-scheduler/monitor');
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * With "lock_timeout" a command locked for longer than the timeout is reported.
+     */
+    public function testMonitorReportsTimedOutLock(): void
+    {
+        // DataFixtures create 4 records
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        self::getContainer()->get(ApiController::class)->setLockTimeout(300);
+
+        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
+        $two->setLastExecution(new \DateTimeImmutable('-10 minutes'));
+        $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
+        $four->setLastReturnCode(0);
+        $this->em->flush();
+
+        $this->client->request('GET', '/command-scheduler/monitor');
+        self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
     }
 
     /**

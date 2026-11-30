@@ -7,6 +7,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Yaml\Yaml;
 
@@ -142,5 +143,53 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
         $this->assertTrue($builder->hasParameter('dukecity_command_scheduler.use_default_entity'));
         $this->assertFalse($builder->getParameter('dukecity_command_scheduler.use_default_entity'));
+    }
+
+    /**
+     * @return iterable<string, array{mixed, int|false}>
+     */
+    public static function lockTimeoutProvider(): iterable
+    {
+        yield 'default' => [null, false];
+        yield 'false' => [false, false];
+        yield 'zero' => [0, false];
+        yield 'int' => [300, 300];
+        yield 'numeric string (env var)' => ['600', 600];
+    }
+
+    /**
+     * "lock_timeout" is either false (disabled) or a positive int: false must never reach an int parameter
+     * and silently become a timeout of 0 seconds.
+     */
+    #[DataProvider('lockTimeoutProvider')]
+    public function testLockTimeoutIsNormalized(mixed $value, int|false $expected): void
+    {
+        $builder = new ContainerBuilder();
+        $config = ['doctrine_manager' => 'default'];
+        if (null !== $value) {
+            $config['lock_timeout'] = $value;
+        }
+
+        (new DukecityCommandSchedulerExtension())->load([$config], $builder);
+
+        $this->assertSame($expected, $builder->getParameter('dukecity_command_scheduler.lock_timeout'));
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidLockTimeoutProvider(): iterable
+    {
+        yield 'negative' => [-1];
+        yield 'true' => [true];
+        yield 'text' => ['one hour'];
+    }
+
+    #[DataProvider('invalidLockTimeoutProvider')]
+    public function testInvalidLockTimeoutIsRejected(mixed $value): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        (new DukecityCommandSchedulerExtension())->load([['lock_timeout' => $value]], new ContainerBuilder());
     }
 }

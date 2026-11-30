@@ -232,15 +232,53 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     }
 
     /**
-     * A log directory that doesn't exist must not break the execution.
+     * A missing log directory is created on demand.
      */
-    public function testMissingLogDirectoryFallsBackToNoLog(): void
+    public function testMissingLogDirectoryIsCreated(): void
     {
         (new Filesystem())->remove($this->logDir());
         $this->setLogFile(1, 'coverage-missing-dir.log');
 
         $this->assertSame(0, $this->execute(1));
-        $this->assertFileDoesNotExist($this->logDir().'/coverage-missing-dir.log');
+        $this->assertFileExists($this->logDir().'/coverage-missing-dir.log');
+    }
+
+    /**
+     * A log directory that cannot be created must not break the execution.
+     */
+    public function testUncreatableLogDirectoryFallsBackToNoLog(): void
+    {
+        $fs = new Filesystem();
+        $fs->remove($this->logDir());
+        $fs->dumpFile($this->logDir(), 'not a directory');
+        $this->setLogFile(1, 'coverage-missing-dir.log');
+
+        try {
+            $this->assertSame(0, $this->execute(1));
+            $this->assertFileDoesNotExist($this->logDir().'/coverage-missing-dir.log');
+        } finally {
+            $fs->remove($this->logDir());
+        }
+    }
+
+    /**
+     * By default the log files are kept apart from the application logs:
+     * a log file named like the application log ("test.log") must not write into it.
+     */
+    public function testDefaultLogDirectoryIsSeparatedFromApplicationLogs(): void
+    {
+        $kernelLogsDir = (string) self::getContainer()->getParameter('kernel.logs_dir');
+        $this->assertSame($kernelLogsDir.'/command-scheduler', $this->logDir());
+
+        $appLog = $kernelLogsDir.'/'.self::getContainer()->getParameter('kernel.environment').'.log';
+        $before = is_file($appLog) ? (string) file_get_contents($appLog) : '';
+        $this->setLogFile(1, basename($appLog));
+
+        $this->assertSame(0, $this->execute(1));
+
+        $after = is_file($appLog) ? (string) file_get_contents($appLog) : '';
+        $this->assertStringNotContainsString('Symfony Container Services', substr($after, strlen($before)));
+        $this->assertStringContainsString('Symfony Container Services', (string) file_get_contents($this->logDir().'/'.basename($appLog)));
     }
 
     public function testNoInteractionOptionIsPassed(): void

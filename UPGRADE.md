@@ -108,6 +108,18 @@ to `%kernel.project_dir%/var/command-scheduler.pid`; configurable with `pid_file
 Stop a daemon started with an older version **before** upgrading (`php bin/console scheduler:stop`),
 or remove `/tmp/.cron-pid` afterwards: the new version does not look at the old file.
 
+## Command log files moved to `var/log/command-scheduler/` (BC break)
+
+The default `log_path` changed from `%kernel.logs_dir%` to `%kernel.logs_dir%/command-scheduler` (created on demand).
+The log file name is chosen in the GUI, so a scheduled command could write into the application log
+(`prod.log`) before. Existing log files stay where they are; set `log_path: '%kernel.logs_dir%'` to keep the
+old location (not recommended).
+
+## Ping back URLs are redacted in the log
+
+Log entries of ping backs (`ScheduledCommand: PingBack success|failed`) only contain scheme, host and port of the
+URL (`https://hc-ping.com/***`): path and query usually carry a secret token.
+
 ## Translation API: `lang` must be a language code
 
 `/command-scheduler/api/trans_cron_expression/{cronExpression}/{lang}` only accepts a language code with an
@@ -126,11 +138,27 @@ dukecity_command_scheduler:
     ping_back_allow_private_network: true
 ```
 
-## Monitor endpoint no longer exposes arguments
+## Monitor endpoint only returns the number of failed commands (BC break)
 
-`/command-scheduler/monitor` no longer returns the `ARGUMENTS` and `LOGFILE` fields (they may contain
-secrets or internal paths). Use the protected `/command-scheduler/api/list` if you need them.
-It now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
+`/command-scheduler/monitor` is often exposed to external uptime checks. On failure (HTTP 417) it now only returns
+`{"FAILED": <count>}` instead of name, command, tags and state of every failed command. The status codes are
+unchanged (200 with `{}` if everything is fine). To get the list of failed commands back:
+
+```yaml
+dukecity_command_scheduler:
+    monitor_endpoint_details: true
+```
+
+Even then `ARGUMENTS` and `LOGFILE` are never returned (they may contain secrets or internal paths); use the
+protected `/command-scheduler/api/list` if you need them.
+The endpoint now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
+
+## `lock_timeout` is validated
+
+`lock_timeout` must be `false` (default: locked commands never time out) or a positive number of seconds
+(also as numeric string, e.g. from an env var); `0` / `null` mean `false`, anything else is rejected.
+`scheduler:unlock` now uses the configured `lock_timeout` when `--lock-timeout` is not given (previously always
+one hour); without both it still defaults to one hour.
 
 ## Changed constructors and services
 
@@ -141,7 +169,10 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
 - `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandQueryService)`.
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandQueryService` is required.
-- `StartSchedulerCommand`: removed `$scheduledCommandClass`.
+- `StartSchedulerCommand`: removed `$scheduledCommandClass`, new required `$pidFile`; `StopSchedulerCommand`: new required `$pidFile`.
+- `ApiController::setLockTimeout()`, `MonitorCommand`, `UnlockCommand` and `ScheduledCommandQueryService::findFailedAndTimeoutCommands()`
+  take `int|false` as lock timeout (`false`: no timeout).
+- `CommandParser`: new optional last argument `$allowDangerousCommands`; `ApiController::setMonitorDetails()`.
 - `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
 - `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
 - `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.

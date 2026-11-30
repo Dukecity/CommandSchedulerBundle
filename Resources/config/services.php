@@ -101,6 +101,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setCommandParser', [service(CommandParser::class)])
         ->call('setScheduledCommandClass', ['%dukecity_command_scheduler.scheduled_command_class%'])
         ->call('setQueryService', [service(ScheduledCommandQueryService::class)])
+        ->call('setMonitorDetails', ['%dukecity_command_scheduler.monitor_endpoint_details%'])
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments')
     ;
