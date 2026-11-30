@@ -143,7 +143,7 @@ class CommandSchedulerExecution
                 return false;
             }
 
-            $notLockedCommand->setLastExecution(new \DateTime());
+            $notLockedCommand->setLastExecution(new \DateTimeImmutable());
             $notLockedCommand->setLocked(true);
             $this->em->flush();
             $connection->commit();

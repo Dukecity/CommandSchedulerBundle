@@ -38,6 +38,7 @@ doctrine:
     orm:
         auto_mapping: false
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        use_schema_editor_api: true
 
         mappings:
             Dukecity\CommandSchedulerBundle:
@@ -45,7 +46,6 @@ doctrine:
                 dir: '%kernel.project_dir%/Entity'
                 is_bundle: false
                 prefix: Dukecity\CommandSchedulerBundle\Entity
-                alias: CommandSchedulerBundle
 
 dukecity_command_scheduler:
     lock_timeout: 300
@@ -63,3 +63,5 @@ services:
     Dukecity\CommandSchedulerBundle\Fixtures\ORM\:
         resource: '../../../Fixtures/ORM/*'
         tags: ['doctrine.fixture.orm']
+
+    App\Tests\App\ExecutionEventRecorder: ~

@@ -31,12 +31,9 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em = $container->get('doctrine.orm.entity_manager');
         $this->databaseTool = $container->get(DatabaseToolCollection::class)->get();
 
-        // Create schema on first run
+        // Sync schema on first run
         if (!self::$schemaCreated) {
-            $schemaTool = new SchemaTool($this->em);
-            $metadata = $this->em->getMetadataFactory()->getAllMetadata();
-            $schemaTool->dropSchema($metadata);
-            $schemaTool->createSchema($metadata);
+            new SchemaTool($this->em)->updateSchema($this->em->getMetadataFactory()->getAllMetadata());
             self::$schemaCreated = true;
         }
 

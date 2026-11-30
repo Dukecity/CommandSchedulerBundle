@@ -49,17 +49,13 @@ class CustomEntityIntegrationTest extends WebTestCase
         $this->databaseTool = $container->get(DatabaseToolCollection::class)->get();
         $this->em = $container->get('doctrine')->getManager();
 
-        // Create schema manually on first run to ensure custom columns exist
+        // Sync the schema manually on first run to ensure custom columns exist
         if (!self::$schemaCreated) {
-            $schemaTool = new SchemaTool($this->em);
-            $metadata = $this->em->getMetadataFactory()->getAllMetadata();
-            $schemaTool->dropSchema($metadata);
-            $schemaTool->createSchema($metadata);
+            new SchemaTool($this->em)->updateSchema($this->em->getMetadataFactory()->getAllMetadata());
             self::$schemaCreated = true;
-        } else {
-            // Clear data for subsequent tests
-            $this->em->createQuery('DELETE FROM '.TestCustomScheduledCommand::class)->execute();
         }
+
+        $this->em->createQuery('DELETE FROM '.TestCustomScheduledCommand::class)->execute();
     }
 
     /**
