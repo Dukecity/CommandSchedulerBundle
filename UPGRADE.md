@@ -79,15 +79,25 @@ Check existing records before excluding a command you still want to schedule.
 
 ## Security: dangerous commands are excluded by default
 
-`doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`, `doctrine:schema:drop`,
-`doctrine:fixtures:load` and the namespaces `secrets` and `make` are hidden in the UI / API and refused by
+`doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`,
+`doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:fixtures:load`, `doctrine:migrations:migrate`,
+`doctrine:migrations:execute`, `doctrine:migrations:rollup`, `doctrine:migrations:version`, `translation:push`,
+`error:dump` (`--force` deletes any directory), `session:clear`, `scheduler:start`, `scheduler:stop`
+and the namespaces `secrets` and `make` are hidden in the UI / API and refused by
 `scheduler:execute` (return code -1), independent of `excluded_commands` and the namespace options.
-Anyone with access to the GUI could otherwise run arbitrary SQL or read secrets. To schedule them anyway:
+Anyone with access to the GUI could otherwise run arbitrary SQL, read secrets or delete files.
+Check existing records: scheduled commands from this list stop running. To schedule them anyway:
 
 ```yaml
 dukecity_command_scheduler:
     allow_dangerous_commands: true
 ```
+
+## Security: GUI pages can't be framed by other sites
+
+The list and the create / edit page send `X-Frame-Options: SAMEORIGIN` and
+`Content-Security-Policy: frame-ancestors 'self'` (clickjacking). Headers set by your application (e.g. a response
+listener or your own CSP) are kept; embedding the GUI on the same origin still works.
 
 ## Security: the create / edit form always requires a CSRF token
 
