@@ -118,6 +118,9 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
 
         // pingBack
         if ($check && $this->httpClient && $pingBackUrl) {
+            // ping back URLs usually carry a secret token (path or query): never log them in full
+            $loggedUrl = self::redactUrl($pingBackUrl);
+
             try {
                 $response = $this->httpClient->request('POST', $pingBackUrl);
 
@@ -125,12 +128,12 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
                     // correct
                     $this->logger->debug('ScheduledCommand: PingBack success', [
                         'name' => $event->getCommand()->getName(),
-                        'pingBackUrl' => $pingBackUrl,
+                        'pingBackUrl' => $loggedUrl,
                     ]);
                 } else {
                     $this->logger->error('ScheduledCommand: PingBack failed', [
                         'name' => $event->getCommand()->getName(),
-                        'pingBackUrl' => $pingBackUrl,
+                        'pingBackUrl' => $loggedUrl,
                         'statusCode' => $response->getStatusCode(),
                     ]);
                 }
@@ -138,7 +141,9 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
                 // PingBackFailed
                 $this->logger->error('ScheduledCommand: PingBack failed', [
                     'name' => $event->getCommand()->getName(),
-                    'message' => $e->getMessage(),
+                    'pingBackUrl' => $loggedUrl,
+                    // HTTP client exceptions quote the full URL
+                    'message' => str_replace($pingBackUrl, $loggedUrl, $e->getMessage()),
                 ]);
             }
         }
@@ -150,5 +155,26 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
             'runtime' => $event->getRuntime()?->format('%S seconds'),
             // "exception" => $event->getException()?->getMessage() ?? null
         ]);
+    }
+
+    /**
+     * Reduce a URL to scheme, host and port: path, query, fragment and credentials may contain secrets
+     * (e.g. "https://hc-ping.com/<uuid>", "https://example.com/ping?token=...").
+     */
+    public static function redactUrl(string $url): string
+    {
+        $parts = parse_url($url);
+
+        if (false === $parts || !isset($parts['host'])) {
+            return '[invalid url]';
+        }
+
+        $host = str_contains($parts['host'], ':') && !str_starts_with($parts['host'], '[') ? '['.$parts['host'].']' : $parts['host'];
+        $redacted = ($parts['scheme'] ?? 'http').'://'.$host.(isset($parts['port']) ? ':'.$parts['port'] : '');
+
+        $hasSecretParts = isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])
+            || (isset($parts['path']) && '' !== trim($parts['path'], '/'));
+
+        return $hasSecretParts ? $redacted.'/***' : $redacted;
     }
 }

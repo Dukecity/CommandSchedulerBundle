@@ -15,6 +15,8 @@
 - Security: commands with direct database / secrets / code generation access (`doctrine:query:sql`, `doctrine:schema:drop`, `secrets:*`, `make:*`, ...) are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
 - Security: the create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - Security: the PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
+- Security: ping back URLs (which usually contain a secret token) are redacted in log entries, including HTTP client error messages
+- Security: default `log_path` is `%kernel.logs_dir%/command-scheduler` (created on demand), so a scheduled command can't write into the application log (BC break, see UPGRADE)
 - Security: neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
 - Fix wrong argument order (http client / notifier) when wiring `SchedulerCommandSubscriber`
 - Docs: rewrite the EasyAdmin integration (CSRF-protected execute/unlock/toggle actions, drop EasyAdmin 2 YAML)

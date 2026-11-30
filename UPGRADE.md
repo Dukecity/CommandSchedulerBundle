@@ -108,6 +108,18 @@ to `%kernel.project_dir%/var/command-scheduler.pid`; configurable with `pid_file
 Stop a daemon started with an older version **before** upgrading (`php bin/console scheduler:stop`),
 or remove `/tmp/.cron-pid` afterwards: the new version does not look at the old file.
 
+## Command log files moved to `var/log/command-scheduler/` (BC break)
+
+The default `log_path` changed from `%kernel.logs_dir%` to `%kernel.logs_dir%/command-scheduler` (created on demand).
+The log file name is chosen in the GUI, so a scheduled command could write into the application log
+(`prod.log`) before. Existing log files stay where they are; set `log_path: '%kernel.logs_dir%'` to keep the
+old location (not recommended).
+
+## Ping back URLs are redacted in the log
+
+Log entries of ping backs (`ScheduledCommand: PingBack success|failed`) only contain scheme, host and port of the
+URL (`https://hc-ping.com/***`): path and query usually carry a secret token.
+
 ## Translation API: `lang` must be a language code
 
 `/command-scheduler/api/trans_cron_expression/{cronExpression}/{lang}` only accepts a language code with an

@@ -11,7 +11,10 @@ use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Notifier\Notification\Notification;
@@ -20,10 +23,10 @@ use Symfony\Component\Notifier\Recipient\RecipientInterface;
 
 class SchedulerCommandSubscriberTest extends TestCase
 {
-    private function dispatchPostExecution(string $pingBackUrl, bool $allowPrivateNetwork, MockHttpClient $client): void
+    private function dispatchPostExecution(string $pingBackUrl, bool $allowPrivateNetwork, MockHttpClient $client, ?LoggerInterface $logger = null): void
     {
         $subscriber = new SchedulerCommandSubscriber(
-            new NullLogger(),
+            $logger ?? new NullLogger(),
             $this->createStub(EntityManagerInterface::class),
             $client,
             null,
@@ -81,6 +84,62 @@ class SchedulerCommandSubscriberTest extends TestCase
         $this->dispatchPostExecution('http://93.184.215.14/ping', false, $client);
 
         $this->assertSame(1, $client->getRequestsCount());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function redactUrlProvider(): iterable
+    {
+        yield 'token in path' => ['https://hc-ping.com/1234-abcd', 'https://hc-ping.com/***'];
+        yield 'token in query' => ['https://example.com/ping?token=s3cret', 'https://example.com/***'];
+        yield 'credentials and port' => ['https://user:pass@example.com:8443/', 'https://example.com:8443/***'];
+        yield 'host only' => ['https://example.com/', 'https://example.com'];
+        yield 'ipv6' => ['http://[2001:db8::1]/ping', 'http://[2001:db8::1]/***'];
+        yield 'invalid' => ['not a url', '[invalid url]'];
+    }
+
+    #[DataProvider('redactUrlProvider')]
+    public function testRedactUrl(string $url, string $expected): void
+    {
+        $this->assertSame($expected, SchedulerCommandSubscriber::redactUrl($url));
+    }
+
+    /**
+     * Ping back URLs usually contain a secret token: it must not end up in the logs.
+     */
+    public function testPingBackUrlIsRedactedInLogs(): void
+    {
+        $url = 'http://93.184.215.14/ping/s3cret-token';
+
+        // non-200 status
+        $logger = $this->createRecordingLogger();
+        $this->dispatchPostExecution($url, false, new MockHttpClient(new MockResponse('nope', ['http_code' => 500])), $logger);
+
+        // transport error quoting the URL
+        $failingClient = new MockHttpClient(static fn (string $method, string $requestUrl) => throw new TransportException(sprintf('Could not reach "%s".', $requestUrl)));
+        $this->dispatchPostExecution($url, false, $failingClient, $logger);
+
+        $logged = json_encode($logger->records, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $this->assertStringContainsString('PingBack failed', $logged);
+        $this->assertStringContainsString('http://93.184.215.14/***', $logged);
+        $this->assertStringNotContainsString('s3cret-token', $logged);
+    }
+
+    /**
+     * @return AbstractLogger&object{records: list<array{mixed, string, array<mixed>}>}
+     */
+    private function createRecordingLogger(): AbstractLogger
+    {
+        return new class extends AbstractLogger {
+            /** @var list<array{mixed, string, array<mixed>}> */
+            public array $records = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->records[] = [$level, (string) $message, $context];
+            }
+        };
     }
 
     public function testMonitorOkEventSendsOkNotification(): void
