@@ -14,7 +14,8 @@
 - Fix: `scheduler:unlock` ignored the configured `lock_timeout` and always used one hour unless `--lock-timeout` was given
 - Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`
 - Security: `/command-scheduler/monitor` only returns the number of failed commands (`{"FAILED": n}`); the list of failed commands is opt-in via `monitor_endpoint_details: true` and never contains `ARGUMENTS` and `LOGFILE` (BC break, see UPGRADE)
-- Security: commands with direct database / secrets / code generation access (`doctrine:query:sql`, `doctrine:schema:drop`, `secrets:*`, `make:*`, ...) are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
+- Security: commands with direct database / secrets / file system access or that destroy data (`doctrine:query:sql`, `doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:migrations:migrate`, `error:dump`, `session:clear`, `secrets:*`, `make:*`, ...) and `scheduler:start` / `scheduler:stop` are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
+- Security: the GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (clickjacking)
 - Security: the create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - Security: the PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
 - Security: ping back URLs (which usually contain a secret token) are redacted in log entries, including HTTP client error messages

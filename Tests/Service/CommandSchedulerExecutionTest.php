@@ -287,4 +287,37 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $this->assertSame(0, $this->execute(1));
     }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function errorDumpNameProvider(): iterable
+    {
+        yield 'full name' => ['error:dump'];
+        yield 'abbreviated' => ['err:dum'];
+    }
+
+    /**
+     * "error:dump <path> --force" removes <path> recursively: a stored error:dump (even abbreviated)
+     * must never run, wherever the record came from.
+     */
+    #[DataProvider('errorDumpNameProvider')]
+    public function testErrorDumpIsNeverExecuted(string $commandName): void
+    {
+        $fs = new Filesystem();
+        $victim = \dirname(__DIR__, 2).'/build/error-dump-victim';
+        $fs->dumpFile($victim.'/keep.txt', 'keep');
+
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command->setCommand($commandName);
+        $command->setArguments(escapeshellarg($victim).' --force');
+        $this->em->flush();
+
+        try {
+            $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $this->execute(1));
+            $this->assertFileExists($victim.'/keep.txt');
+        } finally {
+            $fs->remove($victim);
+        }
+    }
 }

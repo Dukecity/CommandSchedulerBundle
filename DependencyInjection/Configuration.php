@@ -79,7 +79,7 @@ class Configuration implements ConfigurationInterface
                     ->end()
                 ->end()
                 ->booleanNode('allow_dangerous_commands')
-                    ->info('Allow scheduling commands with direct database / secrets / code generation access (doctrine:query:sql, doctrine:schema:drop, secrets:*, make:*, ...). Anyone with access to the GUI could run them.')
+                    ->info('Allow scheduling commands with direct database / secrets / file system access or that destroy data (doctrine:query:sql, doctrine:schema:update, error:dump, session:clear, secrets:*, make:*, ..., see CommandParser::DANGEROUS_COMMANDS). Anyone with access to the GUI could run them.')
                     ->defaultValue(false)
                 ->end()
                 ->variableNode('excluded_commands')

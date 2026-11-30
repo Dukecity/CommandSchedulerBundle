@@ -60,6 +60,19 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * The list has state-changing buttons: other sites must not frame it (clickjacking).
+     */
+    public function testListCannotBeFramedByOtherSites(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $this->client->request('GET', '/command-scheduler/list');
+
+        self::assertResponseHeaderSame('X-Frame-Options', 'SAMEORIGIN');
+        self::assertResponseHeaderSame('Content-Security-Policy', "frame-ancestors 'self'");
+    }
+
+    /**
      * Tags column and the tag filter (distinct, sorted tags of all commands).
      */
     public function testTags(): void

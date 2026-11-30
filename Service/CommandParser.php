@@ -16,16 +16,32 @@ use Symfony\Component\HttpKernel\KernelInterface;
 class CommandParser
 {
     /**
-     * Commands that give whoever can schedule them (GUI / API users) direct access to the database or secrets.
+     * Commands that give whoever can schedule them (GUI / API users) direct access to the database, secrets or the
+     * file system, destroy data or disrupt the application / the scheduler itself.
      * Always excluded unless "allow_dangerous_commands" is enabled, independent of "excluded_commands".
      */
     public const array DANGEROUS_COMMANDS = [
+        // arbitrary SQL / DQL
         'dbal:run-sql',
         'doctrine:query:sql',
         'doctrine:query:dql',
+        // drop / overwrite data
         'doctrine:database:drop',
         'doctrine:schema:drop',
+        'doctrine:schema:update', // --force --complete drops every unmapped table
         'doctrine:fixtures:load',
+        'doctrine:migrations:migrate', // "first" / "prev" migrate down
+        'doctrine:migrations:execute', // --down
+        'doctrine:migrations:rollup',
+        'doctrine:migrations:version', // --delete --all rewrites the migration history
+        'translation:push', // --force --delete-missing deletes translations at the provider
+        // arbitrary file system access: "error:dump <path> --force" removes <path> recursively
+        'error:dump',
+        // logs out every user
+        'session:clear',
+        // forking / stopping the scheduler daemon from inside scheduler:execute
+        'scheduler:start',
+        'scheduler:stop',
     ];
 
     /**

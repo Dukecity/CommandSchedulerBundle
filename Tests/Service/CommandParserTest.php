@@ -238,16 +238,23 @@ class CommandParserTest extends WebTestCase
         $this->commandParser->setExcludedNamespaces([]);
         $this->commandParser->setExcludedCommands([]);
 
-        foreach (['doctrine:query:sql', 'dbal:run-sql', 'doctrine:schema:drop', 'doctrine:database:drop', 'secrets:set', 'secrets:reveal', 'make:command'] as $name) {
+        foreach ([
+            'doctrine:query:sql', 'dbal:run-sql', 'doctrine:schema:drop', 'doctrine:database:drop', 'secrets:set', 'secrets:reveal', 'make:command',
+            'error:dump', 'doctrine:schema:update', 'doctrine:migrations:migrate', 'doctrine:migrations:execute',
+            'session:clear', 'translation:push', 'scheduler:start', 'scheduler:stop',
+        ] as $name) {
             $this->assertFalse($this->commandParser->isCommandAllowed($name), $name);
         }
         $this->assertTrue($this->commandParser->isCommandAllowed('doctrine:schema:validate'));
         $this->assertTrue($this->commandParser->isCommandAllowed('cache:clear'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('scheduler:list'));
 
         $commands = $this->commandParser->reduceNamespacedCommands($this->commandParser->getCommands());
         $this->assertArrayNotHasKey('doctrine:query:sql', $commands);
         $this->assertArrayNotHasKey('dbal:run-sql', $commands);
         $this->assertArrayNotHasKey('secrets:set', $commands);
+        $this->assertArrayNotHasKey('error:dump', $commands);
+        $this->assertArrayNotHasKey('session:clear', $commands);
     }
 
     public function testDangerousCommandsCanBeAllowed(): void

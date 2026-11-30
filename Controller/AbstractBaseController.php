@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Controller;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Translation\TranslatorInterface as ContractsTranslatorInterface;
 
 /**
@@ -42,5 +43,27 @@ abstract class AbstractBaseController extends AbstractController
     protected function getDoctrineManager(): ObjectManager
     {
         return $this->managerRegistry->getManager($this->managerName);
+    }
+
+    /**
+     * The GUI pages contain state-changing buttons (execute, delete, ...): never let other sites frame them
+     * (clickjacking). Same-origin framing (e.g. an admin dashboard of the application) stays possible.
+     * Headers already set by the application are kept.
+     *
+     * @param array<string, mixed> $parameters
+     */
+    protected function render(string $view, array $parameters = [], ?Response $response = null): Response
+    {
+        $response = parent::render($view, $parameters, $response);
+
+        if (!$response->headers->has('X-Frame-Options')) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        }
+
+        if (!$response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', "frame-ancestors 'self'");
+        }
+
+        return $response;
     }
 }

@@ -39,6 +39,10 @@ class DetailControllerTest extends WebTestCase
     {
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
         $this->assertEquals(1, $crawler->filter('button[id="command_scheduler_detail_save"]')->count());
+
+        // the form schedules commands: other sites must not frame it (clickjacking)
+        self::assertResponseHeaderSame('X-Frame-Options', 'SAMEORIGIN');
+        self::assertResponseHeaderSame('Content-Security-Policy', "frame-ancestors 'self'");
     }
 
     /**

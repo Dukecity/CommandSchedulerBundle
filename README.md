@@ -81,16 +81,26 @@ dukecity_command_scheduler:
     excluded_commands: [ 'cache:clear', 'doctrine:schema:drop' ]
 ```
 
-Commands with direct access to the database, secrets or code generation are always excluded, independent of
-these options: `doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`,
-`doctrine:schema:drop`, `doctrine:fixtures:load` and the namespaces `secrets` and `make`
+Commands that give access to the database, secrets or the file system, destroy data or disrupt the application
+are always excluded, independent of these options:
+`doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`,
+`doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:fixtures:load`, `doctrine:migrations:migrate`,
+`doctrine:migrations:execute`, `doctrine:migrations:rollup`, `doctrine:migrations:version`, `translation:push`,
+`error:dump` (`--force` deletes any directory), `session:clear`, `scheduler:start`, `scheduler:stop`
+and the namespaces `secrets` and `make`
 (`CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). Anyone with access to the GUI could otherwise
-run arbitrary SQL. Only if every GUI user may do that:
+run arbitrary SQL or delete files. Only if every GUI user may do that:
 
 ```yaml
 dukecity_command_scheduler:
     allow_dangerous_commands: true
 ```
+
+The deny list can't know the commands of your application and other bundles. The safest setup is an allow list
+of the namespaces you actually schedule, e.g. `included_command_namespaces: [ 'app', 'cache' ]`.
+
+The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`
+(clickjacking), unless your application already sets these headers.
 
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
