@@ -29,7 +29,7 @@
 
   <logging/>
 
-  <source>
+  <source ignoreSuppressionOfDeprecations="true">
     <include>
       <directory>./Command</directory>
       <directory>./Controller</directory>
