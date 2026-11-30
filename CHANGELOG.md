@@ -1,8 +1,6 @@
-### New in Version 6:
-- Read Upgrade
+### New in Version 7:
+
 - `createdAt` and `lastExecution` are `DateTimeImmutable` (mutable Doctrine `datetime` type is deprecated), see UPGRADE
-- Add extensible entity architecture: extend `BaseScheduledCommand` to add custom fields (see README)
-- Ensure that the log file reside in the log directory and finish with a ".log" extension
 - Security: list actions (toggle, remove, execute, unlock) are POST-only and CSRF-protected; requires `symfony/security-csrf` (see UPGRADE)
 - Security: fix open redirect via the `referer` parameter of the execute/unlock actions
 - Security: fix path traversal in `logFile` (anchored validation + basename at execution)
@@ -32,9 +30,14 @@
 - Fix: monitoring notification crashed for commands that never ran
 - Code quality: remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 1 finding)
 - Add option `excluded_commands` to hide single commands in the UI and API (combinable with the namespace options)
-- Add command `scheduler:disable` to disable one or all scheduled commands
 - Add tags: label scheduled commands in the edit form (comma separated), shown as a searchable column with a tag filter in the list, as `TAGS` in `/command-scheduler/api/list` and `/command-scheduler/monitor`, as a column of `scheduler:list` and in the EasyAdmin template (new nullable JSON column `tags`, see UPGRADE)
 - Add command `scheduler:execute-immediately` to force one, multiple or all scheduled commands to run on the next `scheduler:execute`
+
+### New in Version 6:
+- Read Upgrade
+- Add extensible entity architecture: extend `BaseScheduledCommand` to add custom fields (see README)
+- Ensure that the log file reside in the log directory and finish with a ".log" extension
+- Add command `scheduler:disable` to disable one or all scheduled commands
 - Add support of Symfony 7, 8
 - Drop support of Symfony < 7.4
 - Drop support of php < 8.2

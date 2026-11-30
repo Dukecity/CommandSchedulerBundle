@@ -1,4 +1,4 @@
-# Upgrade to 6.0
+# Upgrade to 7.0
 
 ## `DateTimeImmutable` for `createdAt` and `lastExecution` (BC break)
 
@@ -114,6 +114,8 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
 - `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
 - `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
 - `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.
+
+# Upgrade to 6.0
 
 ## Database
 
