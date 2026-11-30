@@ -16,6 +16,27 @@ use Symfony\Component\HttpKernel\KernelInterface;
 class CommandParser
 {
     /**
+     * Commands that give whoever can schedule them (GUI / API users) direct access to the database or secrets.
+     * Always excluded unless "allow_dangerous_commands" is enabled, independent of "excluded_commands".
+     */
+    public const array DANGEROUS_COMMANDS = [
+        'dbal:run-sql',
+        'doctrine:query:sql',
+        'doctrine:query:dql',
+        'doctrine:database:drop',
+        'doctrine:schema:drop',
+        'doctrine:fixtures:load',
+    ];
+
+    /**
+     * Namespaces that read/write secrets or generate PHP code. Always excluded unless "allow_dangerous_commands" is enabled.
+     */
+    public const array DANGEROUS_NAMESPACES = [
+        'secrets',
+        'make',
+    ];
+
+    /**
      * @param string[] $excludedNamespaces
      * @param string[] $includedNamespaces
      * @param string[] $excludedCommands   Command names hidden in the UI and API
@@ -23,7 +44,8 @@ class CommandParser
     public function __construct(private readonly KernelInterface $kernel,
         private array $excludedNamespaces = [],
         private array $includedNamespaces = [],
-        private array $excludedCommands = [])
+        private array $excludedCommands = [],
+        private readonly bool $allowDangerousCommands = false)
     {
         if (!$this->isNamespacingValid($excludedNamespaces, $includedNamespaces)) {
             throw new \InvalidArgumentException('Cannot combine excludedNamespaces with includedNamespaces');
@@ -118,7 +140,7 @@ class CommandParser
     }
 
     /**
-     * Is the command allowed by the configured excluded commands and excluded/included namespaces?
+     * Is the command allowed by the dangerous commands list, the configured excluded commands and excluded/included namespaces?
      */
     public function isCommandAllowed(string $commandName): bool
     {
@@ -127,6 +149,12 @@ class CommandParser
         }
 
         $namespaceId = explode(':', $commandName)[0];
+
+        if (!$this->allowDangerousCommands
+            && (in_array($commandName, self::DANGEROUS_COMMANDS, true) || in_array($namespaceId, self::DANGEROUS_NAMESPACES, true))
+        ) {
+            return false;
+        }
 
         if (count($this->excludedNamespaces) > 0 && in_array($namespaceId, $this->excludedNamespaces, true)) {
             return false;

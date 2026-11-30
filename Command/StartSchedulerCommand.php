@@ -24,13 +24,14 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'scheduler:start', description: 'Starts command scheduler')]
 class StartSchedulerCommand extends Command
 {
-    public const PID_FILE = '.cron-pid';
+    use SchedulerPidFileTrait;
 
     private ObjectManager $em;
 
     public function __construct(
         ManagerRegistry $managerRegistry,
         string $managerName,
+        private readonly string $pidFile,
     ) {
         $this->em = $managerRegistry->getManager($managerName);
 
@@ -81,13 +82,20 @@ HELP
             throw new \RuntimeException('This command needs the pcntl extension to run.');
         }
 
-        $pidFile = sys_get_temp_dir().DIRECTORY_SEPARATOR.self::PID_FILE;
+        // create the PID file before forking: the child stops as soon as the file is gone
+        $pidHandle = $this->createPidFile();
 
         if (-1 === $pid = pcntl_fork()) {
+            fclose($pidHandle);
+            unlink($this->pidFile);
+
             throw new \RuntimeException('Unable to start the cron process.');
         } elseif (0 !== $pid) {
-            if (false === file_put_contents($pidFile, $pid)) {
-                throw new \RuntimeException('Unable to create process file.');
+            $written = fwrite($pidHandle, (string) $pid);
+            fclose($pidHandle);
+
+            if (false === $written) {
+                throw new \RuntimeException('Unable to write the process file.');
             }
 
             $output->writeln(sprintf('<info>%s</info>', 'Command scheduler started in non-blocking mode...'));
@@ -95,14 +103,49 @@ HELP
             return Command::SUCCESS;
         }
 
+        fclose($pidHandle);
+
         if (-1 === posix_setsid()) {
             throw new \RuntimeException('Unable to set the child process as session leader.');
         }
 
-        $this->scheduler(new NullOutput(), $pidFile);
+        $this->scheduler(new NullOutput(), $this->pidFile);
 
         // the forked child must never return into the caller
         exit(Command::SUCCESS);
+    }
+
+    /**
+     * Create the PID file exclusively ("x" never follows an existing file or symlink).
+     * A stale file of a scheduler that is no longer running is replaced.
+     *
+     * @return resource
+     *
+     * @throws \RuntimeException if the scheduler is already running or the file cannot be created
+     */
+    private function createPidFile()
+    {
+        $dir = dirname($this->pidFile);
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new \RuntimeException(sprintf('Unable to create the directory of the process file "%s".', $this->pidFile));
+        }
+
+        if (file_exists($this->pidFile) || is_link($this->pidFile)) {
+            $runningPid = $this->readPidFile($this->pidFile);
+
+            if ($runningPid > 0 && posix_kill($runningPid, 0)) {
+                throw new \RuntimeException(sprintf('The command scheduler is already running (PID %d).', $runningPid));
+            }
+
+            unlink($this->pidFile);
+        }
+
+        $handle = @fopen($this->pidFile, 'x');
+        if (false === $handle) {
+            throw new \RuntimeException(sprintf('Unable to create the process file "%s".', $this->pidFile));
+        }
+
+        return $handle;
     }
 
     /**

@@ -21,6 +21,13 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'scheduler:stop', description: 'Stops command scheduler')]
 class StopSchedulerCommand extends Command
 {
+    use SchedulerPidFileTrait;
+
+    public function __construct(private readonly string $pidFile)
+    {
+        parent::__construct();
+    }
+
     /**
      * {@inheritdoc}
      */
@@ -38,8 +45,8 @@ HELP
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $pidFile = sys_get_temp_dir().DIRECTORY_SEPARATOR.StartSchedulerCommand::PID_FILE;
-        if (!file_exists($pidFile)) {
+        $pidFile = $this->pidFile;
+        if (!file_exists($pidFile) && !is_link($pidFile)) {
             $output->writeln(sprintf('<info>%s</info>', 'Command scheduler is not running'));
 
             return Command::SUCCESS;
@@ -47,7 +54,8 @@ HELP
         if (!extension_loaded('pcntl')) {
             throw new \RuntimeException('This command needs the pcntl extension to run.');
         }
-        $pid = (int) trim((string) file_get_contents($pidFile));
+        // throws for symlinks / files of other users: never signal a PID somebody else planted
+        $pid = $this->readPidFile($pidFile);
 
         if ($pid <= 0) {
             unlink($pidFile);

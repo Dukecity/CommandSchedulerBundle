@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
-use Dukecity\CommandSchedulerBundle\Command\StartSchedulerCommand;
 use Dukecity\CommandSchedulerBundle\Command\StopSchedulerCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
@@ -15,12 +14,19 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
     {
         parent::setUp();
 
-        $this->pidFile = sys_get_temp_dir().DIRECTORY_SEPARATOR.StartSchedulerCommand::PID_FILE;
+        $pidFile = static::getContainer()->getParameter('dukecity_command_scheduler.pid_file');
+        self::assertIsString($pidFile);
+        $this->pidFile = $pidFile;
+        @mkdir(dirname($this->pidFile), 0775, true);
     }
 
     protected function tearDown(): void
     {
         // never leave a forked scheduler behind
+        if (is_link($this->pidFile)) {
+            unlink($this->pidFile);
+        }
+
         if (file_exists($this->pidFile)) {
             $pid = (int) trim((string) file_get_contents($this->pidFile));
             // never signal pid 0 / -1: that would kill the whole process group (including PHPUnit)
@@ -104,6 +110,85 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
 
         $this->assertStringContainsString('Unable to kill command scheduler process.', $output);
         $this->assertFileDoesNotExist($this->pidFile);
+    }
+
+    public function testPidFileIsNotInTheTempDirByDefault(): void
+    {
+        $this->assertStringStartsNotWith(sys_get_temp_dir(), $this->pidFile);
+    }
+
+    /**
+     * A symlinked PID file (e.g. planted by another user) must never be followed: no signal is sent.
+     */
+    public function testStopRefusesSymlinkedPidFile(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        $target = tempnam(dirname($this->pidFile), 'pid-target');
+        file_put_contents($target, (string) getmypid());
+        symlink($target, $this->pidFile);
+
+        try {
+            $this->executeCommand(StopSchedulerCommand::class, [], [], 1);
+            $this->fail('A symlinked PID file must be refused.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('is not a regular file', $e->getMessage());
+        } finally {
+            unlink($this->pidFile);
+            unlink($target);
+        }
+    }
+
+    /**
+     * scheduler:start never follows a symlink at the PID file location (it would overwrite the target).
+     */
+    public function testStartRefusesSymlinkedPidFile(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        $target = tempnam(dirname($this->pidFile), 'pid-target');
+        file_put_contents($target, 'keep');
+        symlink($target, $this->pidFile);
+
+        try {
+            $start = $this->createConsoleProcess('scheduler:start');
+            $start->run();
+
+            $this->assertFalse($start->isSuccessful());
+            $this->assertStringContainsString('is not a regular file', $start->getErrorOutput().$start->getOutput());
+            $this->assertSame('keep', file_get_contents($target));
+        } finally {
+            unlink($this->pidFile);
+            unlink($target);
+        }
+    }
+
+    /**
+     * A second scheduler:start must not replace the PID file of a running scheduler.
+     */
+    public function testStartRefusesWhenAlreadyRunning(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        // the PHPUnit process itself is "the running scheduler"
+        file_put_contents($this->pidFile, (string) getmypid());
+
+        try {
+            $start = $this->createConsoleProcess('scheduler:start');
+            $start->run();
+
+            $this->assertFalse($start->isSuccessful());
+            $this->assertStringContainsString('already running', $start->getErrorOutput().$start->getOutput());
+            $this->assertSame((string) getmypid(), file_get_contents($this->pidFile));
+        } finally {
+            unlink($this->pidFile);
+        }
     }
 
     public function testStopWhenNotRunning(): void

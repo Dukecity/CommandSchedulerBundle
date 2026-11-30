@@ -12,6 +12,9 @@
 - Fix `/command-scheduler/monitor` returning 200 when exactly one command failed or is locked
 - Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`
 - Security: `/command-scheduler/monitor` no longer exposes `ARGUMENTS` and `LOGFILE`
+- Security: commands with direct database / secrets / code generation access (`doctrine:query:sql`, `doctrine:schema:drop`, `secrets:*`, `make:*`, ...) are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
+- Security: the create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
+- Security: the PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
 - Security: neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
 - Fix wrong argument order (http client / notifier) when wiring `SchedulerCommandSubscriber`
 - Docs: rewrite the EasyAdmin integration (CSRF-protected execute/unlock/toggle actions, drop EasyAdmin 2 YAML)

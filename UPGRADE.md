@@ -77,6 +77,37 @@ e.g. `lint:yam`), logs `ScheduledCommand failed` and stores return code -1. This
 via `scheduler:add`, a custom admin, fixtures or SQL, and to commands excluded after they had been scheduled.
 Check existing records before excluding a command you still want to schedule.
 
+## Security: dangerous commands are excluded by default
+
+`doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`, `doctrine:schema:drop`,
+`doctrine:fixtures:load` and the namespaces `secrets` and `make` are hidden in the UI / API and refused by
+`scheduler:execute` (return code -1), independent of `excluded_commands` and the namespace options.
+Anyone with access to the GUI could otherwise run arbitrary SQL or read secrets. To schedule them anyway:
+
+```yaml
+dukecity_command_scheduler:
+    allow_dangerous_commands: true
+```
+
+## Security: the create / edit form always requires a CSRF token
+
+The form of `/command-scheduler/detail/edit` now enables CSRF protection itself (token id
+`dukecity_command_scheduler_detail`), even if `framework.form.csrf_protection` is disabled. Without the
+CSRF form extension (`symfony/security-csrf`, `framework.csrf_protection: true`) the page throws a
+`LogicException` instead of accepting unprotected submissions.
+
+## Security: PID file of `scheduler:start` moved out of the temp directory (BC break)
+
+The PID file moved from `sys_get_temp_dir()/.cron-pid` (shared by all users and applications on the host)
+to `%kernel.project_dir%/var/command-scheduler.pid`; configurable with `pid_file`.
+`StartSchedulerCommand::PID_FILE` was removed and both commands take the PID file path as constructor argument.
+
+`scheduler:start` creates the file exclusively and refuses to start if the scheduler is already running;
+`scheduler:start` and `scheduler:stop` refuse symlinks and files owned by another user.
+
+Stop a daemon started with an older version **before** upgrading (`php bin/console scheduler:stop`),
+or remove `/tmp/.cron-pid` afterwards: the new version does not look at the old file.
+
 ## Translation API: `lang` must be a language code
 
 `/command-scheduler/api/trans_cron_expression/{cronExpression}/{lang}` only accepts a language code with an

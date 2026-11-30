@@ -81,6 +81,17 @@ dukecity_command_scheduler:
     excluded_commands: [ 'cache:clear', 'doctrine:schema:drop' ]
 ```
 
+Commands with direct access to the database, secrets or code generation are always excluded, independent of
+these options: `doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`,
+`doctrine:schema:drop`, `doctrine:fixtures:load` and the namespaces `secrets` and `make`
+(`CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). Anyone with access to the GUI could otherwise
+run arbitrary SQL. Only if every GUI user may do that:
+
+```yaml
+dukecity_command_scheduler:
+    allow_dangerous_commands: true
+```
+
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
 to `monitor_mail` if commands failed or are locked longer than `lock_timeout`. Use `--dump` to print the result instead.
