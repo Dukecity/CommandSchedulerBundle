@@ -43,7 +43,7 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertFalse($entity->isDisabled());
         $this->assertFalse($entity->isLocked());
         $this->assertFalse($entity->isExecuteImmediately());
-        $this->assertInstanceOf(\DateTime::class, $entity->getCreatedAt());
+        $this->assertInstanceOf(\DateTimeImmutable::class, $entity->getCreatedAt());
         $this->assertSame('', $entity->getNotes());
         $this->assertSame([], $entity->getTags());
     }
@@ -109,8 +109,8 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertSame($entity, $entity->setArguments('args'));
         $this->assertSame($entity, $entity->setLogFile('test.log'));
         $this->assertSame($entity, $entity->setLastReturnCode(0));
-        $this->assertSame($entity, $entity->setLastExecution(new \DateTime()));
-        $this->assertSame($entity, $entity->setCreatedAt(new \DateTime()));
+        $this->assertSame($entity, $entity->setLastExecution(new \DateTimeImmutable()));
+        $this->assertSame($entity, $entity->setCreatedAt(new \DateTimeImmutable()));
         $this->assertSame($entity, $entity->setPingBackUrl('https://example.com'));
         $this->assertSame($entity, $entity->setPingBackFailedUrl('https://example.com/fail'));
         $this->assertSame($entity, $entity->setNotes('notes'));

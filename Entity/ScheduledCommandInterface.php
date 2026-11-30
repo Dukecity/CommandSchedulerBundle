@@ -32,9 +32,9 @@ interface ScheduledCommandInterface
 
     public function setCronExpression(string $cronExpression): static;
 
-    public function getLastExecution(): ?\DateTime;
+    public function getLastExecution(): ?\DateTimeImmutable;
 
-    public function setLastExecution(\DateTime $lastExecution): static;
+    public function setLastExecution(\DateTimeImmutable $lastExecution): static;
 
     public function getLogFile(): ?string;
 
@@ -66,9 +66,9 @@ interface ScheduledCommandInterface
 
     public function setLocked(bool $locked): static;
 
-    public function getCreatedAt(): ?\DateTime;
+    public function getCreatedAt(): ?\DateTimeImmutable;
 
-    public function setCreatedAt(\DateTime $createdAt): static;
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static;
 
     public function getPingBackUrl(): ?string;
 

@@ -1,5 +1,6 @@
 ### New in Version 6:
 - Read Upgrade
+- `createdAt` and `lastExecution` are `DateTimeImmutable` (mutable Doctrine `datetime` type is deprecated), see UPGRADE
 - Add extensible entity architecture: extend `BaseScheduledCommand` to add custom fields (see README)
 - Ensure that the log file reside in the log directory and finish with a ".log" extension
 - Security: list actions (toggle, remove, execute, unlock) are POST-only and CSRF-protected; requires `symfony/security-csrf` (see UPGRADE)

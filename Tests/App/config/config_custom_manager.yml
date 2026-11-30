@@ -40,18 +40,18 @@ doctrine:
                 path:    "%kernel.project_dir%/build/test_custom_manager_scheduler.db"
     orm:
         default_entity_manager: default
-        controller_resolver:
-            auto_mapping: false
         entity_managers:
             default:
                 connection: default
                 naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+                use_schema_editor_api: true
                 # DoctrineBundle 3 would otherwise map every #[ORM\Entity] on each manager without mappings
                 auto_discover_entities: false
                 # intentionally no mapping of the scheduler entity
             scheduler:
                 connection: scheduler
                 naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+                use_schema_editor_api: true
                 auto_discover_entities: false
                 # no explicit mapping: the bundle registers its entity for the configured doctrine_manager
 

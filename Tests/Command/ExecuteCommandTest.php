@@ -4,6 +4,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
+use App\Tests\App\ExecutionEventRecorder;
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
@@ -72,8 +73,7 @@ class ExecuteCommandTest extends AbstractCommandTest
 
         // when the first command starts, another scheduler locks "CommandTestFour" (id 4)
         $connection = $this->em->getConnection();
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-        $dispatcher->addListener(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+        static::getContainer()->get(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
             $connection->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 4');
         });
 

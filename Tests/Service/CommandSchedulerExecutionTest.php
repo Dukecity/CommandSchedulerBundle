@@ -2,6 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
+use App\Tests\App\ExecutionEventRecorder;
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
@@ -12,16 +13,13 @@ use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
 class CommandSchedulerExecutionTest extends KernelTestCase
 {
     private EntityManagerInterface $em;
     private CommandSchedulerExecution $execution;
-
-    /** @var list<object> */
-    private array $events = [];
+    private ExecutionEventRecorder $recorder;
 
     protected function setUp(): void
     {
@@ -32,14 +30,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $this->em = $container->get('doctrine')->getManager();
         $this->execution = $container->get(CommandSchedulerExecution::class);
-
-        /** @var EventDispatcherInterface $dispatcher */
-        $dispatcher = $container->get('event_dispatcher');
-        foreach ([SchedulerCommandPreExecutionEvent::class, SchedulerCommandPostExecutionEvent::class] as $eventClass) {
-            $dispatcher->addListener($eventClass, function (object $event): void {
-                $this->events[] = $event;
-            });
-        }
+        $this->recorder = $container->get(ExecutionEventRecorder::class);
     }
 
     private function reload(int $id): ScheduledCommand
@@ -78,7 +69,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $result = $this->execute(2);
 
         $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $result);
-        $this->assertSame([], $this->events, 'no execution events for a skipped command');
+        $this->assertSame([], $this->recorder->events, 'no execution events for a skipped command');
 
         $after = $this->reload(2);
         $this->assertTrue($after->isLocked(), 'lock of the other process must be kept');
@@ -112,7 +103,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
         $this->assertFalse($after->isLocked(), 'a failed command must not stay locked');
 
-        $postEvent = end($this->events);
+        $postEvent = end($this->recorder->events);
         $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
         $this->assertInstanceOf(CommandNotFoundException::class, $postEvent->getException());
     }
@@ -147,7 +138,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
         $this->assertFalse($after->isLocked());
 
-        $postEvent = end($this->events);
+        $postEvent = end($this->recorder->events);
         $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
         $this->assertInstanceOf(\RuntimeException::class, $postEvent->getException());
         $this->assertStringContainsString('is not allowed', $postEvent->getException()->getMessage());
@@ -172,8 +163,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
      */
     public function testClosedEntityManagerIsReset(): void
     {
-        $dispatcher = self::getContainer()->get('event_dispatcher');
-        $dispatcher->addListener(SchedulerCommandPreExecutionEvent::class, function (): void {
+        $this->recorder->on(SchedulerCommandPreExecutionEvent::class, function (): void {
             $this->em->close();
         });
 

@@ -53,10 +53,7 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
         $doctrine = $container->get('doctrine');
         $this->em = $doctrine->getManager(self::MANAGER);
 
-        $schemaTool = new SchemaTool($this->em);
-        $metadata = $this->em->getMetadataFactory()->getAllMetadata();
-        $schemaTool->dropSchema($metadata);
-        $schemaTool->createSchema($metadata);
+        new SchemaTool($this->em)->updateSchema($this->em->getMetadataFactory()->getAllMetadata());
 
         $container->get(DatabaseToolCollection::class)
             ->get(self::MANAGER)

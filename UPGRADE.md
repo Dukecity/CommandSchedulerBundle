@@ -1,5 +1,18 @@
 # Upgrade to 6.0
 
+## `DateTimeImmutable` for `createdAt` and `lastExecution` (BC break)
+
+The mutable Doctrine `datetime` type is deprecated (doctrine/dbal). The columns `created_at` and `last_execution`
+are now mapped as `datetime_immutable`; the database schema does not change.
+
+`ScheduledCommandInterface` / `BaseScheduledCommand`:
+
+- `getCreatedAt(): ?\DateTimeImmutable`, `setCreatedAt(\DateTimeImmutable $createdAt)`
+- `getLastExecution(): ?\DateTimeImmutable`, `setLastExecution(\DateTimeImmutable $lastExecution)`
+
+Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
+of custom entities overriding these methods. `getNextRunDate()` is unchanged.
+
 ## New column `tags`
 
 Scheduled commands can be tagged in the GUI. The entity got a new nullable JSON column `tags`

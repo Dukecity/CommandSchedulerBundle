@@ -28,8 +28,8 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     #[ORM\Column(type: Types::INTEGER)]
     protected int $version = 0;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    protected ?\DateTime $createdAt = null;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    protected ?\DateTimeImmutable $createdAt = null;
 
     #[Assert\NotBlank]
     #[ORM\Column(type: Types::STRING, length: 150, unique: true, nullable: false)]
@@ -50,9 +50,9 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     #[ORM\Column(type: Types::STRING, length: 200, nullable: true)]
     protected string $cronExpression = '';
 
-    #[Assert\Type(\DateTime::class)]
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: true)]
-    protected ?\DateTime $lastExecution = null;
+    #[Assert\Type(\DateTimeImmutable::class)]
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    protected ?\DateTimeImmutable $lastExecution = null;
 
     #[ORM\Column(type: Types::INTEGER, nullable: true)]
     protected ?int $lastReturnCode = null;
@@ -108,7 +108,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
      */
     public function __construct()
     {
-        $this->createdAt = new \DateTime();
+        $this->createdAt = new \DateTimeImmutable();
         $this->version = 1;
     }
 
@@ -177,12 +177,12 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getLastExecution(): ?\DateTime
+    public function getLastExecution(): ?\DateTimeImmutable
     {
         return $this->lastExecution;
     }
 
-    public function setLastExecution(\DateTime $lastExecution): static
+    public function setLastExecution(\DateTimeImmutable $lastExecution): static
     {
         $this->lastExecution = $lastExecution;
 
@@ -276,12 +276,12 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getCreatedAt(): ?\DateTime
+    public function getCreatedAt(): ?\DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(\DateTime $createdAt): static
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;
 

@@ -42,6 +42,7 @@ doctrine:
     orm:
         auto_mapping: false
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        use_schema_editor_api: true
         mappings:
             # Only map our test entity - NOT the original ScheduledCommand
             TestEntities:
@@ -49,8 +50,6 @@ doctrine:
                 dir: '%kernel.project_dir%/Tests/Entity'
                 is_bundle: false
                 prefix: Dukecity\CommandSchedulerBundle\Tests\Entity
-                alias: TestEntities
-        controller_resolver:
 
 dukecity_command_scheduler:
     lock_timeout: 300

@@ -22,9 +22,8 @@ class LoadScheduledCommandData implements FixtureInterface
     {
         $this->manager = $manager;
 
-        $now = new \DateTime();
-        $today = clone $now;
-        $beforeYesterday = $now->modify('-2 days');
+        $today = new \DateTimeImmutable();
+        $beforeYesterday = $today->modify('-2 days');
 
         $this->createScheduledCommand('CommandTestOne', 'debug:container', '--help', '@daily', 'one.log', 100, $beforeYesterday, tags: ['billing', 'nightly']);
         $this->createScheduledCommand('CommandTestTwo', 'debug:container', '', '@daily', 'two.log', 80, $beforeYesterday, true);
@@ -45,7 +44,7 @@ class LoadScheduledCommandData implements FixtureInterface
         string $cronExpression,
         string $logFile,
         int $priority = 0,
-        ?\DateTime $lastExecution = null,
+        ?\DateTimeImmutable $lastExecution = null,
         bool $locked = false,
         bool $disabled = false,
         bool $executeNow = false,
