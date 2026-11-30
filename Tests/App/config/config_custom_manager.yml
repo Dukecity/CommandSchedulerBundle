@@ -58,6 +58,8 @@ doctrine:
 dukecity_command_scheduler:
     doctrine_manager: scheduler
     lock_timeout: 300
+    # the integration test checks which commands the monitor endpoint reports
+    monitor_endpoint_details: true
     excluded_command_namespaces:
         - scheduler
 

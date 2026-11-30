@@ -138,11 +138,20 @@ dukecity_command_scheduler:
     ping_back_allow_private_network: true
 ```
 
-## Monitor endpoint no longer exposes arguments
+## Monitor endpoint only returns the number of failed commands (BC break)
 
-`/command-scheduler/monitor` no longer returns the `ARGUMENTS` and `LOGFILE` fields (they may contain
-secrets or internal paths). Use the protected `/command-scheduler/api/list` if you need them.
-It now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
+`/command-scheduler/monitor` is often exposed to external uptime checks. On failure (HTTP 417) it now only returns
+`{"FAILED": <count>}` instead of name, command, tags and state of every failed command. The status codes are
+unchanged (200 with `{}` if everything is fine). To get the list of failed commands back:
+
+```yaml
+dukecity_command_scheduler:
+    monitor_endpoint_details: true
+```
+
+Even then `ARGUMENTS` and `LOGFILE` are never returned (they may contain secrets or internal paths); use the
+protected `/command-scheduler/api/list` if you need them.
+The endpoint now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
 
 ## Changed constructors and services
 

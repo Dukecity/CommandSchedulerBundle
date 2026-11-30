@@ -11,7 +11,7 @@
 - Return 404 instead of 500 for unknown scheduled command ids in list actions
 - Fix `/command-scheduler/monitor` returning 200 when exactly one command failed or is locked
 - Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`
-- Security: `/command-scheduler/monitor` no longer exposes `ARGUMENTS` and `LOGFILE`
+- Security: `/command-scheduler/monitor` only returns the number of failed commands (`{"FAILED": n}`); the list of failed commands is opt-in via `monitor_endpoint_details: true` and never contains `ARGUMENTS` and `LOGFILE` (BC break, see UPGRADE)
 - Security: commands with direct database / secrets / code generation access (`doctrine:query:sql`, `doctrine:schema:drop`, `secrets:*`, `make:*`, ...) are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
 - Security: the create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - Security: the PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
