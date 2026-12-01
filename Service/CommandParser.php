@@ -35,13 +35,33 @@ class CommandParser
         'doctrine:migrations:rollup',
         'doctrine:migrations:version', // --delete --all rewrites the migration history
         'translation:push', // --force --delete-missing deletes translations at the provider
+        'translation:pull', // --force overwrites the local translation files
+        // change the configuration / code of the application
+        'dotenv:dump', // writes .env.local.php: "dotenv:dump dev" switches production to the dev environment
+        'importmap:require', // adds remote JavaScript packages to importmap.php / assets/vendor
+        'importmap:remove',
+        'importmap:update',
+        'doctrine:migrations:diff', // write migration classes (PHP code)
+        'doctrine:migrations:generate',
+        'doctrine:migrations:dump-schema',
         // arbitrary file system access: "error:dump <path> --force" removes <path> recursively
         'error:dump',
         // logs out every user
         'session:clear',
+        // never return: they keep scheduler:execute locked, no other scheduled command runs any more
+        'server:dump',
         // forking / stopping the scheduler daemon from inside scheduler:execute
         'scheduler:start',
         'scheduler:stop',
+        // a scheduled command must not manage other scheduled commands: scheduler:add bypasses the form validation,
+        // scheduler:unlock unlocks running commands (parallel execution), ...
+        'scheduler:add',
+        'scheduler:remove',
+        'scheduler:delete',
+        'scheduler:disable',
+        'scheduler:unlock',
+        'scheduler:execute',
+        'scheduler:execute-immediately',
     ];
 
     /**
@@ -56,12 +76,14 @@ class CommandParser
      * @param string[] $excludedNamespaces
      * @param string[] $includedNamespaces
      * @param string[] $excludedCommands   Command names hidden in the UI and API
+     * @param string[] $includedCommands   Allow list of command names (combinable with $includedNamespaces)
      */
     public function __construct(private readonly KernelInterface $kernel,
         private array $excludedNamespaces = [],
         private array $includedNamespaces = [],
         private array $excludedCommands = [],
-        private readonly bool $allowDangerousCommands = false)
+        private readonly bool $allowDangerousCommands = false,
+        private array $includedCommands = [])
     {
         if (!$this->isNamespacingValid($excludedNamespaces, $includedNamespaces)) {
             throw new \InvalidArgumentException('Cannot combine excludedNamespaces with includedNamespaces');
@@ -104,6 +126,17 @@ class CommandParser
     public function setExcludedCommands(array $commands = []): void
     {
         $this->excludedCommands = $commands;
+    }
+
+    /**
+     * Allow list of command names: if set (alone or together with included namespaces), only these commands
+     * and the commands of the included namespaces are allowed.
+     *
+     * @param string[] $commands Command names
+     */
+    public function setIncludedCommands(array $commands = []): void
+    {
+        $this->includedCommands = $commands;
     }
 
     /**
@@ -156,7 +189,8 @@ class CommandParser
     }
 
     /**
-     * Is the command allowed by the dangerous commands list, the configured excluded commands and excluded/included namespaces?
+     * Is the command allowed by the dangerous commands list, the configured excluded/included commands and excluded/included namespaces?
+     * Exclusions and the dangerous commands always win over the allow lists.
      */
     public function isCommandAllowed(string $commandName): bool
     {
@@ -176,8 +210,10 @@ class CommandParser
             return false;
         }
 
-        if (count($this->includedNamespaces) > 0 && !in_array($namespaceId, $this->includedNamespaces, true)) {
-            return false;
+        // allow lists: included_commands and included_command_namespaces add up
+        if (count($this->includedNamespaces) > 0 || count($this->includedCommands) > 0) {
+            return in_array($namespaceId, $this->includedNamespaces, true)
+                || in_array($commandName, $this->includedCommands, true);
         }
 
         return true;

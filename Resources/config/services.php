@@ -89,6 +89,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%dukecity_command_scheduler.included_command_namespaces%',
                 '%dukecity_command_scheduler.excluded_commands%',
                 '%dukecity_command_scheduler.allow_dangerous_commands%',
+                '%dukecity_command_scheduler.included_commands%',
             ]
         );
 

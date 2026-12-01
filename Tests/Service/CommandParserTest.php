@@ -242,12 +242,17 @@ class CommandParserTest extends WebTestCase
             'doctrine:query:sql', 'dbal:run-sql', 'doctrine:schema:drop', 'doctrine:database:drop', 'secrets:set', 'secrets:reveal', 'make:command',
             'error:dump', 'doctrine:schema:update', 'doctrine:migrations:migrate', 'doctrine:migrations:execute',
             'session:clear', 'translation:push', 'scheduler:start', 'scheduler:stop',
+            'translation:pull', 'dotenv:dump', 'importmap:require', 'doctrine:migrations:diff', 'server:dump',
+            'scheduler:add', 'scheduler:remove', 'scheduler:delete', 'scheduler:disable', 'scheduler:unlock',
+            'scheduler:execute', 'scheduler:execute-immediately',
         ] as $name) {
             $this->assertFalse($this->commandParser->isCommandAllowed($name), $name);
         }
         $this->assertTrue($this->commandParser->isCommandAllowed('doctrine:schema:validate'));
         $this->assertTrue($this->commandParser->isCommandAllowed('cache:clear'));
         $this->assertTrue($this->commandParser->isCommandAllowed('scheduler:list'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('scheduler:monitor'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('scheduler:test'));
 
         $commands = $this->commandParser->reduceNamespacedCommands($this->commandParser->getCommands());
         $this->assertArrayNotHasKey('doctrine:query:sql', $commands);
@@ -267,5 +272,51 @@ class CommandParserTest extends WebTestCase
         // explicit exclusions still apply
         $parser->setExcludedCommands(['doctrine:query:sql']);
         $this->assertFalse($parser->isCommandAllowed('doctrine:query:sql'));
+    }
+
+    /**
+     * included_commands is an allow list of single commands; it adds up with included_command_namespaces.
+     */
+    public function testIncludedCommands(): void
+    {
+        $this->commandParser->setIncludedNamespaces([]);
+        $this->commandParser->setExcludedNamespaces([]);
+        $this->commandParser->setExcludedCommands([]);
+        $this->commandParser->setIncludedCommands(['cache:pool:prune', 'about']);
+
+        $this->assertTrue($this->commandParser->isCommandAllowed('cache:pool:prune'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('about'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('cache:pool:clear'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('cache:clear'));
+
+        $commands = $this->commandParser->getCommands();
+        $this->assertSame(['cache' => ['cache:pool:prune' => 'cache:pool:prune'], 'about' => ['about' => 'about']], $commands);
+
+        // combined with included namespaces
+        $this->commandParser->setIncludedNamespaces(['debug']);
+        $this->assertTrue($this->commandParser->isCommandAllowed('debug:router'));
+        $this->assertTrue($this->commandParser->isCommandAllowed('cache:pool:prune'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('cache:clear'));
+
+        // exclusions win over the allow list
+        $this->commandParser->setExcludedCommands(['about', 'debug:router']);
+        $this->assertFalse($this->commandParser->isCommandAllowed('about'));
+        $this->assertFalse($this->commandParser->isCommandAllowed('debug:router'));
+    }
+
+    /**
+     * Dangerous commands can't be allowed by included_commands alone.
+     */
+    public function testIncludedCommandsDoNotAllowDangerousCommands(): void
+    {
+        $parser = new CommandParser(self::$kernel, [], [], [], false, ['doctrine:query:sql', 'scheduler:add', 'about']);
+
+        $this->assertFalse($parser->isCommandAllowed('doctrine:query:sql'));
+        $this->assertFalse($parser->isCommandAllowed('scheduler:add'));
+        $this->assertTrue($parser->isCommandAllowed('about'));
+
+        $parser = new CommandParser(self::$kernel, [], [], [], true, ['doctrine:query:sql']);
+        $this->assertTrue($parser->isCommandAllowed('doctrine:query:sql'));
+        $this->assertFalse($parser->isCommandAllowed('about'));
     }
 }

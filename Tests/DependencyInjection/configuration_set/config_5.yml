@@ -1,0 +1,2 @@
+dukecity_command_scheduler:
+    included_commands: 'app:report, cache:pool:prune'

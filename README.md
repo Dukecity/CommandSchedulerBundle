@@ -59,9 +59,17 @@ php bin/console assets:install --symlink --relative public
 ```
 
 #### Secure your route
-Add this line to your security config.
+The bundle has no access control of its own: everybody who reaches `/command-scheduler` can schedule and run
+console commands. Add this line to your security config (`access_control`).
 
-    - { path: ^/command-scheduler, role: ROLE_ADMIN } 
+    - { path: ^/command-scheduler, role: ROLE_ADMIN }
+
+If external uptime checks need the monitor endpoint, exempt exactly this route and put the rule **before** the
+admin rule (the first matching rule wins). Never exempt a broader prefix: `/command-scheduler/api/list` returns the
+arguments of all commands.
+
+    - { path: ^/command-scheduler/monitor$, roles: PUBLIC_ACCESS }
+    - { path: ^/command-scheduler, role: ROLE_ADMIN }
 
 The list actions (toggle, remove, execute, unlock) are protected against CSRF and need
 `symfony/security-csrf` with `framework.csrf_protection: true`.
@@ -72,7 +80,8 @@ Check new URL /command-scheduler/list
 Hide whole namespaces or single commands from the command select of the UI and from the API.
 `scheduler:execute` refuses to run them as well, wherever the scheduled command was created.
 `excluded_command_namespaces` and `included_command_namespaces` cannot be combined; `excluded_commands`
-works together with both.
+works together with both. `included_commands` is an allow list of single commands; together with
+`included_command_namespaces` a command is allowed if it is listed in either of them. Exclusions always win.
 
 ```yaml
 # config/packages/dukecity_command_scheduler.yaml
@@ -81,14 +90,26 @@ dukecity_command_scheduler:
     excluded_commands: [ 'cache:clear', 'doctrine:schema:drop' ]
 ```
 
+The strictest setup: allow only the commands you actually schedule.
+
+```yaml
+dukecity_command_scheduler:
+    included_command_namespaces: [ 'app' ]                   # optional: all commands of your application
+    included_commands: [ 'cache:pool:prune', 'doctrine:schema:validate' ]
+```
+
 Commands that give access to the database, secrets or the file system, destroy data or disrupt the application
 are always excluded, independent of these options:
 `doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`,
 `doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:fixtures:load`, `doctrine:migrations:migrate`,
 `doctrine:migrations:execute`, `doctrine:migrations:rollup`, `doctrine:migrations:version`, `translation:push`,
-`error:dump` (`--force` deletes any directory), `session:clear`, `scheduler:start`, `scheduler:stop`
-and the namespaces `secrets` and `make`
-(`CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). Anyone with access to the GUI could otherwise
+`translation:pull`, `error:dump` (`--force` deletes any directory), `session:clear`,
+commands that change the configuration or code of the application (`dotenv:dump`, `importmap:require` /
+`remove` / `update`, `doctrine:migrations:diff` / `generate` / `dump-schema`), `server:dump` (never returns),
+the scheduler commands that start / stop the daemon or manage other scheduled commands (`scheduler:start`,
+`scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:unlock`,
+`scheduler:execute`, `scheduler:execute-immediately`) and the namespaces `secrets` and `make`
+(`CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
 run arbitrary SQL or delete files. Only if every GUI user may do that:
 
 ```yaml
@@ -96,8 +117,9 @@ dukecity_command_scheduler:
     allow_dangerous_commands: true
 ```
 
-The deny list can't know the commands of your application and other bundles. The safest setup is an allow list
-of the namespaces you actually schedule, e.g. `included_command_namespaces: [ 'app', 'cache' ]`.
+The deny list can't know the commands of your application and other bundles (e.g. `messenger:consume` without
+`--time-limit` blocks the scheduler as well). The safest setup is an allow list of the commands you actually
+schedule (`included_commands`, `included_command_namespaces`).
 
 The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`
 (clickjacking), unless your application already sets these headers.
@@ -116,7 +138,8 @@ dukecity_command_scheduler:
 
 For external uptime checks, `GET /command-scheduler/monitor` returns HTTP 200 if all commands are fine and
 HTTP 417 with `{"FAILED": <count>}` otherwise. Set `monitor_endpoint_details: true` to list the failed commands
-(name, command, tags, state). Only exempt this route from the `^/command-scheduler` access rule if you need to.
+(name, command, tags, state). Only exempt this route from the `^/command-scheduler` access rule if you need to,
+and only this route (see [Secure your route](#secure-your-route)).
 
 ## Features and Changelog
 

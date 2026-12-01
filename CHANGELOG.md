@@ -15,6 +15,9 @@
 - Security: block ping back requests to private networks (SSRF); opt-in via `ping_back_allow_private_network: true`
 - Security: `/command-scheduler/monitor` only returns the number of failed commands (`{"FAILED": n}`); the list of failed commands is opt-in via `monitor_endpoint_details: true` and never contains `ARGUMENTS` and `LOGFILE` (BC break, see UPGRADE)
 - Security: commands with direct database / secrets / file system access or that destroy data (`doctrine:query:sql`, `doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:migrations:migrate`, `error:dump`, `session:clear`, `secrets:*`, `make:*`, ...) and `scheduler:start` / `scheduler:stop` are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
+- Security: more commands are excluded by default: `translation:pull`, `dotenv:dump`, `importmap:require|remove|update`, `doctrine:migrations:diff|generate|dump-schema`, `server:dump` and the `scheduler:*` commands that manage other scheduled commands (`add`, `remove`, `delete`, `disable`, `unlock`, `execute`, `execute-immediately`), see UPGRADE
+- Add option `included_commands`: allow list of single commands (adds up with `included_command_namespaces`)
+- Docs: the README explains how to exempt only `/command-scheduler/monitor` from the admin access rule
 - Security: the GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (clickjacking)
 - Security: the create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - Security: the PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
