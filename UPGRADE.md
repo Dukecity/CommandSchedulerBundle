@@ -93,6 +93,22 @@ dukecity_command_scheduler:
     allow_dangerous_commands: true
 ```
 
+## Security: more commands are excluded by default
+
+`translation:pull`, `dotenv:dump`, `importmap:require`, `importmap:remove`, `importmap:update`,
+`doctrine:migrations:diff`, `doctrine:migrations:generate`, `doctrine:migrations:dump-schema`, `server:dump`,
+`scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:unlock`,
+`scheduler:execute` and `scheduler:execute-immediately` joined the dangerous commands: they change the configuration
+or code of the application, never return (blocking all other scheduled commands) or let a scheduled command manage
+other scheduled commands. `scheduler:list`, `scheduler:monitor` and `scheduler:test` stay allowed.
+Check existing records; to schedule them anyway, set `allow_dangerous_commands: true`.
+
+## New option `included_commands`
+
+An allow list of single command names. If set, only these commands and the commands of
+`included_command_namespaces` can be scheduled and executed. Exclusions and the dangerous commands still win.
+`CommandParser` has a new last constructor argument `$includedCommands` and a setter `setIncludedCommands()`.
+
 ## Security: GUI pages can't be framed by other sites
 
 The list and the create / edit page send `X-Frame-Options: SAMEORIGIN` and

@@ -1,0 +1,8 @@
+dukecity_command_scheduler:
+    included_commands:
+        - app:report
+        - cache:pool:prune
+    excluded_command_namespaces: []
+    included_command_namespaces: []
+    excluded_commands: []
+    allow_dangerous_commands: false
