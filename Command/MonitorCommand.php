@@ -5,10 +5,8 @@
 namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
-use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -17,7 +15,6 @@ use Symfony\Component\Console\Input\InputInterface;
 // use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Class MonitorCommand
@@ -32,13 +29,11 @@ class MonitorCommand extends Command
      * @param string[] $receiver
      */
     public function __construct(
-        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly SchedulerMonitor $monitor,
         private readonly DateTimeFormatter $dateTimeFormatter,
-        private readonly int|false $lockTimeout,
         private readonly array $receiver,
         private readonly string $mailSubject,
         private readonly bool $sendMailIfNoError,
-        private readonly ScheduledCommandStore $store,
     ) {
         parent::__construct();
     }
@@ -76,31 +71,26 @@ HELP);
             return Command::FAILURE;
         }
 
-        // Fist, get all failed or potential timeout
-        $failedCommands = $this->store->findFailedAndTimeoutCommands($this->lockTimeout);
+        // failed commands and commands locked longer than "lock_timeout"
+        $report = $this->monitor->check();
 
-        // Commands in error
-        if (count($failedCommands) > 0) {
-            // if --dump option, don't send mail
-            if ($dumpMode) {
-                $this->writeSubject($output);
-                $this->dump($output, $failedCommands);
-            } else {
-                $this->eventDispatcher->dispatch(new SchedulerCommandFailedEvent($failedCommands));
-            }
+        if (!$dumpMode) {
+            // option "send_ok": also report that everything is fine
+            $this->monitor->notify($report, $this->sendMailIfNoError);
 
             return Command::SUCCESS;
         }
 
-        if ($dumpMode) {
+        // --dump: show what would be sent instead of sending it
+        if ($report->isHealthy()) {
             $output->writeln('<info>No errors found.</info>');
 
             if ($this->sendMailIfNoError) {
                 $this->writeSubject($output);
             }
-        } elseif ($this->sendMailIfNoError) {
-            // option "send_ok": report that everything is fine
-            $this->eventDispatcher->dispatch(new SchedulerCommandMonitorOkEvent());
+        } else {
+            $this->writeSubject($output);
+            $this->dump($output, $report->failedCommands);
         }
 
         return Command::SUCCESS;

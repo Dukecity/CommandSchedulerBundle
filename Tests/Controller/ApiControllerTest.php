@@ -10,6 +10,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -224,7 +225,7 @@ class ApiControllerTest extends WebTestCase
             $container->get(ScheduledCommandStore::class),
             $container->get(CommandParser::class),
             new NullLogger(),
-            $lockTimeout,
+            new SchedulerMonitor($container->get(ScheduledCommandStore::class), $container->get('event_dispatcher'), $lockTimeout),
             $monitorDetails,
         )->monitorAction();
     }
