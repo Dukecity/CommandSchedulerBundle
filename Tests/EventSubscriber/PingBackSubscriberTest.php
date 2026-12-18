@@ -5,7 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\EventSubscriber;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
-use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionProfile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -36,7 +36,7 @@ class PingBackSubscriberTest extends TestCase
             $command,
             $result,
             null,
-            ['startRun' => $now, 'endRun' => $now, 'runtime' => $now->diff($now)]
+            new ExecutionProfile($now, $now),
         ));
     }
 
@@ -120,8 +120,6 @@ class PingBackSubscriberTest extends TestCase
     public function testRedactUrl(string $url, string $expected): void
     {
         $this->assertSame($expected, PingBackSubscriber::redactUrl($url));
-        // deprecated alias
-        $this->assertSame($expected, SchedulerCommandSubscriber::redactUrl($url));
     }
 
     /**

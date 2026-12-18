@@ -29,7 +29,6 @@ use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Doctrine\ORM\EntityManagerInterface;
@@ -45,7 +44,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services = $containerConfigurator->services();
 
-    // every argument is explicit; only the controllers and the deprecated query service are public.
+    // every argument is explicit; only the controllers are public.
     // Services are registered under their class name: they can be autowired by type.
     $services->defaults()
         ->private()
@@ -75,17 +74,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ]
         );
 
-    $services->set(ScheduledCommandQueryService::class)
-        ->args(
-            [
-                $entityManager(),
-                '%dukecity_command_scheduler.scheduled_command_class%',
-                service('clock')->nullOnInvalid(),
-            ]
-        )
-        // public: it was public before and may still be fetched from the container
-        ->public()
-        ->deprecate('dukecity/command-scheduler-bundle', '7.0', 'The "%service_id%" service is deprecated, use "'.ScheduledCommandStore::class.'" instead.');
 
     $services->set(ScheduledCommandType::class)
         ->args(

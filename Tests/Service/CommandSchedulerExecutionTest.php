@@ -48,7 +48,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
     private function execute(int $id): int
     {
-        return $this->execution->executeCommand($this->em->find(ScheduledCommand::class, $id), 'test');
+        return $this->execution->execute($this->em->find(ScheduledCommand::class, $id), 'test')->getReturnCode();
     }
 
     public function testSuccessfulExecutionUnlocksAndStoresReturnCode(): void
@@ -92,7 +92,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 1');
 
-        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $this->execution->executeCommand($command, 'test'));
+        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $this->execution->execute($command, 'test')->getReturnCode());
         $this->assertTrue($this->reload(1)->isLocked());
     }
 

@@ -47,12 +47,4 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
             'runtime' => $event->getRuntime()?->format('%S seconds'),
         ]);
     }
-
-    /**
-     * @deprecated since 7.0, use PingBackSubscriber::redactUrl()
-     */
-    public static function redactUrl(string $url): string
-    {
-        return PingBackSubscriber::redactUrl($url);
-    }
 }

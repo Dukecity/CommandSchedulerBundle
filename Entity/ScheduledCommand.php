@@ -3,7 +3,6 @@
 namespace Dukecity\CommandSchedulerBundle\Entity;
 
 use Doctrine\ORM\Mapping as ORM;
-use Dukecity\CommandSchedulerBundle\Repository\ScheduledCommandRepository;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
 /**
@@ -14,7 +13,7 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
  *
  * @author  Julien Guyon <julienguyon@hotmail.com>
  */
-#[ORM\Entity(repositoryClass: ScheduledCommandRepository::class)]
+#[ORM\Entity]
 #[ORM\Table(name: 'scheduled_command')]
 #[UniqueEntity(fields: ['name'], groups: ['new'])]
 class ScheduledCommand extends BaseScheduledCommand

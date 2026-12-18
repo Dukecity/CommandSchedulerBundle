@@ -235,28 +235,6 @@ class BaseScheduledCommandTest extends WebTestCase
         $this->assertGreaterThan(new \DateTime(), $nextRunDate);
     }
 
-    public function testGetCronExpressionTranslated(): void
-    {
-        $entity = $this->factory->create();
-        $entity->setCronExpression('@daily');
-
-        $translated = $entity->getCronExpressionTranslated();
-
-        $this->assertIsString($translated);
-        $this->assertNotEmpty($translated);
-        $this->assertStringNotContainsString('error', strtolower($translated));
-    }
-
-    public function testGetCronExpressionTranslatedWithInvalidCron(): void
-    {
-        $entity = $this->factory->create();
-        $entity->setCronExpression('invalid-cron');
-
-        $translated = $entity->getCronExpressionTranslated();
-
-        $this->assertStringContainsString('error', strtolower($translated));
-    }
-
     public function testToString(): void
     {
         $entity = $this->factory->create();

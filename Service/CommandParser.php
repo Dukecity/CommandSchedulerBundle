@@ -14,12 +14,6 @@ use Symfony\Component\Console\Output\BufferedOutput;
  */
 class CommandParser
 {
-    /** @deprecated since 7.0, use CommandPolicy::DANGEROUS_COMMANDS */
-    public const array DANGEROUS_COMMANDS = CommandPolicy::DANGEROUS_COMMANDS;
-
-    /** @deprecated since 7.0, use CommandPolicy::DANGEROUS_NAMESPACES */
-    public const array DANGEROUS_NAMESPACES = CommandPolicy::DANGEROUS_NAMESPACES;
-
     public function __construct(
         private readonly CommandLoaderInterface $commandLoader,
         private readonly CommandPolicy $policy,
@@ -29,17 +23,6 @@ class CommandParser
     public function getPolicy(): CommandPolicy
     {
         return $this->policy;
-    }
-
-    /**
-     * @deprecated since 7.0, use CommandPolicy::isNamespacingValid()
-     *
-     * @param string[] $excludedNamespaces
-     * @param string[] $includedNamespaces
-     */
-    public function isNamespacingValid(array $excludedNamespaces, array $includedNamespaces): bool
-    {
-        return CommandPolicy::isNamespacingValid($excludedNamespaces, $includedNamespaces);
     }
 
     /**

@@ -35,23 +35,7 @@ class SchedulerCommandPostExecutionEventTest extends TestCase
 
         $this->assertNull($event->getLog());
         $this->assertNull($event->getProfile());
-        $this->assertNull($event->getProfiling());
         $this->assertNull($event->getRuntime());
         $this->assertNull($event->getException());
-    }
-
-    /**
-     * The former profiling array is still accepted and returned.
-     */
-    public function testProfilingArrayIsStillSupported(): void
-    {
-        $start = new \DateTimeImmutable('2026-01-01 10:00:00');
-        $end = new \DateTimeImmutable('2026-01-01 10:01:00');
-
-        $event = new SchedulerCommandPostExecutionEvent(new ScheduledCommand(), 0, null, ['startRun' => $start, 'endRun' => $end]);
-
-        $this->assertEquals(new ExecutionProfile($start, $end), $event->getProfile());
-        $this->assertEquals(['startRun' => $start, 'endRun' => $end, 'runtime' => $start->diff($end)], $event->getProfiling());
-        $this->assertSame(1, $event->getRuntime()->i);
     }
 }

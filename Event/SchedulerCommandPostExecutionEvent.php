@@ -9,28 +9,15 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
 {
-    private readonly ?ExecutionProfile $profile;
-
-    /**
-     * @param ExecutionProfile|array<string, mixed>|null $profiling the array form (startRun, endRun) is deprecated
-     */
     public function __construct(
         ScheduledCommandInterface $command,
         private readonly int $result,
         private readonly ?OutputInterface $log = null,
-        ExecutionProfile|array|null $profiling = null,
+        private readonly ?ExecutionProfile $profile = null,
         private readonly \Exception|\Error|\Throwable|null $exception = null,
         private readonly ?ExecutionResult $executionResult = null)
     {
         parent::__construct($command);
-
-        if (is_array($profiling)) {
-            $start = $profiling['startRun'] ?? null;
-            $end = $profiling['endRun'] ?? null;
-            $profiling = $start instanceof \DateTimeImmutable && $end instanceof \DateTimeImmutable ? new ExecutionProfile($start, $end) : null;
-        }
-
-        $this->profile = $profiling;
     }
 
     public function getProfile(): ?ExecutionProfile
@@ -57,16 +44,6 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
     public function getLog(): ?OutputInterface
     {
         return $this->log;
-    }
-
-    /**
-     * @deprecated since 7.0, use getProfile()
-     *
-     * @return array{startRun: \DateTimeImmutable, endRun: \DateTimeImmutable, runtime: \DateInterval}|null
-     */
-    public function getProfiling(): ?array
-    {
-        return $this->profile?->toArray();
     }
 
     public function getRuntime(): ?\DateInterval

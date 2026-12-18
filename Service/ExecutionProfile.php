@@ -17,14 +17,4 @@ final readonly class ExecutionProfile
     {
         return $this->startRun->diff($this->endRun);
     }
-
-    /**
-     * The former profiling array of SchedulerCommandPostExecutionEvent.
-     *
-     * @return array{startRun: \DateTimeImmutable, endRun: \DateTimeImmutable, runtime: \DateInterval}
-     */
-    public function toArray(): array
-    {
-        return ['startRun' => $this->startRun, 'endRun' => $this->endRun, 'runtime' => $this->getRuntime()];
-    }
 }

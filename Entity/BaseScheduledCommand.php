@@ -5,7 +5,6 @@ namespace Dukecity\CommandSchedulerBundle\Entity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
-use Dukecity\CommandSchedulerBundle\Twig\CronExpressionExtension;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -348,13 +347,5 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         $nextRunDate = CronSchedule::getNextRunDate($this, new \DateTimeImmutable(), $checkExecuteImmediately);
 
         return null === $nextRunDate ? null : \DateTime::createFromImmutable($nextRunDate);
-    }
-
-    /**
-     * @deprecated since 7.0, use the Twig filter "cron_translate" or CronExpressionExtension::translate()
-     */
-    public function getCronExpressionTranslated(): string
-    {
-        return CronExpressionExtension::translate($this->cronExpression);
     }
 }

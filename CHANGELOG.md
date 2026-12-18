@@ -45,25 +45,25 @@
 - Add command `scheduler:execute-immediately` to force one, multiple or all scheduled commands to run on the next `scheduler:execute`
 - Fix: a scheduled command that never ran was never executed by `scheduler:execute` (unless "execute immediately" was set); its schedule now starts at its creation, see UPGRADE
 - Fix: the next execution shown in the list, `/command-scheduler/api/list`, `scheduler:list` and `scheduler:monitor` now matches what `scheduler:execute` does (new `Schedule\CronSchedule`): overdue commands show "now" instead of the next cron match after now
-- New `ScheduledCommandStore`: the only service reading and writing scheduled commands (configured entity class and entity manager); commands and controllers use it instead of their own repository lookups. `ScheduledCommandQueryService` is deprecated (it extends the store)
+- New `ScheduledCommandStore`: the only service reading and writing scheduled commands (configured entity class and entity manager); commands and controllers use it instead of their own repository lookups. `ScheduledCommandQueryService` and the custom `ScheduledCommandRepository` were removed (BC break, see UPGRADE)
 - New `ScheduledCommandLocker` and `Schedule\LockTimeout`: locking at execution start, unlocking at the end and manual unlocking (`scheduler:unlock`, GUI) in one place, one lock timeout rule for `scheduler:monitor`, `/command-scheduler/monitor` and `scheduler:unlock`
 - Fix: the list, `/command-scheduler/api/list`, `scheduler:list` and `scheduler:remove` completion were only sorted (enabled first, then priority) with the bundle's repository; custom entities are sorted the same way now
 - Fix: the create form of the GUI only checked the unique name: the cron expression, log file name, ping back URLs and tags of new commands were not validated (`validation_groups` `['new']` replaced the default group)
 - `scheduler:add` validates like the GUI (it stored empty names, invalid cron expressions, unknown, excluded and dangerous commands) and reports the violations; new `ScheduledCommandManager::create()` / `update()` validate, store and dispatch `SchedulerCommandCreatedEvent`, which was never dispatched before
 - New constraint `AllowedCommand` on `BaseScheduledCommand::$command`: the command must exist and be allowed by the excluded/included/dangerous commands configuration on every write path (GUI, `scheduler:add`, EasyAdmin, own code)
 - New `CommandPolicy`: the immutable allow / deny rules, used by the GUI, the API, the constraint and `scheduler:execute`. `CommandParser` lists and describes the allowed commands; its setters were removed, so the configuration can't be relaxed at runtime (BC break, see UPGRADE)
-- New `CommandSchedulerExecution::execute()` returns an `ExecutionResult` (status: succeeded, failed, locked, not allowed, command not found, error; exit code; exception), also available in `SchedulerCommandPostExecutionEvent::getExecutionResult()`; `scheduler:execute` reports why a command did not run. `executeCommand()` (int return code) is deprecated
+- New `CommandSchedulerExecution::execute()` returns an `ExecutionResult` (status: succeeded, failed, locked, not allowed, command not found, error; exit code; exception), also available in `SchedulerCommandPostExecutionEvent::getExecutionResult()`; `scheduler:execute` reports why a command did not run. `executeCommand()` (int return code) was removed
 - Controllers use constructor injection instead of setters (BC break, see UPGRADE)
-- Split `SchedulerCommandSubscriber` into `SchedulerCommandSubscriber` (logging), `PingBackSubscriber` and `MonitorNotificationSubscriber`; ping back requests time out after 10 seconds; the unused option `ping_back_provider` is deprecated (BC break, see UPGRADE)
+- Split `SchedulerCommandSubscriber` into `SchedulerCommandSubscriber` (logging), `PingBackSubscriber` and `MonitorNotificationSubscriber`; ping back requests time out after 10 seconds; the unused option `ping_back_provider` was removed (BC break, see UPGRADE)
 - Services are private and every argument is wired explicitly; `CommandChoiceType` depended on implicit autowiring (BC break, see UPGRADE)
 - `CommandSchedulerExecution` gets the log path instead of the parameter bag and builds its console application on first use
 - Fix: an empty `log_path` became `/` (log files in the file system root); `log_path: false` / `null` / `''` disable the log files
 - `scheduler:execute` runs the scheduled commands in `%kernel.environment%` instead of falling back to `test` when `--env` is unavailable, always releases its lock (also after an exception) and no longer special-cases the test output
 - New option `process_isolation` (with `console_path`, `process_timeout`): every scheduled command runs in its own PHP process, a fatal error / `exit()` / memory leak no longer stops the scheduler or leaves the command locked
 - Slim `ScheduledCommandInterface`: no `setId()`, no duplicate `get*()` boolean getters, no display helpers, non-nullable `string`/`bool` return types (BC break, see UPGRADE)
-- New Twig filter `cron_translate`; `getCronExpressionTranslated()` is deprecated
-- `SchedulerCommandPostExecutionEvent`: `ExecutionProfile` value object (`getProfile()`), `getProfiling()` is deprecated; the event no longer redeclares the command property
-- Fix (deprecated) `ScheduledCommandRepository::findAllSortedByNextRuntime()`: a command to execute immediately was returned as an array of other commands
+- New Twig filter `cron_translate`; `getCronExpressionTranslated()` was removed
+- `SchedulerCommandPostExecutionEvent`: `ExecutionProfile` value object (`getProfile()`), `getProfiling()` was removed; the event no longer redeclares the command property
+- Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:

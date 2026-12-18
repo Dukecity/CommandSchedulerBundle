@@ -118,17 +118,6 @@ class CustomScheduledCommandTest extends TestCase
         $this->assertGreaterThan(new \DateTime(), $nextRunDate);
     }
 
-    public function testCronTranslationWorksOnCustomEntity(): void
-    {
-        $this->entity->setCronExpression('@weekly');
-
-        $translated = $this->entity->getCronExpressionTranslated();
-
-        $this->assertIsString($translated);
-        $this->assertNotEmpty($translated);
-        $this->assertStringNotContainsString('error', strtolower($translated));
-    }
-
     public function testToStringWorksOnCustomEntity(): void
     {
         $this->entity->setName('my-custom-command');

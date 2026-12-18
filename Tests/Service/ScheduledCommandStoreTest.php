@@ -6,11 +6,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -190,15 +188,6 @@ class ScheduledCommandStoreTest extends WebTestCase
         $this->store->remove($command);
         $this->store->clear();
         $this->assertNull($this->store->find($id));
-    }
-
-    #[IgnoreDeprecations]
-    public function testDeprecatedQueryServiceStillWorks(): void
-    {
-        $queryService = self::getContainer()->get(ScheduledCommandQueryService::class);
-
-        $this->assertInstanceOf(ScheduledCommandStore::class, $queryService);
-        $this->assertIsArray($queryService->findCommandsToExecute());
     }
 
     public function testFindFailedAndTimeoutCommandsReturnsArray(): void

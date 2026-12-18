@@ -91,19 +91,6 @@ class CommandSchedulerExecution
     }
 
     /**
-     * @deprecated since 7.0, use execute(): it tells why a command did not run instead of a magic return code
-     *
-     * @return int the return code of the command, RESULT_ERROR or RESULT_LOCKED
-     */
-    public function executeCommand(
-        ScheduledCommandInterface $scheduledCommand,
-        string $env,
-        int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL): int
-    {
-        return $this->execute($scheduledCommand, $env, $commandsVerbosity)->getReturnCode();
-    }
-
-    /**
      * Whether the commands run in their own process (option "process_isolation").
      */
     public function isProcessIsolated(): bool

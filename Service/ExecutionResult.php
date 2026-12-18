@@ -13,7 +13,7 @@ final readonly class ExecutionResult
     /** Return code stored for commands that could not run or threw an exception. */
     public const int RETURN_CODE_ERROR = -1;
 
-    /** Return code of executeCommand() for commands skipped because they are locked (never stored). */
+    /** Return code (getReturnCode()) for commands skipped because they are locked (never stored). */
     public const int RETURN_CODE_LOCKED = -2;
 
     /**
