@@ -8,7 +8,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -38,7 +38,7 @@ class MonitorCommand extends Command
         private readonly array $receiver,
         private readonly string $mailSubject,
         private readonly bool $sendMailIfNoError,
-        private readonly ScheduledCommandQueryService $queryService,
+        private readonly ScheduledCommandStore $store,
     ) {
         parent::__construct();
     }
@@ -77,7 +77,7 @@ HELP);
         }
 
         // Fist, get all failed or potential timeout
-        $failedCommands = $this->queryService->findFailedAndTimeoutCommands($this->lockTimeout);
+        $failedCommands = $this->store->findFailedAndTimeoutCommands($this->lockTimeout);
 
         // Commands in error
         if (count($failedCommands) > 0) {

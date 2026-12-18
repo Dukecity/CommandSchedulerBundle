@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
@@ -21,17 +20,7 @@ class DetailController extends AbstractBaseController
     /** CSRF token id of the create / edit form. */
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_detail';
 
-    /** @var class-string<ScheduledCommandInterface> */
-    private string $scheduledCommandClass = ScheduledCommand::class;
     private ScheduledCommandFactory $scheduledCommandFactory;
-
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
-    public function setScheduledCommandClass(string $scheduledCommandClass): void
-    {
-        $this->scheduledCommandClass = $scheduledCommandClass;
-    }
 
     public function setScheduledCommandFactory(ScheduledCommandFactory $scheduledCommandFactory): void
     {
@@ -44,7 +33,7 @@ class DetailController extends AbstractBaseController
     public function edit(Request $request, ?int $id = null): Response
     {
         $validationGroups = [];
-        $scheduledCommand = $id ? $this->getDoctrineManager()->getRepository($this->scheduledCommandClass)->find($id) : null;
+        $scheduledCommand = $id ? $this->getStore()->find($id) : null;
         if (!$scheduledCommand) {
             $scheduledCommand = $this->scheduledCommandFactory->create();
             $validationGroups[] = 'new';
@@ -61,9 +50,7 @@ class DetailController extends AbstractBaseController
                 return $this->redirectToRoute('dukecity_command_scheduler_list');
             }
 
-            $em = $this->getDoctrineManager();
-            $em->persist($scheduledCommand);
-            $em->flush();
+            $this->getStore()->save($scheduledCommand);
 
             // Add a flash message and do a redirect to the list
             $this->addFlash('success', $this->translator->trans('flash.success', [], 'DukecityCommandScheduler'));

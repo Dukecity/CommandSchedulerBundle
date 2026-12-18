@@ -45,6 +45,9 @@
 - Add command `scheduler:execute-immediately` to force one, multiple or all scheduled commands to run on the next `scheduler:execute`
 - Fix: a scheduled command that never ran was never executed by `scheduler:execute` (unless "execute immediately" was set); its schedule now starts at its creation, see UPGRADE
 - Fix: the next execution shown in the list, `/command-scheduler/api/list`, `scheduler:list` and `scheduler:monitor` now matches what `scheduler:execute` does (new `Schedule\CronSchedule`): overdue commands show "now" instead of the next cron match after now
+- New `ScheduledCommandStore`: the only service reading and writing scheduled commands (configured entity class and entity manager); commands and controllers use it instead of their own repository lookups. `ScheduledCommandQueryService` is deprecated (it extends the store)
+- New `ScheduledCommandLocker` and `Schedule\LockTimeout`: locking at execution start, unlocking at the end and manual unlocking (`scheduler:unlock`, GUI) in one place, one lock timeout rule for `scheduler:monitor`, `/command-scheduler/monitor` and `scheduler:unlock`
+- Fix: the list, `/command-scheduler/api/list`, `scheduler:list` and `scheduler:remove` completion were only sorted (enabled first, then priority) with the bundle's repository; custom entities are sorted the same way now
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:

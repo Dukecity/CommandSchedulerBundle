@@ -201,20 +201,39 @@ the next run is the first cron match after the last execution or, if the command
 - `ScheduledCommandQueryService` has a new optional last argument `?Psr\Clock\ClockInterface $clock`
   (the bundle wires the `clock` service).
 
+## `ScheduledCommandStore` replaces `ScheduledCommandQueryService`
+
+`Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore` reads and writes scheduled commands with the configured
+entity class and entity manager: the methods of `ScheduledCommandQueryService` plus `find()`, `findByName()`,
+`findAll()`, `save()`, `remove()`, `flush()` and `clear()`. `ScheduledCommandQueryService` is deprecated: it extends the
+store, so type hints keep working, but the service triggers a deprecation. Inject `ScheduledCommandStore` instead.
+
+Locking moved to `ScheduledCommandLocker` (`acquire()`, `release()`, `unlock()`); the lock timeout rule is
+`Schedule\LockTimeout::isExpired()`.
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
 
-- `CommandSchedulerExecution`: removed the last argument (`ScheduledCommandQueryService`).
+- `CommandSchedulerExecution`: `__construct(KernelInterface, ParameterBagInterface, ?LoggerInterface, EventDispatcherInterface, ManagerRegistry, string $managerName, ScheduledCommandStore, ScheduledCommandLocker, ?CommandParser = null)`
+  (`$scheduledCommandClass` and the former last argument `ScheduledCommandQueryService` were removed).
   `executeCommand()` now returns `CommandSchedulerExecution::RESULT_LOCKED` (-2) without running the command if it
   is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
-- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandQueryService)`.
-- `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandQueryService` is required.
-- `StartSchedulerCommand`: removed `$scheduledCommandClass`, new required `$pidFile`; `StopSchedulerCommand`: new required `$pidFile`.
+- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandStore)`.
+- `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.
+- `StartSchedulerCommand`: now `__construct(ScheduledCommandStore, string $pidFile)`; `StopSchedulerCommand`: new required `$pidFile`.
+- `AddCommand`: `__construct(ScheduledCommandStore, ScheduledCommandFactory)`; `RemoveCommand`, `DisableCommand`,
+  `ExecuteImmediatelyCommand`: `__construct(ScheduledCommandStore)`; `ListCommand`: `__construct(ScheduledCommandStore, DateTimeFormatter)`;
+  `UnlockCommand`: `__construct(ScheduledCommandStore, ScheduledCommandLocker, int|false $lockTimeout)`.
+  (`ManagerRegistry`, `$managerName` and `$scheduledCommandClass` were removed.)
+- Controllers: new `AbstractBaseController::setScheduledCommandStore()` / `getStore()`, `ListController::setScheduledCommandLocker()`.
+  `setScheduledCommandClass()` was removed from `ListController`, `DetailController` and `ApiController`;
+  `ApiController::setQueryService()`, `AbstractBaseController::setManagerRegistry()`, `setManagerName()`, `getManagerName()`
+  and `getDoctrineManager()` are deprecated.
 - `ApiController::setLockTimeout()`, `MonitorCommand`, `UnlockCommand` and `ScheduledCommandQueryService::findFailedAndTimeoutCommands()`
   take `int|false` as lock timeout (`false`: no timeout).
 - `CommandParser`: new optional last argument `$allowDangerousCommands`; `ApiController::setMonitorDetails()`.
-- `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
+- `ScheduledCommandType`: `$scheduledCommandClass` is required.
 - `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
 - `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.
 - `DependencyInjection\Compiler\ScheduledCommandMappingPass` was removed: the bundle registers its entity mapping only

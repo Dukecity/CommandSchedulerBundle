@@ -4,10 +4,10 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Service\UnlockResult;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -26,7 +26,6 @@ class UnlockCommand extends Command
 {
     use InputValueTrait;
 
-    private ObjectManager $em;
     public const int DEFAULT_LOCK_TIME = 3600; // 1 hour
     private SymfonyStyle $io;
 
@@ -35,22 +34,13 @@ class UnlockCommand extends Command
     private ?string $scheduledCommandName = null;
 
     /**
-     * UnlockCommand constructor.
-     *
-     * @param ManagerRegistry                         $managerRegistry
-     * @param string                                  $managerName
-     * @param int|false                               $configuredLockTimeout Number of seconds after a command is considered as timeout, false: use DEFAULT_LOCK_TIME
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     * @param int|false $configuredLockTimeout Number of seconds after a command is considered as timeout, false: use DEFAULT_LOCK_TIME
      */
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
+        private readonly ScheduledCommandStore $store,
+        private readonly ScheduledCommandLocker $locker,
         private readonly int|false $configuredLockTimeout,
-        private readonly string $scheduledCommandClass,
-        private readonly ScheduledCommandQueryService $queryService,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -100,23 +90,17 @@ class UnlockCommand extends Command
             return Command::FAILURE;
         }
 
-        $repository = $this->em->getRepository($this->scheduledCommandClass);
-
         if ($this->unlockAll) {
             // Unlock all locked commands
-            $failedCommands = $this->queryService->findLockedCommand();
-
-            if ($failedCommands) {
-                foreach ($failedCommands as $failedCommand) {
-                    // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
-                    if ($failedCommand->getCommand() !== $this->getName()) {
-                        $this->unlock($failedCommand);
-                    }
+            foreach ($this->store->findLockedCommand() as $lockedCommand) {
+                // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
+                if ($lockedCommand->getCommand() !== $this->getName()) {
+                    $this->unlock($lockedCommand);
                 }
             }
         } else {
-            $scheduledCommand = $repository->findOneBy(['name' => $this->scheduledCommandName, 'disabled' => false]);
-            if (null === $scheduledCommand) {
+            $scheduledCommand = $this->store->findByName((string) $this->scheduledCommandName);
+            if (null === $scheduledCommand || $scheduledCommand->isDisabled()) {
                 $this->io->error(
                     sprintf(
                         'Scheduled Command with name "%s" not found or is disabled.',
@@ -130,38 +114,21 @@ class UnlockCommand extends Command
             $this->unlock($scheduledCommand);
         }
 
-        $this->em->flush();
+        $this->store->flush();
 
         return Command::SUCCESS;
     }
 
-    /**
-     * @throws \Exception
-     */
     protected function unlock(ScheduledCommandInterface $command): bool
     {
-        if (!$command->isLocked()) {
-            $this->io->warning(sprintf('Skipping: Scheduled Command "%s" is not locked.', $command->getName()));
+        $result = $this->locker->unlock($command, $this->lockTimeout);
 
-            return false;
-        }
+        match ($result) {
+            UnlockResult::NotLocked => $this->io->warning(sprintf('Skipping: Scheduled Command "%s" is not locked.', $command->getName())),
+            UnlockResult::NotExpired => $this->io->error(sprintf('Skipping: Timeout for scheduled Command "%s" has not run out.', $command->getName())),
+            UnlockResult::Unlocked => $this->io->success(sprintf('Scheduled Command "%s" has been unlocked.', $command->getName())),
+        };
 
-        if ($this->lockTimeout
-            && null !== $command->getLastExecution()
-            && $command->getLastExecution() >= new \DateTime()->sub(
-                new \DateInterval(sprintf('PT%dS', $this->lockTimeout))
-            )
-        ) {
-            $this->io->error(
-                sprintf('Skipping: Timeout for scheduled Command "%s" has not run out.', $command->getName())
-            );
-
-            return false;
-        }
-
-        $command->setLocked(false);
-        $this->io->success(sprintf('Scheduled Command "%s" has been unlocked.', $command->getName()));
-
-        return true;
+        return UnlockResult::Unlocked === $result;
     }
 }

@@ -4,10 +4,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Helper\Table;
@@ -21,18 +19,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'scheduler:list', description: 'List scheduled commands')]
 class ListCommand extends Command
 {
-    private ObjectManager $em;
-
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
-        ManagerRegistry $managerRegistry,
+        private readonly ScheduledCommandStore $store,
         private readonly DateTimeFormatter $dateTimeFormatter,
-        string $managerName,
-        private readonly string $scheduledCommandClass,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
         parent::__construct();
     }
 
@@ -50,7 +40,7 @@ class ListCommand extends Command
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $commands = $this->em->getRepository($this->scheduledCommandClass)->findAll();
+        $commands = $this->store->findAll();
 
         $table = new Table($output);
         $table->setStyle('box');

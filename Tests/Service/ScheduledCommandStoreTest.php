@@ -7,16 +7,18 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Tests for ScheduledCommandQueryService.
+ * Tests for ScheduledCommandStore.
  */
-class ScheduledCommandQueryServiceTest extends WebTestCase
+class ScheduledCommandStoreTest extends WebTestCase
 {
-    private ScheduledCommandQueryService $queryService;
+    private ScheduledCommandStore $store;
     private ScheduledCommandFactory $factory;
     private EntityManagerInterface $em;
     private AbstractDatabaseTool $databaseTool;
@@ -26,7 +28,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
     {
         $client = self::createClient();
         $container = $client->getContainer()->get('test.service_container');
-        $this->queryService = $container->get(ScheduledCommandQueryService::class);
+        $this->store = $container->get(ScheduledCommandStore::class);
         $this->factory = $container->get(ScheduledCommandFactory::class);
         $this->em = $container->get('doctrine.orm.entity_manager');
         $this->databaseTool = $container->get(DatabaseToolCollection::class)->get();
@@ -43,33 +45,33 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
 
     public function testServiceIsRegistered(): void
     {
-        $this->assertInstanceOf(ScheduledCommandQueryService::class, $this->queryService);
+        $this->assertInstanceOf(ScheduledCommandStore::class, $this->store);
     }
 
     public function testFindEnabledCommandReturnsArray(): void
     {
-        $result = $this->queryService->findEnabledCommand();
+        $result = $this->store->findEnabledCommand();
 
         $this->assertIsArray($result);
     }
 
     public function testFindLockedCommandReturnsArray(): void
     {
-        $result = $this->queryService->findLockedCommand();
+        $result = $this->store->findLockedCommand();
 
         $this->assertIsArray($result);
     }
 
     public function testFindFailedCommandReturnsArray(): void
     {
-        $result = $this->queryService->findFailedCommand();
+        $result = $this->store->findFailedCommand();
 
         $this->assertIsArray($result);
     }
 
     public function testFindCommandsToExecuteReturnsArray(): void
     {
-        $result = $this->queryService->findCommandsToExecute();
+        $result = $this->store->findCommandsToExecute();
 
         $this->assertIsArray($result);
     }
@@ -88,7 +90,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $this->assertContains($command->getId(), $this->idsOf($this->queryService->findCommandsToExecute()));
+        $this->assertContains($command->getId(), $this->idsOf($this->store->findCommandsToExecute()));
     }
 
     public function testFindCommandsToExecuteExcludesNewCommandBeforeItsFirstCronMatch(): void
@@ -102,7 +104,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $this->assertNotContains($command->getId(), $this->idsOf($this->queryService->findCommandsToExecute()));
+        $this->assertNotContains($command->getId(), $this->idsOf($this->store->findCommandsToExecute()));
     }
 
     public function testFindCommandsToExecuteSkipsInvalidCronExpression(): void
@@ -116,7 +118,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $this->assertNotContains($command->getId(), $this->idsOf($this->queryService->findCommandsToExecute()));
+        $this->assertNotContains($command->getId(), $this->idsOf($this->store->findCommandsToExecute()));
     }
 
     /**
@@ -129,9 +131,79 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         return array_map(static fn (ScheduledCommandInterface $command): ?int => $command->getId(), $commands);
     }
 
+    public function testFindAndFindByName(): void
+    {
+        $command = $this->factory->create();
+        $command->setName('test-find-'.uniqid());
+        $command->setCommand('cache:clear');
+        $command->setCronExpression('@daily');
+        $this->store->save($command);
+        $this->store->clear();
+
+        $byId = $this->store->find((int) $command->getId());
+        $this->assertNotNull($byId);
+        $this->assertSame($command->getName(), $byId->getName());
+        $this->assertSame($byId, $this->store->findByName((string) $command->getName()));
+
+        $this->assertNull($this->store->find(PHP_INT_MAX));
+        $this->assertNull($this->store->findByName('does-not-exist'));
+    }
+
+    public function testFindAllListsEnabledCommandsFirstThenByPriority(): void
+    {
+        foreach ([['low', 1, false], ['high', 9, false], ['disabled-high', 99, true]] as [$name, $priority, $disabled]) {
+            $command = $this->factory->create();
+            $command->setName('test-order-'.$name.'-'.uniqid());
+            $command->setCommand('cache:clear');
+            $command->setCronExpression('@daily');
+            $command->setPriority($priority);
+            $command->setDisabled($disabled);
+            $this->em->persist($command);
+        }
+        $this->em->flush();
+
+        $all = $this->store->findAll();
+        $keys = array_map(
+            static fn (ScheduledCommandInterface $command): array => [(bool) $command->isDisabled(), -$command->getPriority()],
+            $all
+        );
+        $sorted = $keys;
+        sort($sorted);
+        $this->assertSame($sorted, $keys);
+
+        $enabled = $this->store->findAll(includeDisabled: false);
+        $this->assertNotEmpty($enabled);
+        $this->assertCount(count(array_filter($all, static fn (ScheduledCommandInterface $c): bool => !$c->isDisabled())), $enabled);
+    }
+
+    public function testSaveAndRemove(): void
+    {
+        $command = $this->factory->create();
+        $command->setName('test-save-'.uniqid());
+        $command->setCommand('cache:clear');
+        $command->setCronExpression('@daily');
+
+        $this->store->save($command);
+        $id = (int) $command->getId();
+        $this->assertNotNull($this->store->find($id));
+
+        $this->store->remove($command);
+        $this->store->clear();
+        $this->assertNull($this->store->find($id));
+    }
+
+    #[IgnoreDeprecations]
+    public function testDeprecatedQueryServiceStillWorks(): void
+    {
+        $queryService = self::getContainer()->get(ScheduledCommandQueryService::class);
+
+        $this->assertInstanceOf(ScheduledCommandStore::class, $queryService);
+        $this->assertIsArray($queryService->findCommandsToExecute());
+    }
+
     public function testFindFailedAndTimeoutCommandsReturnsArray(): void
     {
-        $result = $this->queryService->findFailedAndTimeoutCommands(3600);
+        $result = $this->store->findFailedAndTimeoutCommands(3600);
 
         $this->assertIsArray($result);
     }
@@ -148,7 +220,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $result = $this->queryService->findEnabledCommand();
+        $result = $this->store->findEnabledCommand();
 
         $foundDisabled = false;
         foreach ($result as $cmd) {
@@ -173,7 +245,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $result = $this->queryService->findEnabledCommand();
+        $result = $this->store->findEnabledCommand();
 
         $foundLocked = false;
         foreach ($result as $cmd) {
@@ -199,7 +271,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $result = $this->queryService->findLockedCommand();
+        $result = $this->store->findLockedCommand();
 
         $foundLocked = false;
         foreach ($result as $cmd) {
@@ -225,7 +297,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $result = $this->queryService->findFailedCommand();
+        $result = $this->store->findFailedCommand();
 
         $foundFailed = false;
         foreach ($result as $cmd) {
@@ -252,7 +324,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
 
         $this->em->beginTransaction();
         try {
-            $result = $this->queryService->getNotLockedCommand($command);
+            $result = $this->store->getNotLockedCommand($command);
             $this->assertNull($result, 'Locked command should return null');
         } finally {
             $this->em->rollback();
@@ -273,7 +345,7 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
 
         $this->em->beginTransaction();
         try {
-            $result = $this->queryService->getNotLockedCommand($command);
+            $result = $this->store->getNotLockedCommand($command);
             $this->assertInstanceOf(ScheduledCommandInterface::class, $result);
             $this->assertSame($command->getId(), $result->getId());
         } finally {

@@ -4,10 +4,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -25,20 +23,10 @@ class AddCommand extends Command
 {
     use InputValueTrait;
 
-    // use CommandReturnTrait;
-    private ObjectManager $em;
-
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
+        private readonly ScheduledCommandStore $store,
         private readonly ScheduledCommandFactory $scheduledCommandFactory,
-        private readonly string $scheduledCommandClass,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -78,8 +66,7 @@ class AddCommand extends Command
         $disabled = (bool) $input->getArgument('disabled');
 
         try {
-            $cmd = $this->em->getRepository($this->scheduledCommandClass)
-                        ->findOneBy(['name' => $commandName]);
+            $cmd = $this->store->findByName($commandName);
 
             if (!$cmd) {
                 $cmd = $this->scheduledCommandFactory->create();
@@ -92,8 +79,7 @@ class AddCommand extends Command
                 ->setExecuteImmediately($executeImmediately)
                 ->setDisabled($disabled);
 
-                $this->em->persist($cmd);
-                $this->em->flush();
+                $this->store->save($cmd);
             } else {
                 $io->error(sprintf('Could not add the command %s (already exists)', $commandName));
 

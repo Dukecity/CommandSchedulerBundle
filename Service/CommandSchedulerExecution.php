@@ -2,8 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
-use Doctrine\DBAL\LockMode;
-use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
@@ -32,13 +30,9 @@ class CommandSchedulerExecution
     public const int RESULT_LOCKED = -2;
 
     private string $logPath;
-    private EntityManagerInterface $em;
     private Application $application;
     private LoggerInterface $logger;
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
         KernelInterface $kernel,
         ParameterBagInterface $parameterBag,
@@ -46,11 +40,11 @@ class CommandSchedulerExecution
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ManagerRegistry $managerRegistry,
         private readonly string $managerName,
-        private readonly string $scheduledCommandClass,
+        private readonly ScheduledCommandStore $store,
+        private readonly ScheduledCommandLocker $locker,
         private readonly ?CommandParser $commandParser = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
-        $this->em = $this->getEntityManager();
         $logPath = $parameterBag->get('dukecity_command_scheduler.log_path');
         if (!is_string($logPath)) {
             throw new \InvalidArgumentException('The parameter "dukecity_command_scheduler.log_path" must be a string.');
@@ -72,112 +66,37 @@ class CommandSchedulerExecution
         int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL): int
     {
         $id = $scheduledCommand->getId();
+        if (null === $id) {
+            throw new \InvalidArgumentException('Only stored scheduled commands can be executed.');
+        }
 
-        if (!$this->lockCommand($scheduledCommand)) {
+        $lockedCommand = $this->locker->acquire($scheduledCommand);
+
+        if (null === $lockedCommand) {
             // Locked by another process: don't run it and don't touch its state (the lock belongs to the other process)
             $this->logger->warning('ScheduledCommand skipped, it is locked', ['name' => $scheduledCommand->getName()]);
 
             return self::RESULT_LOCKED;
         }
 
-        /** @var ScheduledCommandInterface $scheduledCommand */
-        $scheduledCommand = $this->em->find($this->scheduledCommandClass, $id);
+        $result = $this->doExecution($lockedCommand, $env, $commandsVerbosity);
 
-        $result = $this->doExecution($scheduledCommand, $env, $commandsVerbosity);
-
-        // A failing command (e.g. a database error) can close the entity manager: get a fresh one
-        if (!$this->em->isOpen()) {
-            $this->logger->notice('Entity manager closed by the scheduled command, resetting it', ['name' => $scheduledCommand->getName()]);
+        // A failing command (e.g. a database error) can close the entity manager: reset it (in place)
+        if (!$this->store->getEntityManager()->isOpen()) {
+            $this->logger->notice('Entity manager closed by the scheduled command, resetting it', ['name' => $lockedCommand->getName()]);
             $this->managerRegistry->resetManager($this->managerName);
-            $this->em = $this->getEntityManager();
         }
 
-        // Reactivate the command in DB
-        /** @var ScheduledCommandInterface $scheduledCommand */
-        $scheduledCommand = $this->em->find($this->scheduledCommandClass, $id);
-
-        $scheduledCommand->setLastReturnCode($result);
-        $scheduledCommand->setLocked(false);
-        $scheduledCommand->setExecuteImmediately(false);
-        $this->em->flush();
+        $this->locker->release($id, $result);
 
         /*
          * This clear() is necessary to avoid conflict between commands and to be sure that none entity are managed
          * before entering in a new command
          */
-        $this->em->clear();
+        $this->store->clear();
         gc_collect_cycles();
 
         return $result;
-    }
-
-    private function getEntityManager(): EntityManagerInterface
-    {
-        $em = $this->managerRegistry->getManager($this->managerName);
-
-        if (!$em instanceof EntityManagerInterface) {
-            throw new \LogicException(sprintf('The manager "%s" must be a Doctrine ORM entity manager.', $this->managerName));
-        }
-
-        return $em;
-    }
-
-    /**
-     * Lock the command in the database (SELECT ... FOR UPDATE) to avoid parallel execution.
-     *
-     * @return bool false if the command is already locked by another process
-     */
-    private function lockCommand(ScheduledCommandInterface $scheduledCommand): bool
-    {
-        $connection = $this->em->getConnection();
-        $connection->beginTransaction();
-
-        try {
-            // reload the command from the database, it could have been locked in the meantime
-            // http://dev.mysql.com/doc/refman/5.7/en/innodb-locking-reads.html
-            $notLockedCommand = $this->findNotLockedCommandForUpdate($scheduledCommand);
-
-            if (null === $notLockedCommand) {
-                $connection->rollBack();
-
-                return false;
-            }
-
-            $notLockedCommand->setLastExecution(new \DateTimeImmutable());
-            $notLockedCommand->setLocked(true);
-            $this->em->flush();
-            $connection->commit();
-        } catch (\Throwable $e) {
-            $connection->rollBack();
-            $this->logger->error('ScheduledCommand could not be locked', [
-                'name' => $scheduledCommand->getName(),
-                'message' => $e->getMessage(),
-            ]);
-
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Same as ScheduledCommandQueryService::getNotLockedCommand(), but always on $this->em:
-     * the entity manager may have been reset after a failed command, and the row lock must be taken
-     * in the transaction of the entity manager that flushes the lock.
-     */
-    private function findNotLockedCommandForUpdate(ScheduledCommandInterface $scheduledCommand): ?ScheduledCommandInterface
-    {
-        $command = $this->em->createQueryBuilder()
-            ->select('command')
-            ->from($this->scheduledCommandClass, 'command')
-            ->where('command.locked = false')
-            ->andWhere('command.id = :id')
-            ->setParameter('id', $scheduledCommand->getId())
-            ->getQuery()
-            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
-            ->getOneOrNullResult();
-
-        return $command instanceof ScheduledCommandInterface ? $command : null;
     }
 
     /**
@@ -201,7 +120,7 @@ class CommandSchedulerExecution
             $command->ignoreValidationErrors();
             $result = $command->run($input, $logOutput);
 
-            $this->em->clear();
+            $this->store->clear();
         } catch (\Throwable $e) {
             $exception = $e;
             $result = self::RESULT_ERROR;

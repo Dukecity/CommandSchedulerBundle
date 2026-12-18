@@ -2,8 +2,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,23 +19,16 @@ class ListController extends AbstractBaseController
     /** CSRF token id shared by all state-changing list actions (toggle, remove, execute, unlock). */
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_action';
 
-    /** @var class-string<ScheduledCommandInterface> */
-    private string $scheduledCommandClass = ScheduledCommand::class;
+    private ScheduledCommandLocker $locker;
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
-    public function setScheduledCommandClass(string $scheduledCommandClass): void
+    public function setScheduledCommandLocker(ScheduledCommandLocker $locker): void
     {
-        $this->scheduledCommandClass = $scheduledCommandClass;
+        $this->locker = $locker;
     }
 
     public function indexAction(): Response
     {
-        $scheduledCommands = $this->getDoctrineManager()->getRepository(
-            $this->scheduledCommandClass
-        )->findAll();
-        // )->findAllSortedByNextRuntime();
+        $scheduledCommands = $this->getStore()->findAll();
 
         $tags = array_values(array_unique(array_merge([], ...array_map(
             static fn (ScheduledCommandInterface $command): array => $command->getTags(),
@@ -53,9 +46,7 @@ class ListController extends AbstractBaseController
     {
         $scheduledCommand = $this->findScheduledCommand($id, $request);
 
-        $entityManager = $this->getDoctrineManager();
-        $entityManager->remove($scheduledCommand);
-        $entityManager->flush();
+        $this->getStore()->remove($scheduledCommand);
 
         // Add a flash message and do a redirect to the list
         $this->addFlash('success', $this->translator->trans('flash.deleted', [], 'DukecityCommandScheduler'));
@@ -70,7 +61,7 @@ class ListController extends AbstractBaseController
     {
         $scheduledCommand = $this->findScheduledCommand($id, $request);
         $scheduledCommand->setDisabled(!$scheduledCommand->isDisabled());
-        $this->getDoctrineManager()->flush();
+        $this->getStore()->flush();
 
         return $this->redirectToRoute('dukecity_command_scheduler_list');
     }
@@ -79,7 +70,7 @@ class ListController extends AbstractBaseController
     {
         $scheduledCommand = $this->findScheduledCommand($id, $request);
         $scheduledCommand->setExecuteImmediately(true);
-        $this->getDoctrineManager()->flush();
+        $this->getStore()->flush();
 
         // Add a flash message and do a redirect to the list
         $this->addFlash('success', $this->translator->trans('flash.execute', ['%name%' => $scheduledCommand->getName()], 'DukecityCommandScheduler'));
@@ -90,8 +81,9 @@ class ListController extends AbstractBaseController
     public function unlockAction(int $id, Request $request): RedirectResponse
     {
         $scheduledCommand = $this->findScheduledCommand($id, $request);
-        $scheduledCommand->setLocked(false);
-        $this->getDoctrineManager()->flush();
+        // an explicit action of the user: unlock without waiting for the lock timeout
+        $this->locker->unlock($scheduledCommand);
+        $this->getStore()->flush();
 
         // Add a flash message and do a redirect to the list
         $this->addFlash('success', $this->translator->trans('flash.unlocked', [], 'DukecityCommandScheduler'));
@@ -108,9 +100,9 @@ class ListController extends AbstractBaseController
             throw new AccessDeniedHttpException('Invalid CSRF token.');
         }
 
-        $scheduledCommand = $this->getDoctrineManager()->getRepository($this->scheduledCommandClass)->find($id);
+        $scheduledCommand = $this->getStore()->find($id);
 
-        if (!$scheduledCommand instanceof ScheduledCommandInterface) {
+        if (null === $scheduledCommand) {
             throw $this->createNotFoundException(sprintf('Scheduled command "%d" not found.', $id));
         }
 

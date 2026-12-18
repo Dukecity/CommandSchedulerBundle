@@ -2,9 +2,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -24,23 +23,15 @@ class ExecuteImmediatelyCommand extends Command
 {
     use InputValueTrait;
 
-    private ObjectManager $em;
     private SymfonyStyle $io;
 
     private bool $all;
     /** @var string[] */
     private array $scheduledCommandNames = [];
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
-        private readonly string $scheduledCommandClass,
+        private readonly ScheduledCommandStore $store,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -79,19 +70,15 @@ class ExecuteImmediatelyCommand extends Command
             return Command::FAILURE;
         }
 
-        $repository = $this->em->getRepository($this->scheduledCommandClass);
-
         if ($this->all) {
-            $commands = $repository->findBy(['disabled' => false]);
-
-            foreach ($commands as $command) {
+            foreach ($this->store->findAll(includeDisabled: false) as $command) {
                 // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
                 if ($command->getCommand() !== $this->getName()) {
                     $this->flag($command);
                 }
             }
 
-            $this->em->flush();
+            $this->store->flush();
 
             return Command::SUCCESS;
         }
@@ -100,7 +87,7 @@ class ExecuteImmediatelyCommand extends Command
         $commands = [];
         $notFound = [];
         foreach ($this->scheduledCommandNames as $name) {
-            $command = $repository->findOneBy(['name' => $name]);
+            $command = $this->store->findByName($name);
 
             if (null === $command) {
                 $notFound[] = $name;
@@ -125,7 +112,7 @@ class ExecuteImmediatelyCommand extends Command
             $this->flag($command);
         }
 
-        $this->em->flush();
+        $this->store->flush();
 
         return Command::SUCCESS;
     }

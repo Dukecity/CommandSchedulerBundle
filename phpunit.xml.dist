@@ -40,6 +40,7 @@
       <directory>./Form</directory>
       <directory>./Notification</directory>
       <directory>./Resources/config</directory>
+      <directory>./Schedule</directory>
       <directory>./Service</directory>
       <directory>./Validator</directory>
     </include>

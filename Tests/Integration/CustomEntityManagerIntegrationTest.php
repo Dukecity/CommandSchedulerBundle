@@ -15,7 +15,7 @@ use Dukecity\CommandSchedulerBundle\Command\RemoveCommand;
 use Dukecity\CommandSchedulerBundle\Command\UnlockCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -108,7 +108,7 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
     public function testQueryServiceUsesConfiguredManager(): void
     {
         $queryService = $this->client->getContainer()->get('test.service_container')
-            ->get(ScheduledCommandQueryService::class);
+            ->get(ScheduledCommandStore::class);
 
         $this->assertCount(1, $queryService->findLockedCommand());
         $this->assertNotEmpty($queryService->findEnabledCommand());

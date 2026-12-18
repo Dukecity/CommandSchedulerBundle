@@ -22,7 +22,9 @@ use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Doctrine\ORM\EntityManagerInterface;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
@@ -48,7 +50,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ]
         );
 
-    $services->set(ScheduledCommandQueryService::class)
+    $services->set(ScheduledCommandStore::class)
         ->args(
             [
                 $entityManager(),
@@ -56,6 +58,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('clock')->nullOnInvalid(),
             ]
         );
+
+    $services->set(ScheduledCommandLocker::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service('logger'),
+            ]
+        );
+
+    $services->set(ScheduledCommandQueryService::class)
+        ->args(
+            [
+                $entityManager(),
+                '%dukecity_command_scheduler.scheduled_command_class%',
+                service('clock')->nullOnInvalid(),
+            ]
+        )
+        ->deprecate('dukecity/command-scheduler-bundle', '7.0', 'The "%service_id%" service is deprecated, use "'.ScheduledCommandStore::class.'" instead.');
 
     $services->set(ScheduledCommandType::class)
         ->args(
@@ -69,7 +89,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setManagerRegistry', [service('doctrine')])
         ->call('setManagerName', ['%dukecity_command_scheduler.doctrine_manager%'])
         ->call('setTranslator', [service('translator')])
-        ->call('setScheduledCommandClass', ['%dukecity_command_scheduler.scheduled_command_class%'])
+        ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
         ->call('setScheduledCommandFactory', [service(ScheduledCommandFactory::class)])
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
@@ -78,7 +98,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setManagerRegistry', [service('doctrine')])
         ->call('setManagerName', ['%dukecity_command_scheduler.doctrine_manager%'])
         ->call('setTranslator', [service('translator')])
-        ->call('setScheduledCommandClass', ['%dukecity_command_scheduler.scheduled_command_class%'])
+        ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
+        ->call('setScheduledCommandLocker', [service(ScheduledCommandLocker::class)])
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
@@ -101,8 +122,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setLockTimeout', ['%dukecity_command_scheduler.lock_timeout%'])
         ->call('setLogger', [service('logger')])
         ->call('setCommandParser', [service(CommandParser::class)])
-        ->call('setScheduledCommandClass', ['%dukecity_command_scheduler.scheduled_command_class%'])
-        ->call('setQueryService', [service(ScheduledCommandQueryService::class)])
+        ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
         ->call('setMonitorDetails', ['%dukecity_command_scheduler.monitor_endpoint_details%'])
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments')
@@ -117,7 +137,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('event_dispatcher'),
                 service('doctrine'),
                 '%dukecity_command_scheduler.doctrine_manager%',
-                '%dukecity_command_scheduler.scheduled_command_class%',
+                service(ScheduledCommandStore::class),
+                service(ScheduledCommandLocker::class),
                 service(CommandParser::class),
             ]
         )
@@ -130,7 +151,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args(
             [
                 service(CommandSchedulerExecution::class),
-                service(ScheduledCommandQueryService::class),
+                service(ScheduledCommandStore::class),
             ]
         )
         ->tag('console.command');
@@ -144,7 +165,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%dukecity_command_scheduler.monitor_mail%',
                 '%dukecity_command_scheduler.monitor_mail_subject%',
                 '%dukecity_command_scheduler.send_ok%',
-                service(ScheduledCommandQueryService::class),
+                service(ScheduledCommandStore::class),
             ]
         )
         ->tag('console.command');
@@ -152,10 +173,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ListCommand::class)
         ->args(
             [
-                service('doctrine'),
+                service(ScheduledCommandStore::class),
                 service('time.datetime_formatter'),
-                '%dukecity_command_scheduler.doctrine_manager%',
-                '%dukecity_command_scheduler.scheduled_command_class%',
             ]
         )
         ->tag('console.command');
@@ -163,11 +182,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(UnlockCommand::class)
         ->args(
             [
-                service('doctrine'),
-                '%dukecity_command_scheduler.doctrine_manager%',
+                service(ScheduledCommandStore::class),
+                service(ScheduledCommandLocker::class),
                 '%dukecity_command_scheduler.lock_timeout%',
-                '%dukecity_command_scheduler.scheduled_command_class%',
-                service(ScheduledCommandQueryService::class),
             ]
         )
         ->tag('console.command');
@@ -175,10 +192,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(AddCommand::class)
         ->args(
             [
-                service('doctrine'),
-                '%dukecity_command_scheduler.doctrine_manager%',
+                service(ScheduledCommandStore::class),
                 service(ScheduledCommandFactory::class),
-                '%dukecity_command_scheduler.scheduled_command_class%',
             ]
         )
         ->tag('console.command');
@@ -186,9 +201,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(RemoveCommand::class)
         ->args(
             [
-                service('doctrine'),
-                '%dukecity_command_scheduler.doctrine_manager%',
-                '%dukecity_command_scheduler.scheduled_command_class%',
+                service(ScheduledCommandStore::class),
             ]
         )
         ->tag('console.command');
@@ -196,8 +209,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(StartSchedulerCommand::class)
         ->args(
             [
-                service('doctrine'),
-                '%dukecity_command_scheduler.doctrine_manager%',
+                service(ScheduledCommandStore::class),
                 '%dukecity_command_scheduler.pid_file%',
             ]
         )
@@ -217,9 +229,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(DisableCommand::class)
         ->args(
             [
-                service('doctrine'),
-                '%dukecity_command_scheduler.doctrine_manager%',
-                '%dukecity_command_scheduler.scheduled_command_class%',
+                service(ScheduledCommandStore::class),
             ]
         )
         ->tag('console.command');
@@ -227,9 +237,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ExecuteImmediatelyCommand::class)
         ->args(
             [
-                service('doctrine'),
-                '%dukecity_command_scheduler.doctrine_manager%',
-                '%dukecity_command_scheduler.scheduled_command_class%',
+                service(ScheduledCommandStore::class),
             ]
         )
         ->tag('console.command');

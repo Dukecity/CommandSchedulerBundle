@@ -3,7 +3,6 @@
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
 use Cron\CronExpression as CronExpressionLib;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
@@ -29,9 +28,6 @@ class ApiController extends AbstractBaseController
     private int|false $lockTimeout = false;
     private LoggerInterface $logger;
     private CommandParser $commandParser;
-    /** @var class-string<ScheduledCommandInterface> */
-    private string $scheduledCommandClass = ScheduledCommand::class;
-    private ScheduledCommandQueryService $queryService;
     private bool $monitorDetails = false;
 
     public function setLockTimeout(int|false $lockTimeout): void
@@ -50,16 +46,11 @@ class ApiController extends AbstractBaseController
     }
 
     /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     * @deprecated since 7.0, use setScheduledCommandStore()
      */
-    public function setScheduledCommandClass(string $scheduledCommandClass): void
-    {
-        $this->scheduledCommandClass = $scheduledCommandClass;
-    }
-
     public function setQueryService(ScheduledCommandQueryService $queryService): void
     {
-        $this->queryService = $queryService;
+        $this->setScheduledCommandStore($queryService);
     }
 
     /**
@@ -149,11 +140,7 @@ class ApiController extends AbstractBaseController
      */
     public function listAction(): JsonResponse
     {
-        $commands = $this->getDoctrineManager()
-            ->getRepository($this->scheduledCommandClass)
-            ->findAll();
-
-        return $this->json($this->getCommandsAsArray($commands));
+        return $this->json($this->getCommandsAsArray($this->getStore()->findAll()));
     }
 
     /**
@@ -166,7 +153,7 @@ class ApiController extends AbstractBaseController
      */
     public function monitorAction(): JsonResponse
     {
-        $failedCommands = $this->queryService->findFailedAndTimeoutCommands($this->lockTimeout);
+        $failedCommands = $this->getStore()->findFailedAndTimeoutCommands($this->lockTimeout);
 
         // the monitor endpoint is often exposed to external uptime checks: by default don't reveal
         // anything about the commands, never arguments / log paths
