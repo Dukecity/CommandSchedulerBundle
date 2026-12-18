@@ -2,71 +2,24 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Contracts\Translation\TranslatorInterface as ContractsTranslatorInterface;
 
 /**
- * Class BaseController.
+ * Base of the bundle's controllers: access to the scheduled commands and the security headers of the GUI pages.
  *
  * @author Julien Guyon <julienguyon@hotmail.com>
  */
 abstract class AbstractBaseController extends AbstractController
 {
-    private string $managerName;
-    private ManagerRegistry $managerRegistry;
-    private ScheduledCommandStore $store;
-
-    protected ContractsTranslatorInterface $translator;
-
-    public function setScheduledCommandStore(ScheduledCommandStore $store): void
+    public function __construct(protected readonly ScheduledCommandStore $store)
     {
-        $this->store = $store;
     }
 
     protected function getStore(): ScheduledCommandStore
     {
         return $this->store;
-    }
-
-    /**
-     * @deprecated since 7.0, use getStore() in controllers extending this class
-     */
-    public function setManagerRegistry(ManagerRegistry $managerRegistry): void
-    {
-        $this->managerRegistry = $managerRegistry;
-    }
-
-    /**
-     * @deprecated since 7.0, use getStore() in controllers extending this class
-     */
-    public function setManagerName(string $managerName): void
-    {
-        $this->managerName = $managerName;
-    }
-
-    /**
-     * @deprecated since 7.0, use getStore() in controllers extending this class
-     */
-    public function getManagerName(): string
-    {
-        return $this->managerName;
-    }
-
-    public function setTranslator(ContractsTranslatorInterface $translator): void
-    {
-        $this->translator = $translator;
-    }
-
-    /**
-     * @deprecated since 7.0, use getStore()
-     */
-    protected function getDoctrineManager(): ObjectManager
-    {
-        return $this->managerRegistry->getManager($this->managerName);
     }
 
     /**

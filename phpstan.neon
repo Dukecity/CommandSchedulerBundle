@@ -26,11 +26,6 @@ parameters:
         - %currentWorkingDirectory%/Resources
         - %currentWorkingDirectory%/Tests/App/AppKernel.php
 
-    ignoreErrors:
-        -
-            identifier: property.onlyWritten
-            message: '#\$ping_back_provider is never read, only written#'
-            path: EventSubscriber/SchedulerCommandSubscriber.php
 
 
 #includes:

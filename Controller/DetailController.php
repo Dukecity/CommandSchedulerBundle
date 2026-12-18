@@ -7,11 +7,13 @@ use Dukecity\CommandSchedulerBundle\Exception\InvalidScheduledCommandException;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Class DetailController.
@@ -23,17 +25,13 @@ class DetailController extends AbstractBaseController
     /** CSRF token id of the create / edit form. */
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_detail';
 
-    private ScheduledCommandFactory $scheduledCommandFactory;
-    private ScheduledCommandManager $scheduledCommandManager;
-
-    public function setScheduledCommandManager(ScheduledCommandManager $scheduledCommandManager): void
-    {
-        $this->scheduledCommandManager = $scheduledCommandManager;
-    }
-
-    public function setScheduledCommandFactory(ScheduledCommandFactory $scheduledCommandFactory): void
-    {
-        $this->scheduledCommandFactory = $scheduledCommandFactory;
+    public function __construct(
+        ScheduledCommandStore $store,
+        private readonly ScheduledCommandFactory $scheduledCommandFactory,
+        private readonly ScheduledCommandManager $scheduledCommandManager,
+        private readonly TranslatorInterface $translator,
+    ) {
+        parent::__construct($store);
     }
 
     /**

@@ -5,7 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Controller;
 use Cron\CronExpression as CronExpressionLib;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Lorisleiva\CronTranslator\CronTranslator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -24,41 +24,18 @@ class ApiController extends AbstractBaseController
      */
     public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
 
-    /** Seconds after which a locked command is reported as timed out, false: never. */
-    private int|false $lockTimeout = false;
-    private LoggerInterface $logger;
-    private CommandParser $commandParser;
-    private bool $monitorDetails = false;
-
-    public function setLockTimeout(int|false $lockTimeout): void
-    {
-        $this->lockTimeout = $lockTimeout;
-    }
-
-    public function setLogger(LoggerInterface $logger): void
-    {
-        $this->logger = $logger;
-    }
-
-    public function setCommandParser(CommandParser $commandParser): void
-    {
-        $this->commandParser = $commandParser;
-    }
-
     /**
-     * @deprecated since 7.0, use setScheduledCommandStore()
+     * @param int|false $lockTimeout    option "lock_timeout": seconds after which a locked command is reported as timed out, false: never
+     * @param bool      $monitorDetails option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them
      */
-    public function setQueryService(ScheduledCommandQueryService $queryService): void
-    {
-        $this->setScheduledCommandStore($queryService);
-    }
-
-    /**
-     * Option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them.
-     */
-    public function setMonitorDetails(bool $monitorDetails): void
-    {
-        $this->monitorDetails = $monitorDetails;
+    public function __construct(
+        ScheduledCommandStore $store,
+        private readonly CommandParser $commandParser,
+        private readonly LoggerInterface $logger,
+        private readonly int|false $lockTimeout = false,
+        private readonly bool $monitorDetails = false,
+    ) {
+        parent::__construct($store);
     }
 
     /**

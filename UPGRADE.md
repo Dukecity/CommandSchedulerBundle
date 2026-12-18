@@ -246,6 +246,23 @@ The allow / deny rules moved to `Dukecity\CommandSchedulerBundle\Service\Command
 (`RESULT_ERROR` / `RESULT_LOCKED`), but is deprecated. `SchedulerCommandPostExecutionEvent` has a new optional last
 constructor argument and `getExecutionResult()`.
 
+## `SchedulerCommandSubscriber` split (BC break)
+
+The bundle's subscriber did three things; each is its own subscriber now:
+
+- `SchedulerCommandSubscriber::__construct(LoggerInterface)`: only logs (created, execution started / finished).
+  It no longer handles `SchedulerCommandFailedEvent` / `SchedulerCommandMonitorOkEvent` and takes neither the
+  entity manager (unused) nor the HTTP client / notifier / options.
+- `PingBackSubscriber`: the ping backs after an execution. Requests time out after 10 seconds
+  (`PingBackSubscriber::DEFAULT_TIMEOUT`), a slow endpoint no longer holds up the following scheduled commands.
+- `MonitorNotificationSubscriber`: the `scheduler:monitor` notifications to `monitor_mail`.
+
+`SchedulerCommandSubscriber::redactUrl()` is a deprecated alias of `PingBackSubscriber::redactUrl()`.
+If you extended `SchedulerCommandSubscriber` (as the former docs example did), implement `EventSubscriberInterface`
+instead, see `Resources/doc/integrations/events/CustomSchedulerCommandSubscriber.php`.
+
+The option `ping_back_provider` was never used; it is deprecated and has no effect.
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
@@ -261,17 +278,18 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   `ExecuteImmediatelyCommand`: `__construct(ScheduledCommandStore)`; `ListCommand`: `__construct(ScheduledCommandStore, DateTimeFormatter)`;
   `UnlockCommand`: `__construct(ScheduledCommandStore, ScheduledCommandLocker, int|false $lockTimeout)`.
   (`ManagerRegistry`, `$managerName` and `$scheduledCommandClass` were removed.)
-- Controllers: new `AbstractBaseController::setScheduledCommandStore()` / `getStore()`, `ListController::setScheduledCommandLocker()`,
-  `DetailController::setScheduledCommandManager()`.
-  `setScheduledCommandClass()` was removed from `ListController`, `DetailController` and `ApiController`;
-  `ApiController::setQueryService()`, `AbstractBaseController::setManagerRegistry()`, `setManagerName()`, `getManagerName()`
-  and `getDoctrineManager()` are deprecated.
-- `ApiController::setLockTimeout()`, `MonitorCommand`, `UnlockCommand` and `ScheduledCommandQueryService::findFailedAndTimeoutCommands()`
+- Controllers get their dependencies through the constructor; all setters were removed
+  (`setManagerRegistry()`, `setManagerName()`, `getManagerName()`, `getDoctrineManager()`, `setTranslator()`,
+  `setScheduledCommandClass()`, `ApiController::setLockTimeout()` / `setLogger()` / `setCommandParser()` /
+  `setQueryService()` / `setMonitorDetails()`):
+  - `AbstractBaseController::__construct(ScheduledCommandStore)`, `getStore()`
+  - `ListController::__construct(ScheduledCommandStore, ScheduledCommandLocker, TranslatorInterface)`
+  - `DetailController::__construct(ScheduledCommandStore, ScheduledCommandFactory, ScheduledCommandManager, TranslatorInterface)`
+  - `ApiController::__construct(ScheduledCommandStore, CommandParser, LoggerInterface, int|false $lockTimeout = false, bool $monitorDetails = false)`
+- `MonitorCommand`, `UnlockCommand` and `ScheduledCommandStore::findFailedAndTimeoutCommands()`
   take `int|false` as lock timeout (`false`: no timeout).
-- `CommandParser`: new optional last argument `$allowDangerousCommands`; `ApiController::setMonitorDetails()`.
 - `ScheduledCommandType`: `$scheduledCommandClass` is required.
-- `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
-- `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.
+- `ScheduledCommandQueryService` now uses the entity manager configured with `doctrine_manager`.
 - `DependencyInjection\Compiler\ScheduledCommandMappingPass` was removed: the bundle registers its entity mapping only
   if the parameter `dukecity_command_scheduler.default_entity_mapping` exists, which the extension sets without a
   custom `scheduled_command_class`.

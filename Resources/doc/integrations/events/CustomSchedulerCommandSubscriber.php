@@ -4,26 +4,31 @@
 namespace App\EventSubscriber;
 
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandCreatedEvent;
-use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
+use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
-use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Example to Subscribe to Events from the Dukecity\CommandSchedulerBundle
+ * Example to subscribe to the events of the Dukecity\CommandSchedulerBundle.
+ *
+ * The bundle's own subscribers keep running next to it (logging, ping backs, monitoring notifications).
  */
-class CustomSchedulerCommandSubscriber extends SchedulerCommandSubscriber
+class CustomSchedulerCommandSubscriber implements EventSubscriberInterface
 {
-    /**
-     * {@inheritdoc}
-     */
+    public function __construct(private readonly LoggerInterface $logger)
+    {
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [
-            SchedulerCommandCreatedEvent::class => ['onScheduledCommandCreated',    -10],
-            SchedulerCommandFailedEvent::class => ['onScheduledCommandFailed',     20],
-            SchedulerCommandPreExecutionEvent::class => ['onScheduledCommandPreExecution',   10],
-            SchedulerCommandPostExecutionEvent::class => ['onScheduledCommandPostExecution',   30],
+            SchedulerCommandCreatedEvent::class => ['onScheduledCommandCreated', -10],
+            SchedulerCommandFailedEvent::class => ['onScheduledCommandFailed', 20],
+            SchedulerCommandPreExecutionEvent::class => ['onScheduledCommandPreExecution', 10],
+            SchedulerCommandPostExecutionEvent::class => ['onScheduledCommandPostExecution', 30],
         ];
     }
 
@@ -44,10 +49,17 @@ class CustomSchedulerCommandSubscriber extends SchedulerCommandSubscriber
 
     public function onScheduledCommandPostExecution(SchedulerCommandPostExecutionEvent $event): void
     {
+        $result = $event->getExecutionResult();
+
         $this->logger->info('CustomScheduledCommandPostExecution', [
             'name' => $event->getCommand()->getName(),
-            "result" => $event->getResult(),
-            "runtime" => $event->getRuntime()?->format('%S seconds'),
+            'status' => $result?->status->value, // succeeded, failed, locked, not_allowed, command_not_found, error
+            'returnCode' => $event->getResult(),
+            'runtime' => $event->getRuntime()?->format('%S seconds'),
         ]);
+
+        if (ExecutionStatus::NotAllowed === $result?->status) {
+            $this->logger->alert('A scheduled command is not allowed any more', ['name' => $event->getCommand()->getName()]);
+        }
     }
 }

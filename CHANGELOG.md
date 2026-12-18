@@ -53,6 +53,8 @@
 - New constraint `AllowedCommand` on `BaseScheduledCommand::$command`: the command must exist and be allowed by the excluded/included/dangerous commands configuration on every write path (GUI, `scheduler:add`, EasyAdmin, own code)
 - New `CommandPolicy`: the immutable allow / deny rules, used by the GUI, the API, the constraint and `scheduler:execute`. `CommandParser` lists and describes the allowed commands; its setters were removed, so the configuration can't be relaxed at runtime (BC break, see UPGRADE)
 - New `CommandSchedulerExecution::execute()` returns an `ExecutionResult` (status: succeeded, failed, locked, not allowed, command not found, error; exit code; exception), also available in `SchedulerCommandPostExecutionEvent::getExecutionResult()`; `scheduler:execute` reports why a command did not run. `executeCommand()` (int return code) is deprecated
+- Controllers use constructor injection instead of setters (BC break, see UPGRADE)
+- Split `SchedulerCommandSubscriber` into `SchedulerCommandSubscriber` (logging), `PingBackSubscriber` and `MonitorNotificationSubscriber`; ping back requests time out after 10 seconds; the unused option `ping_back_provider` is deprecated (BC break, see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:

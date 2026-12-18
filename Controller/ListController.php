@@ -4,10 +4,12 @@ namespace Dukecity\CommandSchedulerBundle\Controller;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Class ListController.
@@ -19,11 +21,12 @@ class ListController extends AbstractBaseController
     /** CSRF token id shared by all state-changing list actions (toggle, remove, execute, unlock). */
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_action';
 
-    private ScheduledCommandLocker $locker;
-
-    public function setScheduledCommandLocker(ScheduledCommandLocker $locker): void
-    {
-        $this->locker = $locker;
+    public function __construct(
+        ScheduledCommandStore $store,
+        private readonly ScheduledCommandLocker $locker,
+        private readonly TranslatorInterface $translator,
+    ) {
+        parent::__construct($store);
     }
 
     public function indexAction(): Response

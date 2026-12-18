@@ -15,6 +15,8 @@ use Dukecity\CommandSchedulerBundle\Command\UnlockCommand;
 use Dukecity\CommandSchedulerBundle\Controller\DetailController;
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Dukecity\CommandSchedulerBundle\Controller\ListController;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscriber;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
 use Dukecity\CommandSchedulerBundle\Form\Type\CommandChoiceType;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
@@ -89,21 +91,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('form.type');
 
     $services->set(DetailController::class)
-        ->call('setManagerRegistry', [service('doctrine')])
-        ->call('setManagerName', ['%dukecity_command_scheduler.doctrine_manager%'])
-        ->call('setTranslator', [service('translator')])
-        ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
-        ->call('setScheduledCommandFactory', [service(ScheduledCommandFactory::class)])
-        ->call('setScheduledCommandManager', [service(ScheduledCommandManager::class)])
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service(ScheduledCommandFactory::class),
+                service(ScheduledCommandManager::class),
+                service('translator'),
+            ]
+        )
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
     $services->set(ListController::class)
-        ->call('setManagerRegistry', [service('doctrine')])
-        ->call('setManagerName', ['%dukecity_command_scheduler.doctrine_manager%'])
-        ->call('setTranslator', [service('translator')])
-        ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
-        ->call('setScheduledCommandLocker', [service(ScheduledCommandLocker::class)])
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service(ScheduledCommandLocker::class),
+                service('translator'),
+            ]
+        )
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
@@ -140,17 +146,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         );
 
     $services->set(ApiController::class)
-        ->call('setManagerRegistry', [service('doctrine')])
-        ->call('setManagerName', ['%dukecity_command_scheduler.doctrine_manager%'])
-        ->call('setTranslator', [service('translator')])
-        ->call('setLockTimeout', ['%dukecity_command_scheduler.lock_timeout%'])
-        ->call('setLogger', [service('logger')])
-        ->call('setCommandParser', [service(CommandParser::class)])
-        ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
-        ->call('setMonitorDetails', ['%dukecity_command_scheduler.monitor_endpoint_details%'])
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service(CommandParser::class),
+                service('logger'),
+                '%dukecity_command_scheduler.lock_timeout%',
+                '%dukecity_command_scheduler.monitor_endpoint_details%',
+            ]
+        )
         ->tag('container.service_subscriber')
-        ->tag('controller.service_arguments')
-    ;
+        ->tag('controller.service_arguments');
 
     $services->set(CommandSchedulerExecution::class)
         ->args(
@@ -267,27 +273,37 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('console.command');
 
 
-    if(class_exists(\Symfony\Component\Notifier\NotifierInterface::class))
-    {$notifier = service('notifier')->nullOnInvalid();}
-    else { $notifier = null; }
+    $notifier = interface_exists(\Symfony\Component\Notifier\NotifierInterface::class)
+        ? service('notifier')->nullOnInvalid()
+        : null;
 
-    if(class_exists(\Symfony\Contracts\HttpClient\HttpClientInterface::class))
-    {$httpClient = service('http_client')->nullOnInvalid();}
-    else { $httpClient = null; }
+    $httpClient = interface_exists(\Symfony\Contracts\HttpClient\HttpClientInterface::class)
+        ? service('http_client')->nullOnInvalid()
+        : null;
 
     $services->set(SchedulerCommandSubscriber::class)
+        ->args([service('logger')])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(PingBackSubscriber::class)
         ->args(
             [
                 service('logger'),
-                $entityManager(),
                 $httpClient,
-                $notifier,
-                '%dukecity_command_scheduler.monitor_mail%',
-                '%dukecity_command_scheduler.monitor_mail_subject%',
-                '%dukecity_command_scheduler.ping_back_provider%',
                 '%dukecity_command_scheduler.ping_back%',
                 '%dukecity_command_scheduler.ping_back_failed%',
                 '%dukecity_command_scheduler.ping_back_allow_private_network%',
+            ]
+        )
+        ->tag('kernel.event_subscriber');
+
+    $services->set(MonitorNotificationSubscriber::class)
+        ->args(
+            [
+                service('logger'),
+                $notifier,
+                '%dukecity_command_scheduler.monitor_mail%',
+                '%dukecity_command_scheduler.monitor_mail_subject%',
             ]
         )
         ->tag('kernel.event_subscriber');

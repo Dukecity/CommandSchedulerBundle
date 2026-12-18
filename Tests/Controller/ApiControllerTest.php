@@ -8,11 +8,15 @@ use Doctrine\ORM\OptimisticLockException;
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Service\CommandParser;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 class ApiControllerTest extends WebTestCase
@@ -138,13 +142,11 @@ class ApiControllerTest extends WebTestCase
     {
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
-        self::getContainer()->get(ApiController::class)->setMonitorDetails(true);
-
-        $this->client->request('GET', '/command-scheduler/monitor');
-        self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
+        $response = $this->monitor(monitorDetails: true);
+        $this->assertSame(Response::HTTP_EXPECTATION_FAILED, $response->getStatusCode());
 
         // We expect 2 commands
-        $jsonResponse = $this->client->getResponse()->getContent();
+        $jsonResponse = (string) $response->getContent();
         $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
         $this->assertCount(2, $jsonArray);
 
@@ -185,8 +187,6 @@ class ApiControllerTest extends WebTestCase
     {
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
-        self::getContainer()->get(ApiController::class)->setLockTimeout(false);
-
         // command 2 is locked: it started a few seconds ago. Command 4 failed: make it successful
         $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
         $two->setLastExecution(new \DateTimeImmutable('-5 seconds'));
@@ -194,8 +194,7 @@ class ApiControllerTest extends WebTestCase
         $four->setLastReturnCode(0);
         $this->em->flush();
 
-        $this->client->request('GET', '/command-scheduler/monitor');
-        self::assertResponseIsSuccessful();
+        $this->assertSame(Response::HTTP_OK, $this->monitor(lockTimeout: false)->getStatusCode());
     }
 
     /**
@@ -205,16 +204,29 @@ class ApiControllerTest extends WebTestCase
     {
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
-        self::getContainer()->get(ApiController::class)->setLockTimeout(300);
-
         $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
         $two->setLastExecution(new \DateTimeImmutable('-10 minutes'));
         $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
         $four->setLastReturnCode(0);
         $this->em->flush();
 
-        $this->client->request('GET', '/command-scheduler/monitor');
-        self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
+        $this->assertSame(Response::HTTP_EXPECTATION_FAILED, $this->monitor(lockTimeout: 300)->getStatusCode());
+    }
+
+    /**
+     * The monitor endpoint of a controller configured with other options than config_test.yml.
+     */
+    private function monitor(int|false $lockTimeout = 300, bool $monitorDetails = false): JsonResponse
+    {
+        $container = self::getContainer();
+
+        return new ApiController(
+            $container->get(ScheduledCommandStore::class),
+            $container->get(CommandParser::class),
+            new NullLogger(),
+            $lockTimeout,
+            $monitorDetails,
+        )->monitorAction();
     }
 
     /**
@@ -342,7 +354,7 @@ class ApiControllerTest extends WebTestCase
     #[DataProvider('maliciousLangProvider')]
     public function testTranslateCronExpressionControllerFallsBackToEnglish(string $lang): void
     {
-        $response = new ApiController()->translateCronExpression('* * * * *', rawurldecode($lang));
+        $response = $this->client->getContainer()->get(ApiController::class)->translateCronExpression('* * * * *', rawurldecode($lang));
 
         $jsonArray = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(0, $jsonArray['status']);
