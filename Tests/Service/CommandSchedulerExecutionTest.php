@@ -7,12 +7,18 @@ use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
+use Dukecity\CommandSchedulerBundle\Exception\CommandNotAllowedException;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\AbstractLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Filesystem\Filesystem;
 
 class CommandSchedulerExecutionTest extends KernelTestCase
@@ -42,7 +48,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
     private function execute(int $id): int
     {
-        return $this->execution->executeCommand($this->em->find(ScheduledCommand::class, $id), 'test');
+        return $this->execution->execute($this->em->find(ScheduledCommand::class, $id), 'test')->getReturnCode();
     }
 
     public function testSuccessfulExecutionUnlocksAndStoresReturnCode(): void
@@ -86,7 +92,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 1');
 
-        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $this->execution->executeCommand($command, 'test'));
+        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $this->execution->execute($command, 'test')->getReturnCode());
         $this->assertTrue($this->reload(1)->isLocked());
     }
 
@@ -106,6 +112,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $postEvent = end($this->recorder->events);
         $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
         $this->assertInstanceOf(CommandNotFoundException::class, $postEvent->getException());
+        $this->assertSame(ExecutionStatus::CommandNotFound, $postEvent->getExecutionResult()?->status);
     }
 
     /**
@@ -140,8 +147,9 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $postEvent = end($this->recorder->events);
         $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
-        $this->assertInstanceOf(\RuntimeException::class, $postEvent->getException());
+        $this->assertInstanceOf(CommandNotAllowedException::class, $postEvent->getException());
         $this->assertStringContainsString('is not allowed', $postEvent->getException()->getMessage());
+        $this->assertSame(ExecutionStatus::NotAllowed, $postEvent->getExecutionResult()?->status);
     }
 
     public function testInvalidArgumentsFailAndAreUnlocked(): void
@@ -150,12 +158,76 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $command->setArguments('--this-option-does-not-exist');
         $this->em->flush();
 
-        $result = $this->execute(1);
+        $result = $this->execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
 
-        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $result);
+        $this->assertSame(ExecutionStatus::Error, $result->status);
+        $this->assertFalse($result->hasRun());
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $result->getReturnCode());
         $after = $this->reload(1);
         $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $after->getLastReturnCode());
         $this->assertFalse($after->isLocked());
+    }
+
+    public function testExecuteReturnsTheExecutionResult(): void
+    {
+        $result = $this->execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+
+        $this->assertSame(ExecutionStatus::Succeeded, $result->status);
+        $this->assertTrue($result->isSuccessful());
+        $this->assertSame(0, $result->exitCode);
+        $this->assertNull($result->exception);
+
+        $postEvent = end($this->recorder->events);
+        $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
+        $this->assertSame($result, $postEvent->getExecutionResult());
+        $this->assertSame(0, $postEvent->getResult());
+    }
+
+    public function testExecuteReportsALockedCommand(): void
+    {
+        // fixture 2 is locked
+        $result = $this->execution->execute($this->em->find(ScheduledCommand::class, 2), 'test');
+
+        $this->assertSame(ExecutionStatus::Locked, $result->status);
+        $this->assertFalse($result->hasRun());
+        $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $result->getReturnCode());
+    }
+
+    /**
+     * An empty "log_path" disables the log files (it used to become "/", the file system root).
+     */
+    public function testEmptyLogPathWritesNoLogFile(): void
+    {
+        $container = self::getContainer();
+        $logger = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $execution = new CommandSchedulerExecution(
+            self::$kernel,
+            '',
+            $logger,
+            $container->get('event_dispatcher'),
+            $container->get('doctrine'),
+            'default',
+            $container->get(ScheduledCommandStore::class),
+            $container->get(ScheduledCommandLocker::class),
+        );
+
+        // fixture 1 has the log file "one.log"
+        $result = $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+
+        $this->assertTrue($result->isSuccessful());
+        $postEvent = end($this->recorder->events);
+        $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
+        $this->assertInstanceOf(NullOutput::class, $postEvent->getLog());
+        // no attempt to create a log file (e.g. "/one.log")
+        $this->assertSame([], array_filter($logger->messages, static fn (string $message): bool => str_contains($message, 'log')));
     }
 
     /**

@@ -4,9 +4,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Completion\CompletionInput;
@@ -24,19 +22,11 @@ class RemoveCommand extends Command
 {
     use InputValueTrait;
 
-    private ObjectManager $em;
     private SymfonyStyle $io;
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
-        private readonly string $scheduledCommandClass,
+        private readonly ScheduledCommandStore $store,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -101,16 +91,13 @@ HELP
         $commandName = self::toString($input->getArgument('name'));
 
         try {
-            $command = $this->em->getRepository($this->scheduledCommandClass)->findOneBy(
-                ['name' => $commandName]
-            );
+            $command = $this->store->findByName($commandName);
 
             if (!$command) {
                 throw new \InvalidArgumentException('Command with that name not found');
             }
 
-            $this->em->remove($command);
-            $this->em->flush();
+            $this->store->remove($command);
 
             $io->success(sprintf('The Command %s is deleted successfully', $commandName));
 
@@ -128,12 +115,8 @@ HELP
     public function getCommandNames(): array
     {
         $return = [];
-        $commands = $this->em->getRepository($this->scheduledCommandClass)->findAll();
-        foreach ($commands as $command) {
-            $name = $command->getName();
-            if (null !== $name) {
-                $return[] = $name;
-            }
+        foreach ($this->store->findAll() as $command) {
+            $return[] = $command->getName();
         }
 
         return $return;

@@ -36,12 +36,15 @@
       <directory>./DependencyInjection</directory>
       <directory>./Entity</directory>
       <directory>./Event</directory>
+      <directory>./Exception</directory>
       <directory>./EventSubscriber</directory>
       <directory>./Form</directory>
       <directory>./Notification</directory>
       <directory>./Resources/config</directory>
+      <directory>./Schedule</directory>
       <directory>./Service</directory>
       <directory>./Validator</directory>
+      <directory>./Twig</directory>
     </include>
     <exclude>
       <directory>./github</directory>

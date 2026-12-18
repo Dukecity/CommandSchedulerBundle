@@ -2,14 +2,18 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Exception\InvalidScheduledCommandException;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Class DetailController.
@@ -21,21 +25,13 @@ class DetailController extends AbstractBaseController
     /** CSRF token id of the create / edit form. */
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_detail';
 
-    /** @var class-string<ScheduledCommandInterface> */
-    private string $scheduledCommandClass = ScheduledCommand::class;
-    private ScheduledCommandFactory $scheduledCommandFactory;
-
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
-    public function setScheduledCommandClass(string $scheduledCommandClass): void
-    {
-        $this->scheduledCommandClass = $scheduledCommandClass;
-    }
-
-    public function setScheduledCommandFactory(ScheduledCommandFactory $scheduledCommandFactory): void
-    {
-        $this->scheduledCommandFactory = $scheduledCommandFactory;
+    public function __construct(
+        ScheduledCommandStore $store,
+        private readonly ScheduledCommandFactory $scheduledCommandFactory,
+        private readonly ScheduledCommandManager $scheduledCommandManager,
+        private readonly TranslatorInterface $translator,
+    ) {
+        parent::__construct($store);
     }
 
     /**
@@ -43,8 +39,9 @@ class DetailController extends AbstractBaseController
      */
     public function edit(Request $request, ?int $id = null): Response
     {
-        $validationGroups = [];
-        $scheduledCommand = $id ? $this->getDoctrineManager()->getRepository($this->scheduledCommandClass)->find($id) : null;
+        // the "new" group (unique name of the bundle entity) adds to the entity constraints, it doesn't replace them
+        $validationGroups = ['Default'];
+        $scheduledCommand = $id ? $this->getStore()->find($id) : null;
         if (!$scheduledCommand) {
             $scheduledCommand = $this->scheduledCommandFactory->create();
             $validationGroups[] = 'new';
@@ -61,14 +58,24 @@ class DetailController extends AbstractBaseController
                 return $this->redirectToRoute('dukecity_command_scheduler_list');
             }
 
-            $em = $this->getDoctrineManager();
-            $em->persist($scheduledCommand);
-            $em->flush();
+            try {
+                if (null === $scheduledCommand->getId()) {
+                    $this->scheduledCommandManager->create($scheduledCommand);
+                } else {
+                    $this->scheduledCommandManager->update($scheduledCommand);
+                }
 
-            // Add a flash message and do a redirect to the list
-            $this->addFlash('success', $this->translator->trans('flash.success', [], 'DukecityCommandScheduler'));
+                // Add a flash message and do a redirect to the list
+                $this->addFlash('success', $this->translator->trans('flash.success', [], 'DukecityCommandScheduler'));
 
-            return $this->redirectToRoute('dukecity_command_scheduler_list');
+                return $this->redirectToRoute('dukecity_command_scheduler_list');
+            } catch (InvalidScheduledCommandException $e) {
+                // checks beyond the form constraints, e.g. a duplicate name of a custom entity
+                foreach ($e->getViolations() as $violation) {
+                    $field = $violation->getPropertyPath();
+                    ($form->has($field) ? $form->get($field) : $form)->addError(new FormError((string) $violation->getMessage()));
+                }
+            }
         }
 
         return $this->render(

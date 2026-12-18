@@ -15,6 +15,15 @@ There are 5 events. This feature is still in development and may change over tim
 
 You can subscribe to Events which are fired from the Bundle.
 
-The file "SchedulerCommandSubscriber.php" is an example how you can subscribe to them.
-It will add an additional logging at the moment.
+The file "CustomSchedulerCommandSubscriber.php" is an example how you can subscribe to them.
 Just copy the file to your /src/EventSubscriber/ Folder and adjust it to your needs.
+
+The bundle registers three subscribers of its own:
+
+| Subscriber                      | Does                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `SchedulerCommandSubscriber`    | Logs created commands and executions                                     |
+| `PingBackSubscriber`            | POSTs to the ping back (failed) URL after an execution (10 s timeout)    |
+| `MonitorNotificationSubscriber` | Sends the `scheduler:monitor` result to the `monitor_mail` recipients    |
+
+`SchedulerCommandPostExecutionEvent::getExecutionResult()` tells why a command succeeded, failed or did not run.

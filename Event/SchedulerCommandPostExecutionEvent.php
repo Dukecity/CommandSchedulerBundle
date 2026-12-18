@@ -3,23 +3,39 @@
 namespace Dukecity\CommandSchedulerBundle\Event;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionProfile;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
 use Symfony\Component\Console\Output\OutputInterface;
 
 class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
 {
-    /**
-     * @param array<string, mixed>|null $profiling
-     */
     public function __construct(
-        private readonly ScheduledCommandInterface $command,
+        ScheduledCommandInterface $command,
         private readonly int $result,
         private readonly ?OutputInterface $log = null,
-        private readonly ?array $profiling = null,
-        private readonly \Exception|\Error|\Throwable|null $exception = null)
+        private readonly ?ExecutionProfile $profile = null,
+        private readonly \Exception|\Error|\Throwable|null $exception = null,
+        private readonly ?ExecutionResult $executionResult = null)
     {
         parent::__construct($command);
     }
 
+    public function getProfile(): ?ExecutionProfile
+    {
+        return $this->profile;
+    }
+
+    /**
+     * Why the command succeeded, failed or did not run (null if the event was created without it).
+     */
+    public function getExecutionResult(): ?ExecutionResult
+    {
+        return $this->executionResult;
+    }
+
+    /**
+     * The return code stored as last return code (the exit code, or -1 if the command did not run / threw an exception).
+     */
     public function getResult(): int
     {
         return $this->result;
@@ -30,19 +46,9 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
         return $this->log;
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
-    public function getProfiling(): ?array
-    {
-        return $this->profiling;
-    }
-
     public function getRuntime(): ?\DateInterval
     {
-        $runtime = $this->profiling['runtime'] ?? null;
-
-        return $runtime instanceof \DateInterval ? $runtime : null;
+        return $this->profile?->getRuntime();
     }
 
     public function getException(): \Exception|\Error|\Throwable|null

@@ -29,7 +29,7 @@ class SchedulerCommandFailedEvent
                 "%s: returncode %s, locked: %s, last execution: %s\n",
                 $command->getName(),
                 $command->getLastReturnCode(),
-                $command->getLocked(),
+                $command->isLocked(),
                 $command->getLastExecution()?->format('Y-m-d H:i') ?? 'Never'
             );
         }

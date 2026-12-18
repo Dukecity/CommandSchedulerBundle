@@ -2,47 +2,24 @@
 
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
-use Doctrine\Persistence\ObjectManager;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Contracts\Translation\TranslatorInterface as ContractsTranslatorInterface;
 
 /**
- * Class BaseController.
+ * Base of the bundle's controllers: access to the scheduled commands and the security headers of the GUI pages.
  *
  * @author Julien Guyon <julienguyon@hotmail.com>
  */
 abstract class AbstractBaseController extends AbstractController
 {
-    private string $managerName;
-    private ManagerRegistry $managerRegistry;
-
-    public function setManagerRegistry(ManagerRegistry $managerRegistry): void
+    public function __construct(protected readonly ScheduledCommandStore $store)
     {
-        $this->managerRegistry = $managerRegistry;
     }
 
-    protected ContractsTranslatorInterface $translator;
-
-    public function setManagerName(string $managerName): void
+    protected function getStore(): ScheduledCommandStore
     {
-        $this->managerName = $managerName;
-    }
-
-    public function getManagerName(): string
-    {
-        return $this->managerName;
-    }
-
-    public function setTranslator(ContractsTranslatorInterface $translator): void
-    {
-        $this->translator = $translator;
-    }
-
-    protected function getDoctrineManager(): ObjectManager
-    {
-        return $this->managerRegistry->getManager($this->managerName);
+        return $this->store;
     }
 
     /**

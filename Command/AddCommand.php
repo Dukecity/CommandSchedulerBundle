@@ -4,10 +4,9 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Exception\InvalidScheduledCommandException;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -25,20 +24,10 @@ class AddCommand extends Command
 {
     use InputValueTrait;
 
-    // use CommandReturnTrait;
-    private ObjectManager $em;
-
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
+        private readonly ScheduledCommandManager $scheduledCommandManager,
         private readonly ScheduledCommandFactory $scheduledCommandFactory,
-        private readonly string $scheduledCommandClass,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -77,37 +66,32 @@ class AddCommand extends Command
         $executeImmediately = (bool) $input->getArgument('executeImmediately');
         $disabled = (bool) $input->getArgument('disabled');
 
+        $cmd = $this->scheduledCommandFactory->create();
+        $cmd->setName($commandName)
+            ->setCommand($command)
+            ->setArguments($arguments)
+            ->setCronExpression($cronExpression)
+            ->setPriority($priority)
+            ->setLogFile($logFile)
+            ->setExecuteImmediately($executeImmediately)
+            ->setDisabled($disabled);
+
         try {
-            $cmd = $this->em->getRepository($this->scheduledCommandClass)
-                        ->findOneBy(['name' => $commandName]);
-
-            if (!$cmd) {
-                $cmd = $this->scheduledCommandFactory->create();
-                $cmd->setName($commandName)
-                ->setCommand($command)
-                ->setArguments($arguments)
-                ->setCronExpression($cronExpression)
-                ->setPriority($priority)
-                ->setLogFile($logFile)
-                ->setExecuteImmediately($executeImmediately)
-                ->setDisabled($disabled);
-
-                $this->em->persist($cmd);
-                $this->em->flush();
-            } else {
-                $io->error(sprintf('Could not add the command %s (already exists)', $commandName));
-
-                return Command::FAILURE;
+            // validates like the GUI: cron expression, allowed command, log file name, unique name, ...
+            $this->scheduledCommandManager->create($cmd);
+        } catch (InvalidScheduledCommandException $e) {
+            $messages = [];
+            foreach ($e->getViolations() as $violation) {
+                $messages[] = $violation->getPropertyPath().': '.$violation->getMessage();
             }
 
-            $io->success(sprintf('The Command %s is added successfully', $commandName));
-
-            return Command::SUCCESS;
-        } catch (\Exception $e) {
-            $io->error(sprintf('Could not add the command %s', $commandName));
-            // var_dump($e->getMessage());
+            $io->error(array_merge([sprintf('Could not add the command %s', $commandName)], $messages));
 
             return Command::FAILURE;
         }
+
+        $io->success(sprintf('The Command %s is added successfully', $commandName));
+
+        return Command::SUCCESS;
     }
 }

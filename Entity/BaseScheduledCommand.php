@@ -2,11 +2,10 @@
 
 namespace Dukecity\CommandSchedulerBundle\Entity;
 
-use Cron\CronExpression as CronExpressionLib;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
-use Lorisleiva\CronTranslator\CronTranslator;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -33,11 +32,12 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
 
     #[Assert\NotBlank]
     #[ORM\Column(type: Types::STRING, length: 150, unique: true, nullable: false)]
-    protected string $name;
+    protected string $name = '';
 
     #[Assert\NotBlank]
+    #[AssertDukecity\AllowedCommand]
     #[ORM\Column(type: Types::STRING, length: 200, nullable: false)]
-    protected string $command;
+    protected string $command = '';
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     protected ?string $arguments = null;
@@ -114,7 +114,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
 
     public function __toString(): string
     {
-        return $this->getName() ?? '';
+        return $this->name;
     }
 
     public function getId(): ?int
@@ -122,14 +122,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this->id;
     }
 
-    public function setId(int $id): static
-    {
-        $this->id = $id;
-
-        return $this;
-    }
-
-    public function getName(): ?string
+    public function getName(): string
     {
         return $this->name;
     }
@@ -141,7 +134,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getCommand(): ?string
+    public function getCommand(): string
     {
         return $this->command;
     }
@@ -165,7 +158,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getCronExpression(): ?string
+    public function getCronExpression(): string
     {
         return $this->cronExpression;
     }
@@ -230,11 +223,6 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this->executeImmediately;
     }
 
-    public function getExecuteImmediately(): bool
-    {
-        return $this->executeImmediately;
-    }
-
     public function setExecuteImmediately(bool $executeImmediately): static
     {
         $this->executeImmediately = $executeImmediately;
@@ -242,12 +230,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function isDisabled(): ?bool
-    {
-        return $this->disabled;
-    }
-
-    public function getDisabled(): ?bool
+    public function isDisabled(): bool
     {
         return $this->disabled;
     }
@@ -259,12 +242,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function isLocked(): ?bool
-    {
-        return $this->locked;
-    }
-
-    public function getLocked(): ?bool
+    public function isLocked(): bool
     {
         return $this->locked;
     }
@@ -358,27 +336,16 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     }
 
     /**
-     * @throws \Exception
+     * The next execution, as scheduler:execute will do it (see CronSchedule): overdue commands return now.
+     *
+     * @return \DateTime|null null if the command is disabled or locked (running)
+     *
+     * @throws \InvalidArgumentException if the cron expression is invalid
      */
     public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime
     {
-        if ($this->getDisabled() || $this->getLocked()) {
-            return null;
-        }
+        $nextRunDate = CronSchedule::getNextRunDate($this, new \DateTimeImmutable(), $checkExecuteImmediately);
 
-        if ($checkExecuteImmediately && $this->getExecuteImmediately()) {
-            return new \DateTime();
-        }
-
-        return new CronExpressionLib((string) $this->getCronExpression())->getNextRunDate();
-    }
-
-    public function getCronExpressionTranslated(): string
-    {
-        try {
-            return CronTranslator::translate((string) $this->getCronExpression());
-        } catch (\Exception $e) {
-            return 'error: could not translate cron expression';
-        }
+        return null === $nextRunDate ? null : \DateTime::createFromImmutable($nextRunDate);
     }
 }

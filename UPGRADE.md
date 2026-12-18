@@ -11,7 +11,7 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 - `getLastExecution(): ?\DateTimeImmutable`, `setLastExecution(\DateTimeImmutable $lastExecution)`
 
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
-of custom entities overriding these methods. `getNextRunDate()` is unchanged.
+of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
 ## New column `tags`
 
@@ -186,22 +186,153 @@ The endpoint now also reports failure (HTTP 417) when exactly one command failed
 `scheduler:unlock` now uses the configured `lock_timeout` when `--lock-timeout` is not given (previously always
 one hour); without both it still defaults to one hour.
 
+## Schedule: never executed commands run, next execution matches the scheduler
+
+`scheduler:execute` and the displayed next execution now use the same rule (`Dukecity\CommandSchedulerBundle\Schedule\CronSchedule`):
+the next run is the first cron match after the last execution or, if the command never ran, after its creation.
+
+- A command that never ran was scheduled from "now" on every `scheduler:execute` and therefore **never ran**.
+  It now runs at its first cron match after `createdAt`. Rows without `lastExecution` and without `createdAt`
+  (created before the column existed and never executed) run on the next `scheduler:execute`.
+  Disable such commands before upgrading if they must not run.
+- `getNextRunDate()` (list, `/command-scheduler/api/list` `DH_NEXT_EXECUTION`, `scheduler:list`, `scheduler:monitor`)
+  returns the current time for overdue commands (a missed run is caught up on the next `scheduler:execute`)
+  instead of the next cron match after now.
+- `ScheduledCommandStore` has an optional last argument `?Psr\Clock\ClockInterface $clock`
+  (the bundle wires the `clock` service).
+
+## `ScheduledCommandStore` replaces `ScheduledCommandQueryService` and `ScheduledCommandRepository` (BC break)
+
+`Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore` reads and writes scheduled commands with the configured
+entity class and entity manager: the methods of the former `ScheduledCommandQueryService` plus `find()`,
+`findByName()`, `findAll()`, `save()`, `remove()`, `flush()` and `clear()`. Inject `ScheduledCommandStore` instead of:
+
+- `ScheduledCommandQueryService` (removed, same method names).
+- `Repository\ScheduledCommandRepository` (removed): the bundle entity uses Doctrine's default repository.
+  `findEnabledCommand()`, `findLockedCommand()`, `findFailedCommand()`, `findCommandsToExecute()`,
+  `findFailedAndTimeoutCommands()`, `getNotLockedCommand()` and the ordered `findAll()` are on the store;
+  `findAllSortedByNextRuntime()` has no replacement (sort by `getNextRunDate()`).
+
+Locking moved to `ScheduledCommandLocker` (`acquire()`, `release()`, `unlock()`); the lock timeout rule is
+`Schedule\LockTimeout::isExpired()`.
+
+## Scheduled commands are validated on every write path
+
+The create form of the GUI now validates new commands completely (previously only the unique name).
+`scheduler:add` validates like the GUI and fails with the violations instead of storing invalid commands.
+The new constraint `AllowedCommand` on `BaseScheduledCommand::$command` requires an existing console command (exact
+name) that the excluded/included/dangerous commands configuration allows. It applies wherever the entity is validated,
+e.g. in EasyAdmin. Commands stored before that violate it can't be saved in the GUI until they are fixed;
+`scheduler:execute` refused to run them already.
+
+Create and update scheduled commands in your own code with `ScheduledCommandManager::create()` / `update()`: they
+validate (throwing `Exception\InvalidScheduledCommandException` with the violations), store, and `create()` dispatches
+`SchedulerCommandCreatedEvent`. Names are unique for custom entities too.
+
+## `CommandPolicy` and an immutable `CommandParser` (BC break)
+
+The allow / deny rules moved to `Dukecity\CommandSchedulerBundle\Service\CommandPolicy` (`isCommandAllowed()`,
+`assertCommandAllowed()`, `DANGEROUS_COMMANDS`, `DANGEROUS_NAMESPACES`, static `isNamespacingValid()`).
+
+- `CommandParser::__construct(CommandLoaderInterface $commandLoader, CommandPolicy $policy)`, no longer the kernel and
+  the option arrays.
+- `CommandParser::setExcludedNamespaces()`, `setIncludedNamespaces()`, `setExcludedCommands()` and
+  `setIncludedCommands()` were removed: a shared service must not allow relaxing the security configuration at
+  runtime. Create a `new CommandParser($loader, new CommandPolicy(...))` for other rules.
+- `CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES` and `isNamespacingValid()` were removed: use
+  `CommandPolicy::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES` / `CommandPolicy::isNamespacingValid()`.
+- `scheduler:execute` throws `Exception\CommandNotAllowedException` (a `RuntimeException`) internally for
+  commands that are not allowed.
+
+## `ExecutionResult` instead of magic return codes
+
+`CommandSchedulerExecution::execute()` returns an `ExecutionResult`: `status` (`ExecutionStatus::Succeeded`,
+`Failed`, `Locked`, `NotAllowed`, `CommandNotFound`, `Error`), `exitCode` (null if the command didn't run) and
+`exception`. `getReturnCode()` gives the former int (`RESULT_ERROR` / `RESULT_LOCKED`). `executeCommand()` was
+removed: use `execute(...)->getReturnCode()`. `SchedulerCommandPostExecutionEvent` has a new optional last constructor
+argument and `getExecutionResult()`.
+
+## `SchedulerCommandSubscriber` split (BC break)
+
+The bundle's subscriber did three things; each is its own subscriber now:
+
+- `SchedulerCommandSubscriber::__construct(LoggerInterface)`: only logs (created, execution started / finished).
+  It no longer handles `SchedulerCommandFailedEvent` / `SchedulerCommandMonitorOkEvent` and takes neither the
+  entity manager (unused) nor the HTTP client / notifier / options.
+- `PingBackSubscriber`: the ping backs after an execution. Requests time out after 10 seconds
+  (`PingBackSubscriber::DEFAULT_TIMEOUT`), a slow endpoint no longer holds up the following scheduled commands.
+- `MonitorNotificationSubscriber`: the `scheduler:monitor` notifications to `monitor_mail`.
+
+`SchedulerCommandSubscriber::redactUrl()` was removed: use `PingBackSubscriber::redactUrl()`.
+If you extended `SchedulerCommandSubscriber` (as the former docs example did), implement `EventSubscriberInterface`
+instead, see `Resources/doc/integrations/events/CustomSchedulerCommandSubscriber.php`.
+
+The option `ping_back_provider` was never used and was removed: delete it from your configuration.
+
+## Entity interface (BC break)
+
+`ScheduledCommandInterface` only describes the scheduled command:
+
+- removed `setId()` (the id is generated by Doctrine), `getDisabled()`, `getLocked()`, `getExecuteImmediately()`
+  (use `isDisabled()`, `isLocked()`, `isExecuteImmediately()`), `getCronExpressionTranslated()` and `__toString()`
+  (the interface extends `\Stringable`).
+- `getName()`, `getCommand()` and `getCronExpression()` return `string` (`''` for a new entity, it used to be an
+  error for name and command), `isDisabled()` and `isLocked()` return `bool`.
+
+`BaseScheduledCommand` follows the interface. `getCronExpressionTranslated()` was removed from it as well: use the
+Twig filter `{{ command.cronExpression|cron_translate }}` or `CronExpressionExtension::translate()`.
+Custom entities that override these getters must use the new return types.
+
+`SchedulerCommandPostExecutionEvent`: the profiling is an `ExecutionProfile` (`getProfile()`, with `startRun`,
+`endRun`, `getRuntime()`). `getProfiling()` and the profiling array constructor argument were removed: pass an
+`ExecutionProfile`.
+
+## Process isolation
+
+New options `process_isolation` (default `false`), `console_path` and `process_timeout`, see the README.
+`CommandSchedulerExecution` has a new optional last constructor argument `?ProcessCommandRunner`.
+
+## Private services (BC break)
+
+The bundle's services are private and no longer autowired implicitly (every argument is explicit). Inject them,
+e.g. `ScheduledCommandStore`, `ScheduledCommandManager`, `CommandSchedulerExecution`, `CommandParser`; they are
+registered under their class name, so autowiring by type works. `$container->get()` works only for the controllers.
+
+`log_path: false` (or `null` / `''`) disables the log files of the scheduled commands. An empty log path used to
+become `/` and the scheduler tried to write the log files into the file system root.
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
 
-- `CommandSchedulerExecution`: removed the last argument (`ScheduledCommandQueryService`).
-  `executeCommand()` now returns `CommandSchedulerExecution::RESULT_LOCKED` (-2) without running the command if it
-  is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
-- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandQueryService)`.
-- `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandQueryService` is required.
-- `StartSchedulerCommand`: removed `$scheduledCommandClass`, new required `$pidFile`; `StopSchedulerCommand`: new required `$pidFile`.
-- `ApiController::setLockTimeout()`, `MonitorCommand`, `UnlockCommand` and `ScheduledCommandQueryService::findFailedAndTimeoutCommands()`
+- `CommandSchedulerExecution`: `__construct(KernelInterface, string $logPath, ?LoggerInterface, EventDispatcherInterface, ManagerRegistry, string $managerName, ScheduledCommandStore, ScheduledCommandLocker, ?CommandPolicy = null)`
+  (the log path instead of the parameter bag)
+  (`$scheduledCommandClass` and the former last argument `ScheduledCommandQueryService` were removed).
+  A command locked by another process is not run (`RESULT_LOCKED`, -2); unknown commands, invalid arguments and
+  exceptions give `RESULT_ERROR` (-1).
+- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandStore, string $environment)`. The scheduled
+  commands run in `%kernel.environment%` (the environment of `scheduler:execute`); previously the environment fell back
+  to `test` when the `--env` option was not available (e.g. a command tester or a custom console application).
+- `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.
+- `StartSchedulerCommand`: now `__construct(ScheduledCommandStore, string $pidFile)`; `StopSchedulerCommand`: new required `$pidFile`.
+- `AddCommand`: `__construct(ScheduledCommandManager, ScheduledCommandFactory)`; `RemoveCommand`, `DisableCommand`,
+  `ExecuteImmediatelyCommand`: `__construct(ScheduledCommandStore)`; `ListCommand`: `__construct(ScheduledCommandStore, DateTimeFormatter)`;
+  `UnlockCommand`: `__construct(ScheduledCommandStore, ScheduledCommandLocker, int|false $lockTimeout)`.
+  (`ManagerRegistry`, `$managerName` and `$scheduledCommandClass` were removed.)
+- Controllers get their dependencies through the constructor; all setters were removed
+  (`setManagerRegistry()`, `setManagerName()`, `getManagerName()`, `getDoctrineManager()`, `setTranslator()`,
+  `setScheduledCommandClass()`, `ApiController::setLockTimeout()` / `setLogger()` / `setCommandParser()` /
+  `setQueryService()` / `setMonitorDetails()`):
+  - `AbstractBaseController::__construct(ScheduledCommandStore)`, `getStore()`
+  - `ListController::__construct(ScheduledCommandStore, ScheduledCommandLocker, TranslatorInterface)`
+  - `DetailController::__construct(ScheduledCommandStore, ScheduledCommandFactory, ScheduledCommandManager, TranslatorInterface)`
+  - `ApiController::__construct(ScheduledCommandStore, CommandParser, LoggerInterface, int|false $lockTimeout = false, bool $monitorDetails = false)`
+- `MonitorCommand`, `UnlockCommand` and `ScheduledCommandStore::findFailedAndTimeoutCommands()`
   take `int|false` as lock timeout (`false`: no timeout).
-- `CommandParser`: new optional last argument `$allowDangerousCommands`; `ApiController::setMonitorDetails()`.
-- `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
-- `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
-- `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.
+- `ScheduledCommandType`: `$scheduledCommandClass` is required.
+- `DependencyInjection\Compiler\ScheduledCommandMappingPass` was removed: the bundle registers its entity mapping only
+  if the parameter `dukecity_command_scheduler.default_entity_mapping` exists, which the extension sets without a
+  custom `scheduled_command_class`.
 
 # Upgrade to 6.0
 

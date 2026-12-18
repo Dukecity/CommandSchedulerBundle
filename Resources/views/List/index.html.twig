@@ -79,7 +79,7 @@
                     {%- endfor -%}
                 </td>
                 <td>
-                    <span title="{{ command.getCronExpressionTranslated() }}">{{ command.cronExpression }}</span>
+                    <span title="{{ command.cronExpression|cron_translate }}">{{ command.cronExpression }}</span>
                 </td>
                 <td>
                     {{ command.logFile }}

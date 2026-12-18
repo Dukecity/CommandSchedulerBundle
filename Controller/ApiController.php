@@ -3,10 +3,9 @@
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
 use Cron\CronExpression as CronExpressionLib;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Lorisleiva\CronTranslator\CronTranslator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,49 +24,18 @@ class ApiController extends AbstractBaseController
      */
     public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
 
-    /** Seconds after which a locked command is reported as timed out, false: never. */
-    private int|false $lockTimeout = false;
-    private LoggerInterface $logger;
-    private CommandParser $commandParser;
-    /** @var class-string<ScheduledCommandInterface> */
-    private string $scheduledCommandClass = ScheduledCommand::class;
-    private ScheduledCommandQueryService $queryService;
-    private bool $monitorDetails = false;
-
-    public function setLockTimeout(int|false $lockTimeout): void
-    {
-        $this->lockTimeout = $lockTimeout;
-    }
-
-    public function setLogger(LoggerInterface $logger): void
-    {
-        $this->logger = $logger;
-    }
-
-    public function setCommandParser(CommandParser $commandParser): void
-    {
-        $this->commandParser = $commandParser;
-    }
-
     /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
+     * @param int|false $lockTimeout    option "lock_timeout": seconds after which a locked command is reported as timed out, false: never
+     * @param bool      $monitorDetails option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them
      */
-    public function setScheduledCommandClass(string $scheduledCommandClass): void
-    {
-        $this->scheduledCommandClass = $scheduledCommandClass;
-    }
-
-    public function setQueryService(ScheduledCommandQueryService $queryService): void
-    {
-        $this->queryService = $queryService;
-    }
-
-    /**
-     * Option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them.
-     */
-    public function setMonitorDetails(bool $monitorDetails): void
-    {
-        $this->monitorDetails = $monitorDetails;
+    public function __construct(
+        ScheduledCommandStore $store,
+        private readonly CommandParser $commandParser,
+        private readonly LoggerInterface $logger,
+        private readonly int|false $lockTimeout = false,
+        private readonly bool $monitorDetails = false,
+    ) {
+        parent::__construct($store);
     }
 
     /**
@@ -87,7 +55,7 @@ class ApiController extends AbstractBaseController
                 'NAME' => $command->getName(),
                 'COMMAND' => $command->getCommand(),
                 'LAST_RETURN_CODE' => $command->getLastReturnCode(),
-                'B_LOCKED' => $command->getLocked(),
+                'B_LOCKED' => $command->isLocked(),
                 'DH_LAST_EXECUTION' => $command->getLastExecution(),
                 'DH_NEXT_EXECUTION' => $command->getNextRunDate(),
                 'TAGS' => $command->getTags(),
@@ -149,11 +117,7 @@ class ApiController extends AbstractBaseController
      */
     public function listAction(): JsonResponse
     {
-        $commands = $this->getDoctrineManager()
-            ->getRepository($this->scheduledCommandClass)
-            ->findAll();
-
-        return $this->json($this->getCommandsAsArray($commands));
+        return $this->json($this->getCommandsAsArray($this->getStore()->findAll()));
     }
 
     /**
@@ -166,7 +130,7 @@ class ApiController extends AbstractBaseController
      */
     public function monitorAction(): JsonResponse
     {
-        $failedCommands = $this->queryService->findFailedAndTimeoutCommands($this->lockTimeout);
+        $failedCommands = $this->getStore()->findFailedAndTimeoutCommands($this->lockTimeout);
 
         // the monitor endpoint is often exposed to external uptime checks: by default don't reveal
         // anything about the commands, never arguments / log paths

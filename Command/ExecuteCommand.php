@@ -6,7 +6,8 @@
 namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandQueryService;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\LockableTrait;
@@ -14,7 +15,8 @@ use Symfony\Component\Console\Exception\ExceptionInterface;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\ConsoleSectionOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -26,19 +28,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'scheduler:execute', description: 'Execute scheduled commands')]
 class ExecuteCommand extends Command
 {
-    use InputValueTrait;
-
     use LockableTrait;
-
-    private string $dumpMode;
-    private int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL;
-    private OutputInterface $output;
-    private InputInterface $input;
-    private string $env;
 
     public function __construct(
         private readonly CommandSchedulerExecution $commandSchedulerExecution,
-        private readonly ScheduledCommandQueryService $queryService,
+        private readonly ScheduledCommandStore $store,
+        private readonly string $environment,
     ) {
         parent::__construct();
     }
@@ -62,108 +57,95 @@ HELP
     }
 
     /**
-     * Initialize parameters and services used in execute function.
-     */
-    protected function initialize(InputInterface $input, OutputInterface $output): void
-    {
-        $this->output = $output;
-        $this->input = $input;
-
-        $this->dumpMode = self::toString($this->input->getOption('dump'));
-
-        try {
-            $this->env = self::toString($this->input->getOption('env'), 'test');
-        } catch (\Exception) {
-            $this->env = 'test';
-        }
-
-        // Store the original verbosity before apply the quiet parameter
-        $this->commandsVerbosity = $this->output->getVerbosity();
-
-        if (true === $this->input->getOption('no-output')) {
-            $this->output->setVerbosity(OutputInterface::VERBOSITY_QUIET);
-        }
-    }
-
-    /**
-     * {@inheritdoc}
-     *
-     * @throws \Exception
      * @throws ExceptionInterface
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        // the verbosity of the scheduled commands (their log files), before --no-output silences the scheduler
+        $commandsVerbosity = $output->getVerbosity();
+
+        if (true === $input->getOption('no-output')) {
+            $output->setVerbosity(OutputInterface::VERBOSITY_QUIET);
+        }
+
         /*
          * Be sure that there are no overlapping Execution of commands.
-         * The command is released at the end of this function
          * @see https://symfony.com/doc/current/console/lockable_trait.html
          */
         if (!$this->lock()) {
-            $this->output->writeln('The command is already running in another process.');
+            $output->writeln('The command is already running in another process.');
 
             return Command::SUCCESS;
         }
 
-        // For Unittests ;(
-        if (is_a($this->output, ConsoleOutput::class)) {
-            $sectionListing = $this->output->section();
-            $sectionProgressbar = $this->output->section();
-            $io = new SymfonyStyle($this->input, $sectionListing);
-        } else {
-            $sectionProgressbar = $this->output;
-            $io = new SymfonyStyle($this->input, $this->output);
-            // $this->env="test";
+        try {
+            $this->executeDueCommands($input, $output, (bool) $input->getOption('dump'), $commandsVerbosity);
+        } finally {
+            $this->release();
         }
-
-        $commandsToExecute = $this->queryService->findCommandsToExecute();
-        $amountCommands = count($commandsToExecute);
-
-        $io->title('Start : '.($this->dumpMode ? 'Dump' : 'Execute').' of '.$amountCommands.' scheduled command(s)');
-
-        if ($amountCommands >= 1) {
-            // dry-run ?
-            if ($this->input->getOption('dump')) {
-                foreach ($commandsToExecute as $command) {
-                    $io->info($command->getName().': '.$command->getCommand().' '.$command->getArguments());
-                }
-            } else {
-                // Execute
-                // $sectionProgressbar = $this->output->section();
-                $progress = new ProgressBar($sectionProgressbar);
-                $progress->setMessage('Start');
-                $progress->start($amountCommands);
-
-                foreach ($commandsToExecute as $command) {
-                    $progress->setMessage('Start Execution of '.$command->getCommand().' '.$command->getArguments());
-                    $io->comment('Start Execution of '.$command->getCommand().' '.$command->getArguments());
-
-                    $result = $this->commandSchedulerExecution->executeCommand($command, $this->env, $this->commandsVerbosity);
-
-                    if (0 === $result) {
-                        $io->success($command->getName().': '.$command->getCommand().' '.$command->getArguments());
-                    } elseif (CommandSchedulerExecution::RESULT_LOCKED === $result) {
-                        $io->warning($command->getName().': SKIPPED (locked by another process): '.$command->getCommand().' '.$command->getArguments());
-                    } else {
-                        $io->error($command->getName().': ERROR '.$result.': '.$command->getCommand().' '.$command->getArguments());
-                    }
-
-                    $progress->advance();
-                }
-
-                $progress->finish();
-
-                if (method_exists($sectionProgressbar, 'clear')) {
-                    $sectionProgressbar->clear();
-                }
-
-                $io->section('Finished Executions');
-            }
-        } else {
-            $io->success('Nothing to do.');
-        }
-
-        $this->release();
 
         return Command::SUCCESS;
+    }
+
+    private function executeDueCommands(InputInterface $input, OutputInterface $output, bool $dumpMode, int $commandsVerbosity): void
+    {
+        // a real console: the listing and the progress bar get their own sections, so the bar can be cleared
+        if ($output instanceof ConsoleOutputInterface) {
+            $io = new SymfonyStyle($input, $output->section());
+            $progressOutput = $output->section();
+        } else {
+            $io = new SymfonyStyle($input, $output);
+            $progressOutput = $output;
+        }
+
+        $commandsToExecute = $this->store->findCommandsToExecute();
+        $amountCommands = count($commandsToExecute);
+
+        $io->title('Start : '.($dumpMode ? 'Dump' : 'Execute').' of '.$amountCommands.' scheduled command(s)');
+
+        if (0 === $amountCommands) {
+            $io->success('Nothing to do.');
+
+            return;
+        }
+
+        if ($dumpMode) {
+            foreach ($commandsToExecute as $command) {
+                $io->info($command->getName().': '.$command->getCommand().' '.$command->getArguments());
+            }
+
+            return;
+        }
+
+        $progress = new ProgressBar($progressOutput);
+        $progress->setMessage('Start');
+        $progress->start($amountCommands);
+
+        foreach ($commandsToExecute as $command) {
+            $label = $command->getCommand().' '.$command->getArguments();
+            $progress->setMessage('Start Execution of '.$label);
+            $io->comment('Start Execution of '.$label);
+
+            // the scheduled commands run in the environment of the scheduler (bin/console --env=...)
+            $result = $this->commandSchedulerExecution->execute($command, $this->environment, $commandsVerbosity);
+
+            match ($result->status) {
+                ExecutionStatus::Succeeded => $io->success($command->getName().': '.$label),
+                ExecutionStatus::Locked => $io->warning($command->getName().': SKIPPED (locked by another process): '.$label),
+                ExecutionStatus::NotAllowed => $io->error($command->getName().': NOT ALLOWED (excluded/included commands configuration): '.$label),
+                ExecutionStatus::CommandNotFound => $io->error($command->getName().': COMMAND NOT FOUND: '.$label),
+                ExecutionStatus::Failed, ExecutionStatus::Error => $io->error($command->getName().': ERROR '.$result->getReturnCode().': '.$label),
+            };
+
+            $progress->advance();
+        }
+
+        $progress->finish();
+
+        if ($progressOutput instanceof ConsoleSectionOutput) {
+            $progressOutput->clear();
+        }
+
+        $io->section('Finished Executions');
     }
 }

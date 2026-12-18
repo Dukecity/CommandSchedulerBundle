@@ -5,11 +5,14 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 use Dukecity\CommandSchedulerBundle\Controller\DetailController;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\OptionsResolver\Exception\UndefinedOptionsException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Without the CSRF form extension the detail form must fail instead of accepting unprotected submissions.
@@ -26,9 +29,13 @@ class DetailControllerCsrfTest extends TestCase
         $container = new Container();
         $container->set('form.factory', $formFactory);
 
-        $controller = new DetailController();
+        $controller = new DetailController(
+            $this->createStub(ScheduledCommandStore::class),
+            new ScheduledCommandFactory(ScheduledCommand::class),
+            $this->createStub(ScheduledCommandManager::class),
+            $this->createStub(TranslatorInterface::class),
+        );
         $controller->setContainer($container);
-        $controller->setScheduledCommandFactory(new ScheduledCommandFactory(ScheduledCommand::class));
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('requires CSRF protection');

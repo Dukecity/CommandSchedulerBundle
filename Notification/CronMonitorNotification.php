@@ -70,7 +70,7 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
                 "%s: returncode %s, locked: %s, last execution: %s\n\n",
                 $command->getName(),
                 $command->getLastReturnCode(),
-                $command->getLocked(),
+                $command->isLocked(),
                 $command->getLastExecution()?->format('Y-m-d H:i') ?? 'never'
             );
         }

@@ -119,6 +119,54 @@ class DetailControllerTest extends WebTestCase
     }
 
     /**
+     * The entity constraints (cron expression, log file name, ...) apply to new commands, not only "unique name".
+     */
+    public function testNewSaveWithInvalidValuesIsRejected(): void
+    {
+        $this->databaseTool->loadFixtures([]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
+        $form = $crawler->selectButton('Save')->form();
+        $form->setValues([
+            'command_scheduler_detail[name]' => 'invalid',
+            'command_scheduler_detail[command]' => 'about',
+            'command_scheduler_detail[cronExpression]' => 'not a cron',
+            'command_scheduler_detail[logFile]' => '../escape.log',
+        ]);
+        $crawler = $this->client->submit($form);
+
+        // the form is shown again with errors, nothing is saved
+        $this->assertEquals(1, $crawler->filter('button[id="command_scheduler_detail_save"]')->count());
+        $this->assertNull($this->getStoredCommand('invalid'));
+    }
+
+    /**
+     * The entity constraints also apply when an existing command is edited (guards the default validation group).
+     */
+    public function testEditSaveWithInvalidValuesIsRejected(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $form = $crawler->selectButton('Save')->form();
+        $form->setValues([
+            'command_scheduler_detail[cronExpression]' => 'not a cron',
+        ]);
+        $crawler = $this->client->submit($form);
+
+        $this->assertEquals(1, $crawler->filter('button[id="command_scheduler_detail_save"]')->count());
+        $this->assertSame('@daily', $this->getStoredCommand('CommandTestOne')?->getCronExpression());
+    }
+
+    private function getStoredCommand(string $name): ?ScheduledCommandInterface
+    {
+        $em = $this->client->getContainer()->get('doctrine')->getManager();
+        $em->clear();
+
+        return $em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $name]);
+    }
+
+    /**
      * The form schedules commands on the server: a submission without a valid CSRF token must not be saved.
      */
     public function testNewSaveWithoutValidCsrfTokenIsRejected(): void

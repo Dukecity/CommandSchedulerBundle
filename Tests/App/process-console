@@ -1,0 +1,11 @@
+#!/usr/bin/env php
+<?php
+
+// console of the test application for the "process_isolation" tests (without symfony/runtime)
+
+use App\Tests\App\AppKernel;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+
+require dirname(__DIR__, 2).'/vendor/autoload.php';
+
+exit(new Application(new AppKernel())->run());

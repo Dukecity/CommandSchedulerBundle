@@ -4,8 +4,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -26,15 +25,10 @@ class StartSchedulerCommand extends Command
 {
     use SchedulerPidFileTrait;
 
-    private ObjectManager $em;
-
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
+        private readonly ScheduledCommandStore $store,
         private readonly string $pidFile,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -167,8 +161,8 @@ HELP
             }
 
             $command->run($input, $output);
-            // detach all entities between runs (clear() takes no entity class since ORM 3)
-            $this->em->clear();
+            // detach all entities between runs
+            $this->store->clear();
         }
     }
 }

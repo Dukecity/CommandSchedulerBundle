@@ -2,9 +2,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Symfony\Bridge\Doctrine\ManagerRegistry;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -21,22 +20,14 @@ class DisableCommand extends Command
 {
     use InputValueTrait;
 
-    private ObjectManager $em;
     private SymfonyStyle $io;
 
     private bool $disableAll;
     private ?string $scheduledCommandName = null;
 
-    /**
-     * @param class-string<ScheduledCommandInterface> $scheduledCommandClass
-     */
     public function __construct(
-        ManagerRegistry $managerRegistry,
-        string $managerName,
-        private readonly string $scheduledCommandClass,
+        private readonly ScheduledCommandStore $store,
     ) {
-        $this->em = $managerRegistry->getManager($managerName);
-
         parent::__construct();
     }
 
@@ -73,24 +64,18 @@ class DisableCommand extends Command
             return Command::FAILURE;
         }
 
-        $repository = $this->em->getRepository($this->scheduledCommandClass);
-
         // disable ALL
         if ($this->disableAll) {
             // disable all commands
-            $commands = $repository->findAll();
-
-            if ($commands) {
-                foreach ($commands as $command) {
-                    // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
-                    if ($command->getCommand() !== $this->getName()) {
-                        $this->disable($command);
-                    }
+            foreach ($this->store->findAll() as $command) {
+                // @see https://github.com/Dukecity/CommandSchedulerBundle/issues/46
+                if ($command->getCommand() !== $this->getName()) {
+                    $this->disable($command);
                 }
             }
         } else {
             // disable one
-            $scheduledCommand = $repository->findOneBy(['name' => $this->scheduledCommandName]);
+            $scheduledCommand = $this->store->findByName((string) $this->scheduledCommandName);
 
             if (null === $scheduledCommand) {
                 $this->io->error(
@@ -109,7 +94,7 @@ class DisableCommand extends Command
             }
         }
 
-        $this->em->flush();
+        $this->store->flush();
 
         return Command::SUCCESS;
     }

@@ -131,6 +131,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
         $this->assertTrue($builder->hasParameter('dukecity_command_scheduler.use_default_entity'));
         $this->assertTrue($builder->getParameter('dukecity_command_scheduler.use_default_entity'));
+        $this->assertTrue($builder->hasParameter(DukecityCommandSchedulerExtension::DEFAULT_ENTITY_MAPPING_PARAMETER));
     }
 
     public function testUseDefaultEntityParameterFalseWhenCustomClass(): void
@@ -143,6 +144,8 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
         $this->assertTrue($builder->hasParameter('dukecity_command_scheduler.use_default_entity'));
         $this->assertFalse($builder->getParameter('dukecity_command_scheduler.use_default_entity'));
+        // its presence would enable the bundle entity mapping (DoctrineOrmMappingsPass $enabledParameter)
+        $this->assertFalse($builder->hasParameter(DukecityCommandSchedulerExtension::DEFAULT_ENTITY_MAPPING_PARAMETER));
     }
 
     /**
@@ -161,6 +164,36 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
      * "lock_timeout" is either false (disabled) or a positive int: false must never reach an int parameter
      * and silently become a timeout of 0 seconds.
      */
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function logPathProvider(): iterable
+    {
+        yield 'false' => [false, ''];
+        yield 'null' => [null, ''];
+        yield 'empty' => ['', ''];
+        yield 'directory' => ['/var/log/scheduler', '/var/log/scheduler'];
+    }
+
+    /**
+     * false / null disable the log files: they must not reach the string argument of the executor.
+     */
+    #[DataProvider('logPathProvider')]
+    public function testLogPathIsNormalized(mixed $value, string $expected): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['log_path' => $value]], $builder);
+
+        $this->assertSame($expected, $builder->getParameter('dukecity_command_scheduler.log_path'));
+    }
+
+    public function testInvalidLogPathIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        new DukecityCommandSchedulerExtension()->load([['log_path' => 42]], new ContainerBuilder());
+    }
+
     #[DataProvider('lockTimeoutProvider')]
     public function testLockTimeoutIsNormalized(mixed $value, int|false $expected): void
     {

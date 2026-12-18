@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Event;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionProfile;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -16,14 +17,14 @@ class SchedulerCommandPostExecutionEventTest extends TestCase
         $start = new \DateTimeImmutable('2026-01-01 10:00:00');
         $end = new \DateTimeImmutable('2026-01-01 10:00:05');
         $exception = new \RuntimeException('boom');
-        $profiling = ['startRun' => $start, 'endRun' => $end, 'runtime' => $start->diff($end)];
+        $profile = new ExecutionProfile($start, $end);
 
-        $event = new SchedulerCommandPostExecutionEvent($command, 1, $log, $profiling, $exception);
+        $event = new SchedulerCommandPostExecutionEvent($command, 1, $log, $profile, $exception);
 
         $this->assertSame($command, $event->getCommand());
         $this->assertSame(1, $event->getResult());
         $this->assertSame($log, $event->getLog());
-        $this->assertSame($profiling, $event->getProfiling());
+        $this->assertSame($profile, $event->getProfile());
         $this->assertSame(5, $event->getRuntime()->s);
         $this->assertSame($exception, $event->getException());
     }
@@ -33,7 +34,7 @@ class SchedulerCommandPostExecutionEventTest extends TestCase
         $event = new SchedulerCommandPostExecutionEvent(new ScheduledCommand(), 0);
 
         $this->assertNull($event->getLog());
-        $this->assertNull($event->getProfiling());
+        $this->assertNull($event->getProfile());
         $this->assertNull($event->getRuntime());
         $this->assertNull($event->getException());
     }

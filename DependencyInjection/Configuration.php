@@ -29,8 +29,11 @@ class Configuration implements ConfigurationInterface
                 ->end()
                 ->scalarNode('doctrine_manager')->defaultValue('default')->end()
                 ->scalarNode('log_path')
-                    ->info('Directory of the scheduled command log files. Keep it apart from the application logs: the log file name is chosen in the GUI ("prod.log" would write into the application log).')
+                    ->info('Directory of the scheduled command log files, false: no log files. Keep it apart from the application logs: the log file name is chosen in the GUI ("prod.log" would write into the application log).')
                     ->defaultValue('%kernel.logs_dir%/command-scheduler')
+                    ->validate()
+                        ->always(self::normalizeLogPath(...))
+                    ->end()
                 ->end()
                 ->scalarNode('pid_file')
                     ->info('PID file of the scheduler daemon (scheduler:start / scheduler:stop). Keep it out of shared directories like /tmp.')
@@ -43,7 +46,19 @@ class Configuration implements ConfigurationInterface
                         ->always(self::normalizeLockTimeout(...))
                     ->end()
                 ->end()
-                ->scalarNode('ping_back_provider')->defaultValue(null)->end()
+                ->booleanNode('process_isolation')
+                    ->info('Run every scheduled command in its own PHP process (requires symfony/process): a fatal error, exit() or memory leak of a command does not stop the scheduler.')
+                    ->defaultFalse()
+                ->end()
+                ->scalarNode('console_path')
+                    ->info('The console script used with "process_isolation".')
+                    ->defaultValue('%kernel.project_dir%/bin/console')
+                ->end()
+                ->integerNode('process_timeout')
+                    ->info('Seconds after which a command started with "process_isolation" is stopped (it fails with return code -1). null: no timeout.')
+                    ->defaultNull()
+                    ->min(1)
+                ->end()
                 ->booleanNode('ping_back')->defaultValue(true)->end()
                 ->booleanNode('ping_back_failed')->defaultValue(true)->end()
                 ->booleanNode('ping_back_allow_private_network')
@@ -79,7 +94,7 @@ class Configuration implements ConfigurationInterface
                     ->end()
                 ->end()
                 ->booleanNode('allow_dangerous_commands')
-                    ->info('Allow scheduling commands with direct database / secrets / file system access or that destroy data (doctrine:query:sql, doctrine:schema:update, error:dump, session:clear, secrets:*, make:*, ..., see CommandParser::DANGEROUS_COMMANDS). Anyone with access to the GUI could run them.')
+                    ->info('Allow scheduling commands with direct database / secrets / file system access or that destroy data (doctrine:query:sql, doctrine:schema:update, error:dump, session:clear, secrets:*, make:*, ..., see CommandPolicy::DANGEROUS_COMMANDS). Anyone with access to the GUI could run them.')
                     ->defaultValue(false)
                 ->end()
                 ->variableNode('included_commands')
@@ -116,6 +131,22 @@ class Configuration implements ConfigurationInterface
         }
 
         throw new \InvalidArgumentException(sprintf('"lock_timeout" must be false or a positive number of seconds, got %s.', get_debug_type($value)));
+    }
+
+    /**
+     * false / null / '' disable the log files ('').
+     */
+    private static function normalizeLogPath(mixed $value): string
+    {
+        if (null === $value || false === $value || '' === $value) {
+            return '';
+        }
+
+        if (!is_string($value)) {
+            throw new \InvalidArgumentException(sprintf('"log_path" must be a directory or false, got %s.', get_debug_type($value)));
+        }
+
+        return $value;
     }
 
     /**
