@@ -7,7 +7,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Exception\InvalidScheduledCommandException;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
 use Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
@@ -86,6 +88,25 @@ class CustomEntityIntegrationTest extends WebTestCase
             $metadataFactory->getAllMetadata()
         );
         $this->assertNotContains(ScheduledCommand::class, $mappedClasses);
+    }
+
+    /**
+     * Custom entities have no UniqueEntity constraint: the manager still refuses a duplicate name.
+     */
+    public function testManagerRejectsDuplicateNameOfCustomEntity(): void
+    {
+        $container = $this->client->getContainer()->get('test.service_container');
+        $factory = $container->get(ScheduledCommandFactory::class);
+        $manager = $container->get(ScheduledCommandManager::class);
+
+        $first = $factory->create()->setName('duplicate')->setCommand('about')->setCronExpression('@daily');
+        $manager->create($first);
+
+        $second = $factory->create()->setName('duplicate')->setCommand('about')->setCronExpression('@daily');
+
+        $this->expectException(InvalidScheduledCommandException::class);
+        $this->expectExceptionMessage(ScheduledCommandManager::DUPLICATE_NAME_MESSAGE);
+        $manager->create($second);
     }
 
     /**

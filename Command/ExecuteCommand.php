@@ -6,6 +6,7 @@
 namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -137,15 +138,16 @@ HELP
                     $progress->setMessage('Start Execution of '.$command->getCommand().' '.$command->getArguments());
                     $io->comment('Start Execution of '.$command->getCommand().' '.$command->getArguments());
 
-                    $result = $this->commandSchedulerExecution->executeCommand($command, $this->env, $this->commandsVerbosity);
+                    $result = $this->commandSchedulerExecution->execute($command, $this->env, $this->commandsVerbosity);
+                    $label = $command->getCommand().' '.$command->getArguments();
 
-                    if (0 === $result) {
-                        $io->success($command->getName().': '.$command->getCommand().' '.$command->getArguments());
-                    } elseif (CommandSchedulerExecution::RESULT_LOCKED === $result) {
-                        $io->warning($command->getName().': SKIPPED (locked by another process): '.$command->getCommand().' '.$command->getArguments());
-                    } else {
-                        $io->error($command->getName().': ERROR '.$result.': '.$command->getCommand().' '.$command->getArguments());
-                    }
+                    match ($result->status) {
+                        ExecutionStatus::Succeeded => $io->success($command->getName().': '.$label),
+                        ExecutionStatus::Locked => $io->warning($command->getName().': SKIPPED (locked by another process): '.$label),
+                        ExecutionStatus::NotAllowed => $io->error($command->getName().': NOT ALLOWED (excluded/included commands configuration): '.$label),
+                        ExecutionStatus::CommandNotFound => $io->error($command->getName().': COMMAND NOT FOUND: '.$label),
+                        ExecutionStatus::Failed, ExecutionStatus::Error => $io->error($command->getName().': ERROR '.$result->getReturnCode().': '.$label),
+                    };
 
                     $progress->advance();
                 }

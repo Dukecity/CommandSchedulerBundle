@@ -48,6 +48,11 @@
 - New `ScheduledCommandStore`: the only service reading and writing scheduled commands (configured entity class and entity manager); commands and controllers use it instead of their own repository lookups. `ScheduledCommandQueryService` is deprecated (it extends the store)
 - New `ScheduledCommandLocker` and `Schedule\LockTimeout`: locking at execution start, unlocking at the end and manual unlocking (`scheduler:unlock`, GUI) in one place, one lock timeout rule for `scheduler:monitor`, `/command-scheduler/monitor` and `scheduler:unlock`
 - Fix: the list, `/command-scheduler/api/list`, `scheduler:list` and `scheduler:remove` completion were only sorted (enabled first, then priority) with the bundle's repository; custom entities are sorted the same way now
+- Fix: the create form of the GUI only checked the unique name: the cron expression, log file name, ping back URLs and tags of new commands were not validated (`validation_groups` `['new']` replaced the default group)
+- `scheduler:add` validates like the GUI (it stored empty names, invalid cron expressions, unknown, excluded and dangerous commands) and reports the violations; new `ScheduledCommandManager::create()` / `update()` validate, store and dispatch `SchedulerCommandCreatedEvent`, which was never dispatched before
+- New constraint `AllowedCommand` on `BaseScheduledCommand::$command`: the command must exist and be allowed by the excluded/included/dangerous commands configuration on every write path (GUI, `scheduler:add`, EasyAdmin, own code)
+- New `CommandPolicy`: the immutable allow / deny rules, used by the GUI, the API, the constraint and `scheduler:execute`. `CommandParser` lists and describes the allowed commands; its setters were removed, so the configuration can't be relaxed at runtime (BC break, see UPGRADE)
+- New `CommandSchedulerExecution::execute()` returns an `ExecutionResult` (status: succeeded, failed, locked, not allowed, command not found, error; exit code; exception), also available in `SchedulerCommandPostExecutionEvent::getExecutionResult()`; `scheduler:execute` reports why a command did not run. `executeCommand()` (int return code) is deprecated
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:

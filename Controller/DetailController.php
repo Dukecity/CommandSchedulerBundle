@@ -3,8 +3,11 @@
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Exception\InvalidScheduledCommandException;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,6 +24,12 @@ class DetailController extends AbstractBaseController
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_detail';
 
     private ScheduledCommandFactory $scheduledCommandFactory;
+    private ScheduledCommandManager $scheduledCommandManager;
+
+    public function setScheduledCommandManager(ScheduledCommandManager $scheduledCommandManager): void
+    {
+        $this->scheduledCommandManager = $scheduledCommandManager;
+    }
 
     public function setScheduledCommandFactory(ScheduledCommandFactory $scheduledCommandFactory): void
     {
@@ -32,7 +41,8 @@ class DetailController extends AbstractBaseController
      */
     public function edit(Request $request, ?int $id = null): Response
     {
-        $validationGroups = [];
+        // the "new" group (unique name of the bundle entity) adds to the entity constraints, it doesn't replace them
+        $validationGroups = ['Default'];
         $scheduledCommand = $id ? $this->getStore()->find($id) : null;
         if (!$scheduledCommand) {
             $scheduledCommand = $this->scheduledCommandFactory->create();
@@ -50,12 +60,24 @@ class DetailController extends AbstractBaseController
                 return $this->redirectToRoute('dukecity_command_scheduler_list');
             }
 
-            $this->getStore()->save($scheduledCommand);
+            try {
+                if (null === $scheduledCommand->getId()) {
+                    $this->scheduledCommandManager->create($scheduledCommand);
+                } else {
+                    $this->scheduledCommandManager->update($scheduledCommand);
+                }
 
-            // Add a flash message and do a redirect to the list
-            $this->addFlash('success', $this->translator->trans('flash.success', [], 'DukecityCommandScheduler'));
+                // Add a flash message and do a redirect to the list
+                $this->addFlash('success', $this->translator->trans('flash.success', [], 'DukecityCommandScheduler'));
 
-            return $this->redirectToRoute('dukecity_command_scheduler_list');
+                return $this->redirectToRoute('dukecity_command_scheduler_list');
+            } catch (InvalidScheduledCommandException $e) {
+                // checks beyond the form constraints, e.g. a duplicate name of a custom entity
+                foreach ($e->getViolations() as $violation) {
+                    $field = $violation->getPropertyPath();
+                    ($form->has($field) ? $form->get($field) : $form)->addError(new FormError((string) $violation->getMessage()));
+                }
+            }
         }
 
         return $this->render(

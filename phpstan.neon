@@ -8,6 +8,7 @@ parameters:
         - DependencyInjection
         - Entity
         - Event
+        - Exception
         - EventSubscriber
         - Form
         - Notification

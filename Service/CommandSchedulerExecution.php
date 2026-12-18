@@ -10,7 +10,6 @@ use Psr\Log\NullLogger;
 use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -23,11 +22,11 @@ use function Symfony\Component\String\u;
 
 class CommandSchedulerExecution
 {
-    /** Return code when the command could not be found, its arguments are invalid or it threw an exception. */
-    public const int RESULT_ERROR = -1;
+    /** Return code when the command could not be found, is not allowed, its arguments are invalid or it threw an exception. */
+    public const int RESULT_ERROR = ExecutionResult::RETURN_CODE_ERROR;
 
     /** Return code when the command was skipped because it is locked (e.g. running in another process). */
-    public const int RESULT_LOCKED = -2;
+    public const int RESULT_LOCKED = ExecutionResult::RETURN_CODE_LOCKED;
 
     private string $logPath;
     private Application $application;
@@ -42,7 +41,7 @@ class CommandSchedulerExecution
         private readonly string $managerName,
         private readonly ScheduledCommandStore $store,
         private readonly ScheduledCommandLocker $locker,
-        private readonly ?CommandParser $commandParser = null,
+        private readonly ?CommandPolicy $commandPolicy = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
         $logPath = $parameterBag->get('dukecity_command_scheduler.log_path');
@@ -57,14 +56,12 @@ class CommandSchedulerExecution
 
     /**
      * Execute a scheduled command, unless it is locked by another process.
-     *
-     * @return int the return code of the command, RESULT_ERROR or RESULT_LOCKED
      */
-    public function executeCommand(
+    public function execute(
         ScheduledCommandInterface $scheduledCommand,
         string $env,
-        int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL): int
-    {
+        int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL,
+    ): ExecutionResult {
         $id = $scheduledCommand->getId();
         if (null === $id) {
             throw new \InvalidArgumentException('Only stored scheduled commands can be executed.');
@@ -76,7 +73,7 @@ class CommandSchedulerExecution
             // Locked by another process: don't run it and don't touch its state (the lock belongs to the other process)
             $this->logger->warning('ScheduledCommand skipped, it is locked', ['name' => $scheduledCommand->getName()]);
 
-            return self::RESULT_LOCKED;
+            return ExecutionResult::locked();
         }
 
         $result = $this->doExecution($lockedCommand, $env, $commandsVerbosity);
@@ -87,7 +84,7 @@ class CommandSchedulerExecution
             $this->managerRegistry->resetManager($this->managerName);
         }
 
-        $this->locker->release($id, $result);
+        $this->locker->release($id, $result->getReturnCode());
 
         /*
          * This clear() is necessary to avoid conflict between commands and to be sure that none entity are managed
@@ -100,30 +97,44 @@ class CommandSchedulerExecution
     }
 
     /**
-     * Run the command. Every failure (unknown command, invalid arguments, exception) results in RESULT_ERROR.
+     * @deprecated since 7.0, use execute(): it tells why a command did not run instead of a magic return code
+     *
+     * @return int the return code of the command, RESULT_ERROR or RESULT_LOCKED
      */
-    private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): int
+    public function executeCommand(
+        ScheduledCommandInterface $scheduledCommand,
+        string $env,
+        int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL): int
+    {
+        return $this->execute($scheduledCommand, $env, $commandsVerbosity)->getReturnCode();
+    }
+
+    /**
+     * Run the command. Every failure (not allowed, unknown command, invalid arguments, exception) is caught.
+     */
+    private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): ExecutionResult
     {
         $logOutput = $this->getLog($scheduledCommand, $commandsVerbosity);
 
         $startRun = new \DateTimeImmutable();
-        $exception = null;
-        $result = self::RESULT_ERROR;
 
         try {
             $this->eventDispatcher->dispatch(new SchedulerCommandPreExecutionEvent($scheduledCommand));
 
-            $command = $this->application->find((string) $scheduledCommand->getCommand());
-            $this->assertCommandAllowed($scheduledCommand, $command);
+            $commandName = (string) $scheduledCommand->getCommand();
+            // check before find(): an excluded command must be reported as such, even if it doesn't exist
+            $this->commandPolicy?->assertCommandAllowed($commandName);
+            $command = $this->application->find($commandName);
+            // find() accepts abbreviations ("lint:yam") and aliases: check the resolved name as well
+            $this->commandPolicy?->assertCommandAllowed((string) $command->getName());
             $input = $this->getInputCommand($scheduledCommand, $command, $env);
 
             $command->ignoreValidationErrors();
-            $result = $command->run($input, $logOutput);
+            $result = ExecutionResult::fromExitCode($command->run($input, $logOutput));
 
             $this->store->clear();
         } catch (\Throwable $e) {
-            $exception = $e;
-            $result = self::RESULT_ERROR;
+            $result = ExecutionResult::fromThrowable($e);
 
             $logOutput->writeln($e->getMessage());
             $logOutput->writeln($e->getTraceAsString());
@@ -132,43 +143,28 @@ class CommandSchedulerExecution
                 'name' => $scheduledCommand->getName(),
                 'command' => $scheduledCommand->getCommand(),
                 'message' => $e->getMessage(),
-                'commandNotFound' => $e instanceof CommandNotFoundException,
+                'status' => $result->status->value,
             ]);
-        } finally {
-            $endRun = new \DateTimeImmutable();
-
-            $profiling = [
-                'startRun' => $startRun,
-                'endRun' => $endRun,
-                'runtime' => $startRun->diff($endRun),
-            ];
-
-            $this->eventDispatcher->dispatch(new SchedulerCommandPostExecutionEvent($scheduledCommand, $result, $logOutput, $profiling, $exception));
         }
+
+        $endRun = new \DateTimeImmutable();
+
+        $profiling = [
+            'startRun' => $startRun,
+            'endRun' => $endRun,
+            'runtime' => $startRun->diff($endRun),
+        ];
+
+        $this->eventDispatcher->dispatch(new SchedulerCommandPostExecutionEvent(
+            $scheduledCommand,
+            $result->getReturnCode(),
+            $logOutput,
+            $profiling,
+            $result->exception,
+            $result,
+        ));
 
         return $result;
-    }
-
-    /**
-     * Excluded commands / namespaces must not run, even if they got into the database without the GUI
-     * (CLI, custom admin, fixtures, SQL) or were excluded after they had been scheduled.
-     * The resolved name is checked as well: find() accepts abbreviations ("lint:yam") and aliases.
-     *
-     * @throws \RuntimeException
-     */
-    private function assertCommandAllowed(ScheduledCommandInterface $scheduledCommand, Command $command): void
-    {
-        if (null === $this->commandParser) {
-            return;
-        }
-
-        $names = array_unique([(string) $scheduledCommand->getCommand(), (string) $command->getName()]);
-
-        foreach ($names as $name) {
-            if (!$this->commandParser->isCommandAllowed($name)) {
-                throw new \RuntimeException(sprintf('The command "%s" is not allowed by the excluded/included commands configuration.', $name));
-            }
-        }
     }
 
     /**

@@ -19,6 +19,9 @@ use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
 use Dukecity\CommandSchedulerBundle\Form\Type\CommandChoiceType;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
+use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
+use Dukecity\CommandSchedulerBundle\Validator\Constraints\AllowedCommandValidator;
 use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
@@ -91,6 +94,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->call('setTranslator', [service('translator')])
         ->call('setScheduledCommandStore', [service(ScheduledCommandStore::class)])
         ->call('setScheduledCommandFactory', [service(ScheduledCommandFactory::class)])
+        ->call('setScheduledCommandManager', [service(ScheduledCommandManager::class)])
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
@@ -103,15 +107,35 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
-    $services->set(CommandParser::class)
+    $services->set(CommandPolicy::class)
         ->args(
             [
-                service('kernel'),
                 '%dukecity_command_scheduler.excluded_command_namespaces%',
                 '%dukecity_command_scheduler.included_command_namespaces%',
                 '%dukecity_command_scheduler.excluded_commands%',
                 '%dukecity_command_scheduler.allow_dangerous_commands%',
                 '%dukecity_command_scheduler.included_commands%',
+            ]
+        );
+
+    $services->set(CommandParser::class)
+        ->args(
+            [
+                service('console.command_loader'),
+                service(CommandPolicy::class),
+            ]
+        );
+
+    $services->set(AllowedCommandValidator::class)
+        ->args([service(CommandPolicy::class), service('console.command_loader')])
+        ->tag('validator.constraint_validator');
+
+    $services->set(ScheduledCommandManager::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service('validator'),
+                service('event_dispatcher'),
             ]
         );
 
@@ -139,7 +163,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%dukecity_command_scheduler.doctrine_manager%',
                 service(ScheduledCommandStore::class),
                 service(ScheduledCommandLocker::class),
-                service(CommandParser::class),
+                service(CommandPolicy::class),
             ]
         )
     ;
@@ -192,7 +216,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(AddCommand::class)
         ->args(
             [
-                service(ScheduledCommandStore::class),
+                service(ScheduledCommandManager::class),
                 service(ScheduledCommandFactory::class),
             ]
         )

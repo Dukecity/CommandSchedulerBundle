@@ -109,7 +109,7 @@ commands that change the configuration or code of the application (`dotenv:dump`
 the scheduler commands that start / stop the daemon or manage other scheduled commands (`scheduler:start`,
 `scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:unlock`,
 `scheduler:execute`, `scheduler:execute-immediately`) and the namespaces `secrets` and `make`
-(`CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
+(`CommandPolicy::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
 run arbitrary SQL or delete files. Only if every GUI user may do that:
 
 ```yaml

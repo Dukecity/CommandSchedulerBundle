@@ -211,22 +211,58 @@ store, so type hints keep working, but the service triggers a deprecation. Injec
 Locking moved to `ScheduledCommandLocker` (`acquire()`, `release()`, `unlock()`); the lock timeout rule is
 `Schedule\LockTimeout::isExpired()`.
 
+## Scheduled commands are validated on every write path
+
+The create form of the GUI now validates new commands completely (previously only the unique name).
+`scheduler:add` validates like the GUI and fails with the violations instead of storing invalid commands.
+The new constraint `AllowedCommand` on `BaseScheduledCommand::$command` requires an existing console command (exact
+name) that the excluded/included/dangerous commands configuration allows. It applies wherever the entity is validated,
+e.g. in EasyAdmin. Commands stored before that violate it can't be saved in the GUI until they are fixed;
+`scheduler:execute` refused to run them already.
+
+Create and update scheduled commands in your own code with `ScheduledCommandManager::create()` / `update()`: they
+validate (throwing `Exception\InvalidScheduledCommandException` with the violations), store, and `create()` dispatches
+`SchedulerCommandCreatedEvent`. Names are unique for custom entities too.
+
+## `CommandPolicy` and an immutable `CommandParser` (BC break)
+
+The allow / deny rules moved to `Dukecity\CommandSchedulerBundle\Service\CommandPolicy` (`isCommandAllowed()`,
+`assertCommandAllowed()`, `DANGEROUS_COMMANDS`, `DANGEROUS_NAMESPACES`, static `isNamespacingValid()`).
+
+- `CommandParser::__construct(CommandLoaderInterface $commandLoader, CommandPolicy $policy)`, no longer the kernel and
+  the option arrays.
+- `CommandParser::setExcludedNamespaces()`, `setIncludedNamespaces()`, `setExcludedCommands()` and
+  `setIncludedCommands()` were removed: a shared service must not allow relaxing the security configuration at
+  runtime. Create a `new CommandParser($loader, new CommandPolicy(...))` for other rules.
+- `CommandParser::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES` and `isNamespacingValid()` are deprecated aliases.
+- `scheduler:execute` throws `Exception\CommandNotAllowedException` (a `RuntimeException`) internally for
+  commands that are not allowed.
+
+## `ExecutionResult` instead of magic return codes
+
+`CommandSchedulerExecution::execute()` returns an `ExecutionResult`: `status` (`ExecutionStatus::Succeeded`,
+`Failed`, `Locked`, `NotAllowed`, `CommandNotFound`, `Error`), `exitCode` (null if the command didn't run) and
+`exception`. `getReturnCode()` gives the former int. `executeCommand()` still returns the int
+(`RESULT_ERROR` / `RESULT_LOCKED`), but is deprecated. `SchedulerCommandPostExecutionEvent` has a new optional last
+constructor argument and `getExecutionResult()`.
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
 
-- `CommandSchedulerExecution`: `__construct(KernelInterface, ParameterBagInterface, ?LoggerInterface, EventDispatcherInterface, ManagerRegistry, string $managerName, ScheduledCommandStore, ScheduledCommandLocker, ?CommandParser = null)`
+- `CommandSchedulerExecution`: `__construct(KernelInterface, ParameterBagInterface, ?LoggerInterface, EventDispatcherInterface, ManagerRegistry, string $managerName, ScheduledCommandStore, ScheduledCommandLocker, ?CommandPolicy = null)`
   (`$scheduledCommandClass` and the former last argument `ScheduledCommandQueryService` were removed).
   `executeCommand()` now returns `CommandSchedulerExecution::RESULT_LOCKED` (-2) without running the command if it
   is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
 - `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandStore)`.
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.
 - `StartSchedulerCommand`: now `__construct(ScheduledCommandStore, string $pidFile)`; `StopSchedulerCommand`: new required `$pidFile`.
-- `AddCommand`: `__construct(ScheduledCommandStore, ScheduledCommandFactory)`; `RemoveCommand`, `DisableCommand`,
+- `AddCommand`: `__construct(ScheduledCommandManager, ScheduledCommandFactory)`; `RemoveCommand`, `DisableCommand`,
   `ExecuteImmediatelyCommand`: `__construct(ScheduledCommandStore)`; `ListCommand`: `__construct(ScheduledCommandStore, DateTimeFormatter)`;
   `UnlockCommand`: `__construct(ScheduledCommandStore, ScheduledCommandLocker, int|false $lockTimeout)`.
   (`ManagerRegistry`, `$managerName` and `$scheduledCommandClass` were removed.)
-- Controllers: new `AbstractBaseController::setScheduledCommandStore()` / `getStore()`, `ListController::setScheduledCommandLocker()`.
+- Controllers: new `AbstractBaseController::setScheduledCommandStore()` / `getStore()`, `ListController::setScheduledCommandLocker()`,
+  `DetailController::setScheduledCommandManager()`.
   `setScheduledCommandClass()` was removed from `ListController`, `DetailController` and `ApiController`;
   `ApiController::setQueryService()`, `AbstractBaseController::setManagerRegistry()`, `setManagerName()`, `getManagerName()`
   and `getDoctrineManager()` are deprecated.

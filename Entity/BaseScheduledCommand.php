@@ -36,6 +36,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     protected string $name;
 
     #[Assert\NotBlank]
+    #[AssertDukecity\AllowedCommand]
     #[ORM\Column(type: Types::STRING, length: 200, nullable: false)]
     protected string $command;
 

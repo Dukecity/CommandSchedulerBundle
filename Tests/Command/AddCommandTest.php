@@ -103,7 +103,7 @@ class AddCommandTest extends AbstractCommandTest
                 'disabled' => false,
             ]],
             'command2' => ['command' => [
-                'name' => '',
+                'name' => 'negativePriority',
                 'cmd' => 'debug:router',
                 'arguments' => 'env="test"',
                 'cronExpression' => '@daily',
@@ -119,6 +119,37 @@ class AddCommandTest extends AbstractCommandTest
                 'cronExpression' => '@daily',
             ]],
         ];
+    }
+
+    /**
+     * scheduler:add validates like the GUI (it used to store anything, e.g. dangerous commands or an empty name).
+     */
+    #[DataProvider('getRejectedValues')]
+    public function testAddRejectsInvalidValues(array $command, string $expectedMessage): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->executeCommand(AddCommand::class, $command, [], 1)->getDisplay();
+
+        $this->assertStringContainsString('Could not add the command', $output);
+        $this->assertStringContainsString($expectedMessage, preg_replace('/\s+/', ' ', $output));
+        $this->assertNull($this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $command['name']]));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function getRejectedValues(): iterable
+    {
+        $valid = ['name' => 'rejected', 'cmd' => 'debug:router', 'arguments' => '', 'cronExpression' => '@daily'];
+
+        yield 'empty name' => [['name' => ''] + $valid, 'name: This value should not be blank.'];
+        yield 'invalid cron expression' => [['cronExpression' => 'not a cron'] + $valid, 'cronExpression: The string "not a cron" is not a valid cron expression.'];
+        yield 'dangerous command' => [['cmd' => 'doctrine:query:sql'] + $valid, 'command: The command "doctrine:query:sql" is not allowed'];
+        // config_test.yml: excluded_command_namespaces "scheduler"
+        yield 'excluded namespace' => [['cmd' => 'scheduler:list'] + $valid, 'command: The command "scheduler:list" is not allowed'];
+        yield 'unknown command' => [['cmd' => 'debug:rout'] + $valid, 'command: The command "debug:rout" does not exist.'];
+        yield 'log file outside the log directory' => [['logFile' => '../escape.log'] + $valid, 'logFile:'];
     }
 
     public function testInvalidArguments(): void
@@ -153,6 +184,9 @@ class AddCommandTest extends AbstractCommandTest
     #[DataProvider('getInvalidValues')]
     public function testInvalidValues(array $command = []): void
     {
+        // an empty table: a failure must not come from a duplicate name of an earlier test
+        $this->loadScheduledCommandFixtures();
+
         $output = $this->executeCommand(AddCommand::class, $command, [], 1)->getDisplay();
 
         // Symfony\Component\Console\Exception\RuntimeException: Not enough arguments (missing: "name, cmd, arguments, cronExpression").
