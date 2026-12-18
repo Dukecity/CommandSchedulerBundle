@@ -2,9 +2,9 @@
 
 namespace Dukecity\CommandSchedulerBundle\Entity;
 
-use Cron\CronExpression as CronExpressionLib;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
 use Lorisleiva\CronTranslator\CronTranslator;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -358,19 +358,17 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     }
 
     /**
-     * @throws \Exception
+     * The next execution, as scheduler:execute will do it (see CronSchedule): overdue commands return now.
+     *
+     * @return \DateTime|null null if the command is disabled or locked (running)
+     *
+     * @throws \InvalidArgumentException if the cron expression is invalid
      */
     public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime
     {
-        if ($this->getDisabled() || $this->getLocked()) {
-            return null;
-        }
+        $nextRunDate = CronSchedule::getNextRunDate($this, new \DateTimeImmutable(), $checkExecuteImmediately);
 
-        if ($checkExecuteImmediately && $this->getExecuteImmediately()) {
-            return new \DateTime();
-        }
-
-        return new CronExpressionLib((string) $this->getCronExpression())->getNextRunDate();
+        return null === $nextRunDate ? null : \DateTime::createFromImmutable($nextRunDate);
     }
 
     public function getCronExpressionTranslated(): string

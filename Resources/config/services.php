@@ -53,6 +53,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 $entityManager(),
                 '%dukecity_command_scheduler.scheduled_command_class%',
+                service('clock')->nullOnInvalid(),
             ]
         );
 

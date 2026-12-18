@@ -11,7 +11,7 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 - `getLastExecution(): ?\DateTimeImmutable`, `setLastExecution(\DateTimeImmutable $lastExecution)`
 
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
-of custom entities overriding these methods. `getNextRunDate()` is unchanged.
+of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
 ## New column `tags`
 
@@ -186,6 +186,21 @@ The endpoint now also reports failure (HTTP 417) when exactly one command failed
 `scheduler:unlock` now uses the configured `lock_timeout` when `--lock-timeout` is not given (previously always
 one hour); without both it still defaults to one hour.
 
+## Schedule: never executed commands run, next execution matches the scheduler
+
+`scheduler:execute` and the displayed next execution now use the same rule (`Dukecity\CommandSchedulerBundle\Schedule\CronSchedule`):
+the next run is the first cron match after the last execution or, if the command never ran, after its creation.
+
+- A command that never ran was scheduled from "now" on every `scheduler:execute` and therefore **never ran**.
+  It now runs at its first cron match after `createdAt`. Rows without `lastExecution` and without `createdAt`
+  (created before the column existed and never executed) run on the next `scheduler:execute`.
+  Disable such commands before upgrading if they must not run.
+- `getNextRunDate()` (list, `/command-scheduler/api/list` `DH_NEXT_EXECUTION`, `scheduler:list`, `scheduler:monitor`)
+  returns the current time for overdue commands (a missed run is caught up on the next `scheduler:execute`)
+  instead of the next cron match after now.
+- `ScheduledCommandQueryService` has a new optional last argument `?Psr\Clock\ClockInterface $clock`
+  (the bundle wires the `clock` service).
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
@@ -202,6 +217,9 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
 - `UnlockCommand`, `DisableCommand`, `ScheduledCommandType`: `$scheduledCommandClass` (and for `UnlockCommand` `$lockTimeout`, `$queryService`) are required.
 - `ListController`: removed the unused `setLockTimeout()` and `setLogger()`.
 - `ScheduledCommandQueryService` and `SchedulerCommandSubscriber` now use the entity manager configured with `doctrine_manager`.
+- `DependencyInjection\Compiler\ScheduledCommandMappingPass` was removed: the bundle registers its entity mapping only
+  if the parameter `dukecity_command_scheduler.default_entity_mapping` exists, which the extension sets without a
+  custom `scheduled_command_class`.
 
 # Upgrade to 6.0
 

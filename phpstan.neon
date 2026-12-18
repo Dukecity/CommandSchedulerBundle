@@ -12,6 +12,7 @@ parameters:
         - Form
         - Notification
         - Resources/config
+        - Schedule
         - Service
         - Validator
         #- Tests

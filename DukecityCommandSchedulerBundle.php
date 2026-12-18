@@ -4,9 +4,7 @@ namespace Dukecity\CommandSchedulerBundle;
 
 use Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DoctrineOrmMappingsPass;
 use Doctrine\ORM\Mapping\Driver\AttributeDriver;
-use Dukecity\CommandSchedulerBundle\DependencyInjection\Compiler\ScheduledCommandMappingPass;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
-use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
@@ -24,7 +22,9 @@ class DukecityCommandSchedulerBundle extends Bundle
             // register the mapping for the entity manager configured with "doctrine_manager"
             // (DoctrineOrmMappingsPass falls back to doctrine.default_entity_manager)
             $managerParameters = ['dukecity_command_scheduler.doctrine_manager'];
-            $enabledParameter = false;
+            // only map the bundle entity if no custom "scheduled_command_class" is configured
+            // (the parameter is set by the extension in that case only, its presence enables the mapping)
+            $enabledParameter = DukecityCommandSchedulerExtension::DEFAULT_ENTITY_MAPPING_PARAMETER;
 
             $driver = new Definition(AttributeDriver::class, [$directories]);
 
@@ -35,15 +35,6 @@ class DukecityCommandSchedulerBundle extends Bundle
                     $managerParameters,
                     $enabledParameter
                 )
-            );
-
-            // Register pass to remove bundle's entity mapping when custom class is configured.
-            // Must run after DoctrineOrmMappingsPass has added the mappings.
-            // Priority -10 ensures it runs after DoctrineOrmMappingsPass (priority 0).
-            $container->addCompilerPass(
-                new ScheduledCommandMappingPass(),
-                PassConfig::TYPE_BEFORE_OPTIMIZATION,
-                -10
             );
         }
     }

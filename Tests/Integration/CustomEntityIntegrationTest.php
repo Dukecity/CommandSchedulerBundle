@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Integration;
 use App\Tests\App\AppKernelCustomEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand;
@@ -67,6 +68,24 @@ class CustomEntityIntegrationTest extends WebTestCase
         $configuredClass = $container->getParameter('dukecity_command_scheduler.scheduled_command_class');
 
         $this->assertSame(TestCustomScheduledCommand::class, $configuredClass);
+    }
+
+    /**
+     * With a custom entity class, the bundle entity must not be mapped (it would create a second
+     * "scheduled_command" table in migrations).
+     */
+    public function testBundleEntityIsNotMappedWithCustomEntity(): void
+    {
+        $metadataFactory = $this->em->getMetadataFactory();
+
+        $this->assertTrue($metadataFactory->isTransient(ScheduledCommand::class));
+        $this->assertFalse($metadataFactory->isTransient(TestCustomScheduledCommand::class));
+
+        $mappedClasses = array_map(
+            static fn ($metadata): string => $metadata->getName(),
+            $metadataFactory->getAllMetadata()
+        );
+        $this->assertNotContains(ScheduledCommand::class, $mappedClasses);
     }
 
     /**

@@ -74,6 +74,61 @@ class ScheduledCommandQueryServiceTest extends WebTestCase
         $this->assertIsArray($result);
     }
 
+    /**
+     * Regression: a command that never ran was scheduled from "now" on every run and never became due.
+     */
+    public function testFindCommandsToExecuteIncludesNeverExecutedCommandAfterItsFirstCronMatch(): void
+    {
+        $command = $this->factory->create();
+        $command->setName('test-never-executed-'.uniqid());
+        $command->setCommand('cache:clear');
+        $command->setCronExpression('@hourly');
+        $command->setCreatedAt(new \DateTimeImmutable('-2 hours'));
+
+        $this->em->persist($command);
+        $this->em->flush();
+
+        $this->assertContains($command->getId(), $this->idsOf($this->queryService->findCommandsToExecute()));
+    }
+
+    public function testFindCommandsToExecuteExcludesNewCommandBeforeItsFirstCronMatch(): void
+    {
+        $command = $this->factory->create();
+        $command->setName('test-new-'.uniqid());
+        $command->setCommand('cache:clear');
+        // created now: the next 1st of January is always ahead
+        $command->setCronExpression('0 0 1 1 *');
+
+        $this->em->persist($command);
+        $this->em->flush();
+
+        $this->assertNotContains($command->getId(), $this->idsOf($this->queryService->findCommandsToExecute()));
+    }
+
+    public function testFindCommandsToExecuteSkipsInvalidCronExpression(): void
+    {
+        $command = $this->factory->create();
+        $command->setName('test-invalid-cron-'.uniqid());
+        $command->setCommand('cache:clear');
+        $command->setCronExpression('not a cron');
+        $command->setCreatedAt(new \DateTimeImmutable('-2 days'));
+
+        $this->em->persist($command);
+        $this->em->flush();
+
+        $this->assertNotContains($command->getId(), $this->idsOf($this->queryService->findCommandsToExecute()));
+    }
+
+    /**
+     * @param ScheduledCommandInterface[] $commands
+     *
+     * @return list<int|null>
+     */
+    private function idsOf(array $commands): array
+    {
+        return array_map(static fn (ScheduledCommandInterface $command): ?int => $command->getId(), $commands);
+    }
+
     public function testFindFailedAndTimeoutCommandsReturnsArray(): void
     {
         $result = $this->queryService->findFailedAndTimeoutCommands(3600);

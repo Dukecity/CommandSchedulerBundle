@@ -24,6 +24,7 @@
         "dragonmantank/cron-expression": "^3.6",
         "knplabs/knp-time-bundle": "^2.5",
         "lorisleiva/cron-translator": "^0.5",
+        "psr/clock": "^1.0",
         "symfony/asset": "^8.2",
         "symfony/config": "^8.2",
         "symfony/console": "^8.2",

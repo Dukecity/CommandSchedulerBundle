@@ -131,6 +131,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
         $this->assertTrue($builder->hasParameter('dukecity_command_scheduler.use_default_entity'));
         $this->assertTrue($builder->getParameter('dukecity_command_scheduler.use_default_entity'));
+        $this->assertTrue($builder->hasParameter(DukecityCommandSchedulerExtension::DEFAULT_ENTITY_MAPPING_PARAMETER));
     }
 
     public function testUseDefaultEntityParameterFalseWhenCustomClass(): void
@@ -143,6 +144,8 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
         $this->assertTrue($builder->hasParameter('dukecity_command_scheduler.use_default_entity'));
         $this->assertFalse($builder->getParameter('dukecity_command_scheduler.use_default_entity'));
+        // its presence would enable the bundle entity mapping (DoctrineOrmMappingsPass $enabledParameter)
+        $this->assertFalse($builder->hasParameter(DukecityCommandSchedulerExtension::DEFAULT_ENTITY_MAPPING_PARAMETER));
     }
 
     /**

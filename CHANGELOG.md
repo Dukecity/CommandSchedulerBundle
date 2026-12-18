@@ -43,6 +43,9 @@
 - Add option `excluded_commands` to hide single commands in the UI and API (combinable with the namespace options)
 - Add tags: label scheduled commands in the edit form (comma separated), shown as a searchable column with a tag filter in the list, as `TAGS` in `/command-scheduler/api/list` and `/command-scheduler/monitor`, as a column of `scheduler:list` and in the EasyAdmin template (new nullable JSON column `tags`, see UPGRADE)
 - Add command `scheduler:execute-immediately` to force one, multiple or all scheduled commands to run on the next `scheduler:execute`
+- Fix: a scheduled command that never ran was never executed by `scheduler:execute` (unless "execute immediately" was set); its schedule now starts at its creation, see UPGRADE
+- Fix: the next execution shown in the list, `/command-scheduler/api/list`, `scheduler:list` and `scheduler:monitor` now matches what `scheduler:execute` does (new `Schedule\CronSchedule`): overdue commands show "now" instead of the next cron match after now
+- Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:
 - Read Upgrade

@@ -152,6 +152,34 @@ class BaseScheduledCommandTest extends WebTestCase
         ];
     }
 
+    /**
+     * The scheduler runs an overdue command on its next run: the displayed next run must say so
+     * (it used to show the next cron match after now).
+     */
+    public function testGetNextRunDateOfOverdueCommandIsNow(): void
+    {
+        $entity = $this->factory->create();
+        $entity->setCronExpression('@daily');
+        $entity->setLastExecution(new \DateTimeImmutable('-3 days'));
+
+        $nextRunDate = $entity->getNextRunDate();
+
+        $this->assertInstanceOf(\DateTime::class, $nextRunDate);
+        $this->assertLessThan(5, abs(time() - $nextRunDate->getTimestamp()));
+    }
+
+    public function testGetNextRunDateIsAnchoredOnLastExecution(): void
+    {
+        $entity = $this->factory->create();
+        $entity->setCronExpression('0 0 1 1 *');
+        $entity->setLastExecution(new \DateTimeImmutable('-1 minute'));
+
+        $this->assertEquals(
+            new \DateTime('first day of january next year midnight'),
+            $entity->getNextRunDate()
+        );
+    }
+
     public function testGetNextRunDateWhenDisabled(): void
     {
         $entity = $this->factory->create();

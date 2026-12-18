@@ -2,12 +2,13 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
-use Cron\CronExpression;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\TransactionRequiredException;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
+use Psr\Clock\ClockInterface;
 
 /**
  * Service for querying scheduled commands.
@@ -23,6 +24,7 @@ class ScheduledCommandQueryService
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly string $scheduledCommandClass,
+        private readonly ?ClockInterface $clock = null,
     ) {
     }
 
@@ -77,35 +79,24 @@ class ScheduledCommandQueryService
 
     /**
      * Find all enabled commands that need to be executed ordered by priority.
+     * Commands with an invalid cron expression are skipped.
      *
      * @return ScheduledCommandInterface[]
-     *
-     * @throws \Exception
      */
     public function findCommandsToExecute(): array
     {
-        $enabledCommands = $this->findEnabledCommand();
-        $commands = [];
-        $now = new \DateTime();
+        $now = $this->clock?->now() ?? new \DateTimeImmutable();
 
-        foreach ($enabledCommands as $command) {
-            if ($command->isExecuteImmediately()) {
-                $commands[] = $command;
-            } else {
+        return array_values(array_filter(
+            $this->findEnabledCommand(),
+            static function (ScheduledCommandInterface $command) use ($now): bool {
                 try {
-                    $cron = new CronExpression((string) $command->getCronExpression());
-                    $nextRunDate = $cron->getNextRunDate($command->getLastExecution() ?? 'now');
-
-                    if ($nextRunDate < $now) {
-                        $commands[] = $command;
-                    }
-                } catch (\Exception $e) {
-                    // Skip commands with invalid cron expressions
+                    return CronSchedule::isDue($command, $now);
+                } catch (\InvalidArgumentException) {
+                    return false;
                 }
             }
-        }
-
-        return $commands;
+        ));
     }
 
     /**
