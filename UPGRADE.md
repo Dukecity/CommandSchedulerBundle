@@ -263,15 +263,28 @@ instead, see `Resources/doc/integrations/events/CustomSchedulerCommandSubscriber
 
 The option `ping_back_provider` was never used; it is deprecated and has no effect.
 
+## Private services (BC break)
+
+The bundle's services are private and no longer autowired implicitly (every argument is explicit). Inject them,
+e.g. `ScheduledCommandStore`, `ScheduledCommandManager`, `CommandSchedulerExecution`, `CommandParser`; they are
+registered under their class name, so autowiring by type works. `$container->get()` works only for the controllers
+and the deprecated `ScheduledCommandQueryService`.
+
+`log_path: false` (or `null` / `''`) disables the log files of the scheduled commands. An empty log path used to
+become `/` and the scheduler tried to write the log files into the file system root.
+
 ## Changed constructors and services
 
 Only relevant if you extend or instantiate these classes yourself (the bundle's service definitions are updated):
 
-- `CommandSchedulerExecution`: `__construct(KernelInterface, ParameterBagInterface, ?LoggerInterface, EventDispatcherInterface, ManagerRegistry, string $managerName, ScheduledCommandStore, ScheduledCommandLocker, ?CommandPolicy = null)`
+- `CommandSchedulerExecution`: `__construct(KernelInterface, string $logPath, ?LoggerInterface, EventDispatcherInterface, ManagerRegistry, string $managerName, ScheduledCommandStore, ScheduledCommandLocker, ?CommandPolicy = null)`
+  (the log path instead of the parameter bag)
   (`$scheduledCommandClass` and the former last argument `ScheduledCommandQueryService` were removed).
   `executeCommand()` now returns `CommandSchedulerExecution::RESULT_LOCKED` (-2) without running the command if it
   is locked by another process, and `RESULT_ERROR` (-1) for unknown commands, invalid arguments and exceptions.
-- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandStore)`.
+- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, ScheduledCommandStore, string $environment)`. The scheduled
+  commands run in `%kernel.environment%` (the environment of `scheduler:execute`); previously the environment fell back
+  to `test` when the `--env` option was not available (e.g. a command tester or a custom console application).
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.
 - `StartSchedulerCommand`: now `__construct(ScheduledCommandStore, string $pidFile)`; `StopSchedulerCommand`: new required `$pidFile`.
 - `AddCommand`: `__construct(ScheduledCommandManager, ScheduledCommandFactory)`; `RemoveCommand`, `DisableCommand`,

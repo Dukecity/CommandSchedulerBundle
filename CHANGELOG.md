@@ -55,6 +55,10 @@
 - New `CommandSchedulerExecution::execute()` returns an `ExecutionResult` (status: succeeded, failed, locked, not allowed, command not found, error; exit code; exception), also available in `SchedulerCommandPostExecutionEvent::getExecutionResult()`; `scheduler:execute` reports why a command did not run. `executeCommand()` (int return code) is deprecated
 - Controllers use constructor injection instead of setters (BC break, see UPGRADE)
 - Split `SchedulerCommandSubscriber` into `SchedulerCommandSubscriber` (logging), `PingBackSubscriber` and `MonitorNotificationSubscriber`; ping back requests time out after 10 seconds; the unused option `ping_back_provider` is deprecated (BC break, see UPGRADE)
+- Services are private and every argument is wired explicitly; `CommandChoiceType` depended on implicit autowiring (BC break, see UPGRADE)
+- `CommandSchedulerExecution` gets the log path instead of the parameter bag and builds its console application on first use
+- Fix: an empty `log_path` became `/` (log files in the file system root); `log_path: false` / `null` / `''` disable the log files
+- `scheduler:execute` runs the scheduled commands in `%kernel.environment%` instead of falling back to `test` when `--env` is unavailable, always releases its lock (also after an exception) and no longer special-cases the test output
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:

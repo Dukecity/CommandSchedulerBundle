@@ -11,10 +11,14 @@ use Dukecity\CommandSchedulerBundle\Exception\CommandNotAllowedException;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\AbstractLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Filesystem\Filesystem;
 
 class CommandSchedulerExecutionTest extends KernelTestCase
@@ -187,6 +191,43 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertSame(ExecutionStatus::Locked, $result->status);
         $this->assertFalse($result->hasRun());
         $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $result->getReturnCode());
+    }
+
+    /**
+     * An empty "log_path" disables the log files (it used to become "/", the file system root).
+     */
+    public function testEmptyLogPathWritesNoLogFile(): void
+    {
+        $container = self::getContainer();
+        $logger = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                $this->messages[] = (string) $message;
+            }
+        };
+        $execution = new CommandSchedulerExecution(
+            self::$kernel,
+            '',
+            $logger,
+            $container->get('event_dispatcher'),
+            $container->get('doctrine'),
+            'default',
+            $container->get(ScheduledCommandStore::class),
+            $container->get(ScheduledCommandLocker::class),
+        );
+
+        // fixture 1 has the log file "one.log"
+        $result = $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+
+        $this->assertTrue($result->isSuccessful());
+        $postEvent = end($this->recorder->events);
+        $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
+        $this->assertInstanceOf(NullOutput::class, $postEvent->getLog());
+        // no attempt to create a log file (e.g. "/one.log")
+        $this->assertSame([], array_filter($logger->messages, static fn (string $message): bool => str_contains($message, 'log')));
     }
 
     /**

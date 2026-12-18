@@ -29,8 +29,11 @@ class Configuration implements ConfigurationInterface
                 ->end()
                 ->scalarNode('doctrine_manager')->defaultValue('default')->end()
                 ->scalarNode('log_path')
-                    ->info('Directory of the scheduled command log files. Keep it apart from the application logs: the log file name is chosen in the GUI ("prod.log" would write into the application log).')
+                    ->info('Directory of the scheduled command log files, false: no log files. Keep it apart from the application logs: the log file name is chosen in the GUI ("prod.log" would write into the application log).')
                     ->defaultValue('%kernel.logs_dir%/command-scheduler')
+                    ->validate()
+                        ->always(self::normalizeLogPath(...))
+                    ->end()
                 ->end()
                 ->scalarNode('pid_file')
                     ->info('PID file of the scheduler daemon (scheduler:start / scheduler:stop). Keep it out of shared directories like /tmp.')
@@ -119,6 +122,22 @@ class Configuration implements ConfigurationInterface
         }
 
         throw new \InvalidArgumentException(sprintf('"lock_timeout" must be false or a positive number of seconds, got %s.', get_debug_type($value)));
+    }
+
+    /**
+     * false / null / '' disable the log files ('').
+     */
+    private static function normalizeLogPath(mixed $value): string
+    {
+        if (null === $value || false === $value || '' === $value) {
+            return '';
+        }
+
+        if (!is_string($value)) {
+            throw new \InvalidArgumentException(sprintf('"log_path" must be a directory or false, got %s.', get_debug_type($value)));
+        }
+
+        return $value;
     }
 
     /**

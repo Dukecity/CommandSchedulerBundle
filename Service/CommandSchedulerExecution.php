@@ -14,7 +14,6 @@ use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Output\StreamOutput;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
 
@@ -29,12 +28,12 @@ class CommandSchedulerExecution
     public const int RESULT_LOCKED = ExecutionResult::RETURN_CODE_LOCKED;
 
     private string $logPath;
-    private Application $application;
+    private ?Application $application = null;
     private LoggerInterface $logger;
 
     public function __construct(
-        KernelInterface $kernel,
-        ParameterBagInterface $parameterBag,
+        private readonly KernelInterface $kernel,
+        string $logPath,
         ?LoggerInterface $logger,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly ManagerRegistry $managerRegistry,
@@ -44,14 +43,8 @@ class CommandSchedulerExecution
         private readonly ?CommandPolicy $commandPolicy = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
-        $logPath = $parameterBag->get('dukecity_command_scheduler.log_path');
-        if (!is_string($logPath)) {
-            throw new \InvalidArgumentException('The parameter "dukecity_command_scheduler.log_path" must be a string.');
-        }
-        $this->logPath = u($logPath)->ensureEnd(DIRECTORY_SEPARATOR)->toString();
-
-        $this->application = new Application($kernel);
-        $this->application->setAutoExit(false);
+        // option "log_path"; '' disables the log files
+        $this->logPath = '' === $logPath ? '' : u($logPath)->ensureEnd(DIRECTORY_SEPARATOR)->toString();
     }
 
     /**
@@ -124,7 +117,7 @@ class CommandSchedulerExecution
             $commandName = (string) $scheduledCommand->getCommand();
             // check before find(): an excluded command must be reported as such, even if it doesn't exist
             $this->commandPolicy?->assertCommandAllowed($commandName);
-            $command = $this->application->find($commandName);
+            $command = $this->getApplication()->find($commandName);
             // find() accepts abbreviations ("lint:yam") and aliases: check the resolved name as well
             $this->commandPolicy?->assertCommandAllowed((string) $command->getName());
             $input = $this->getInputCommand($scheduledCommand, $command, $env);
@@ -165,6 +158,19 @@ class CommandSchedulerExecution
         ));
 
         return $result;
+    }
+
+    /**
+     * The console application of the kernel, created on first use (not for every request that builds this service).
+     */
+    private function getApplication(): Application
+    {
+        if (null === $this->application) {
+            $this->application = new Application($this->kernel);
+            $this->application->setAutoExit(false);
+        }
+
+        return $this->application;
     }
 
     /**

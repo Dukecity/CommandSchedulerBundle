@@ -44,9 +44,11 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services = $containerConfigurator->services();
 
+    // every argument is explicit; only the controllers and the deprecated query service are public.
+    // Services are registered under their class name: they can be autowired by type.
     $services->defaults()
-        ->public()
-        ->autowire(true);
+        ->private()
+        ->autowire(false);
 
     $services->set(ScheduledCommandFactory::class)
         ->args(
@@ -80,6 +82,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('clock')->nullOnInvalid(),
             ]
         )
+        // public: it was public before and may still be fetched from the container
+        ->public()
         ->deprecate('dukecity/command-scheduler-bundle', '7.0', 'The "%service_id%" service is deprecated, use "'.ScheduledCommandStore::class.'" instead.');
 
     $services->set(ScheduledCommandType::class)
@@ -99,6 +103,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('translator'),
             ]
         )
+        ->public()
+        // AbstractController receives its service locator through the #[Required] setContainer()
+        ->autowire()
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
@@ -110,6 +117,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('translator'),
             ]
         )
+        ->public()
+        // AbstractController receives its service locator through the #[Required] setContainer()
+        ->autowire()
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
@@ -155,6 +165,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 '%dukecity_command_scheduler.monitor_endpoint_details%',
             ]
         )
+        ->public()
+        // AbstractController receives its service locator through the #[Required] setContainer()
+        ->autowire()
         ->tag('container.service_subscriber')
         ->tag('controller.service_arguments');
 
@@ -162,7 +175,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args(
             [
                 service('kernel'),
-                service('parameter_bag'),
+                '%dukecity_command_scheduler.log_path%',
                 service('logger'),
                 service('event_dispatcher'),
                 service('doctrine'),
@@ -175,6 +188,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     ;
 
     $services->set(CommandChoiceType::class)
+        ->args([service(CommandParser::class)])
         ->tag('form.type', ['alias' => 'command_choice']);
 
     $services->set(ExecuteCommand::class)
@@ -182,6 +196,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 service(CommandSchedulerExecution::class),
                 service(ScheduledCommandStore::class),
+                '%kernel.environment%',
             ]
         )
         ->tag('console.command');
