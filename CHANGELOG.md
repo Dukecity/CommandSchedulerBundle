@@ -63,6 +63,8 @@
 - Slim `ScheduledCommandInterface`: no `setId()`, no duplicate `get*()` boolean getters, no display helpers, non-nullable `string`/`bool` return types (BC break, see UPGRADE)
 - New Twig filter `cron_translate`; `getCronExpressionTranslated()` was removed
 - `SchedulerCommandPostExecutionEvent`: `ExecutionProfile` value object (`getProfile()`), `getProfiling()` was removed; the event no longer redeclares the command property
+- `scheduler:start`: stops gracefully on SIGTERM / SIGINT (`scheduler:stop` no longer kills a running command), new options `--time-limit`, `--memory-limit`, `--max-runs`, closes the database connection between runs, stops within a second instead of up to a minute (see UPGRADE)
+- New `SchedulerMonitor` / `MonitorReport`: one health check for `scheduler:monitor` and the monitor endpoint (BC break for the `MonitorCommand` / `ApiController` constructors, see UPGRADE)
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

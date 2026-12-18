@@ -6,6 +6,7 @@ use Cron\CronExpression as CronExpressionLib;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Lorisleiva\CronTranslator\CronTranslator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,14 +26,13 @@ class ApiController extends AbstractBaseController
     public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
 
     /**
-     * @param int|false $lockTimeout    option "lock_timeout": seconds after which a locked command is reported as timed out, false: never
-     * @param bool      $monitorDetails option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them
+     * @param bool $monitorDetails option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them
      */
     public function __construct(
         ScheduledCommandStore $store,
         private readonly CommandParser $commandParser,
         private readonly LoggerInterface $logger,
-        private readonly int|false $lockTimeout = false,
+        private readonly SchedulerMonitor $monitor,
         private readonly bool $monitorDetails = false,
     ) {
         parent::__construct($store);
@@ -130,23 +130,20 @@ class ApiController extends AbstractBaseController
      */
     public function monitorAction(): JsonResponse
     {
-        $failedCommands = $this->getStore()->findFailedAndTimeoutCommands($this->lockTimeout);
+        $report = $this->monitor->check();
+
+        if ($report->isHealthy()) {
+            // HTTP_OK: no failed or timeout commands
+            return new JsonResponse();
+        }
+
+        $this->logger->debug('MonitorCommand found locked or timed out commands', ['amount' => count($report)]);
 
         // the monitor endpoint is often exposed to external uptime checks: by default don't reveal
         // anything about the commands, never arguments / log paths
         $jsonArray = $this->monitorDetails
-            ? $this->getCommandsAsArray($failedCommands, false)
-            : ['FAILED' => count($failedCommands)];
-
-        if (count($failedCommands) > 0) {
-            $this->logger->debug(
-                'MonitorCommand found locked or timed out commands',
-                ['amount' => count($failedCommands)]
-            );
-        } else {
-            // HTTP_OK: no failed or timeout commands
-            return new JsonResponse();
-        }
+            ? $this->getCommandsAsArray($report->failedCommands, false)
+            : ['FAILED' => count($report)];
 
         $response = new JsonResponse();
         try {

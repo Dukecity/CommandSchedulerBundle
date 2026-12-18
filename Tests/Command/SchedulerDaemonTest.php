@@ -1,0 +1,145 @@
+<?php
+
+namespace Dukecity\CommandSchedulerBundle\Tests\Command;
+
+use Dukecity\CommandSchedulerBundle\Command\SchedulerLimits;
+use Dukecity\CommandSchedulerBundle\Command\StartSchedulerCommand;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Console\Exception\InvalidOptionException;
+use Symfony\Component\Console\Tester\CommandTester;
+
+/**
+ * The loop of scheduler:start (blocking mode), with a mock clock instead of waiting for real minutes.
+ */
+class SchedulerDaemonTest extends AbstractCommandTest
+{
+    private MockClock $clock;
+    private StartSchedulerCommand $command;
+
+    public function setUp(): void
+    {
+        parent::setUp();
+        $this->loadScheduledCommandFixtures();
+
+        $this->clock = new MockClock('2026-01-01 10:00:30');
+        $this->command = new StartSchedulerCommand(
+            static::getContainer()->get(ScheduledCommandStore::class),
+            '/does/not/matter.pid',
+            $this->clock,
+        );
+
+        $application = new Application(self::$kernel);
+        $application->addCommand($this->command);
+    }
+
+    private function runScheduler(array $options): string
+    {
+        $tester = new CommandTester($this->command);
+        $this->assertSame(0, $tester->execute(['--blocking' => true] + $options));
+
+        return $tester->getDisplay();
+    }
+
+    public function testRunsAtTheStartOfEveryMinuteUntilMaxRuns(): void
+    {
+        $output = $this->runScheduler(['--max-runs' => '2']);
+
+        $this->assertStringContainsString('stopped: 2 run(s) done (--max-runs)', $output);
+        $this->assertSame('10:02:00', $this->clock->now()->format('H:i:s'));
+
+        // scheduler:execute ran: the due fixture command 1 was executed
+        $this->em->clear();
+        $this->assertNotNull($this->em->find(ScheduledCommand::class, 1)->getLastReturnCode());
+    }
+
+    public function testTimeLimit(): void
+    {
+        // runs at 10:01:00 (30 s) and 10:02:00 (90 s)
+        $output = $this->runScheduler(['--time-limit' => '90']);
+
+        $this->assertStringContainsString('time limit of 90 seconds reached', $output);
+        $this->assertSame('10:02:00', $this->clock->now()->format('H:i:s'));
+    }
+
+    public function testMemoryLimit(): void
+    {
+        $output = $this->runScheduler(['--memory-limit' => '1K']);
+
+        $this->assertStringContainsString('memory limit of 1024 bytes reached', $output);
+        $this->assertSame('10:01:00', $this->clock->now()->format('H:i:s'));
+    }
+
+    /**
+     * SIGTERM / SIGINT (scheduler:stop) stop the scheduler before the next run, never during one.
+     */
+    public function testSignalStopsTheScheduler(): void
+    {
+        $this->assertFalse($this->command->handleSignal(\defined('SIGTERM') ? \SIGTERM : 15));
+
+        $output = $this->runScheduler([]);
+
+        $this->assertStringContainsString('stopped: signal received', $output);
+        $this->assertSame('10:00:30', $this->clock->now()->format('H:i:s'));
+    }
+
+    public function testSubscribesToTerminationSignals(): void
+    {
+        if (!\defined('SIGTERM')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        $this->assertSame([\SIGTERM, \SIGINT], $this->command->getSubscribedSignals());
+    }
+
+    /**
+     * The connection does not idle between the runs (the database server may drop it).
+     */
+    public function testConnectionIsClosedAfterEachRun(): void
+    {
+        $this->runScheduler(['--max-runs' => '1']);
+
+        $this->assertFalse(static::getContainer()->get(ScheduledCommandStore::class)->getEntityManager()->getConnection()->isConnected());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function invalidOptionsProvider(): iterable
+    {
+        yield 'time limit 0' => [['--time-limit' => '0']];
+        yield 'time limit text' => [['--time-limit' => 'soon']];
+        yield 'max runs negative' => [['--max-runs' => '-1']];
+        yield 'memory limit unit' => [['--memory-limit' => '12T']];
+        yield 'memory limit 0' => [['--memory-limit' => '0M']];
+    }
+
+    #[DataProvider('invalidOptionsProvider')]
+    public function testInvalidOptions(array $options): void
+    {
+        $this->expectException(InvalidOptionException::class);
+
+        new CommandTester($this->command)->execute(['--blocking' => true] + $options);
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function bytesProvider(): iterable
+    {
+        yield 'bytes' => ['2048', 2048];
+        yield 'kilobytes' => ['512K', 512 * 1024];
+        yield 'megabytes' => ['128M', 128 * 1024 ** 2];
+        yield 'gigabytes lower case' => ['1g', 1024 ** 3];
+        yield 'with B' => ['64MB', 64 * 1024 ** 2];
+    }
+
+    #[DataProvider('bytesProvider')]
+    public function testParseBytes(string $value, int $expected): void
+    {
+        $this->assertSame($expected, SchedulerLimits::parseBytes($value));
+    }
+}

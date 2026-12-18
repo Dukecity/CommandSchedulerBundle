@@ -141,6 +141,21 @@ HTTP 417 with `{"FAILED": <count>}` otherwise. Set `monitor_endpoint_details: tr
 (name, command, tags, state). Only exempt this route from the `^/command-scheduler` access rule if you need to,
 and only this route (see [Secure your route](#secure-your-route)).
 
+#### Scheduler daemon
+
+Instead of a cron job running `scheduler:execute` every minute, `scheduler:start` runs it at the start of every
+minute (`--blocking` in the foreground, otherwise forked into the background, which requires `pcntl`).
+`scheduler:stop`, SIGTERM and SIGINT stop it after the current run, never during one.
+Run it under a process manager that restarts it, with limits so memory and state don't build up:
+
+```bash
+php bin/console scheduler:start --blocking --time-limit=3600 --memory-limit=128M
+```
+
+`--max-runs=N` stops after N runs. The database connection is closed between runs, so an idle connection can't be
+dropped by the database server. Combine it with `process_isolation` (below): otherwise a fatal error of a scheduled
+command stops the daemon.
+
 #### Process isolation
 
 By default the scheduled commands run inside the `scheduler:execute` process. With `process_isolation` every command
