@@ -116,10 +116,7 @@ HELP
     {
         $return = [];
         foreach ($this->store->findAll() as $command) {
-            $name = $command->getName();
-            if (null !== $name) {
-                $return[] = $name;
-            }
+            $return[] = $command->getName();
         }
 
         return $return;

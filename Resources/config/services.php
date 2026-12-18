@@ -19,6 +19,7 @@ use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscribe
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
 use Dukecity\CommandSchedulerBundle\Form\Type\CommandChoiceType;
+use Dukecity\CommandSchedulerBundle\Twig\CronExpressionExtension;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
@@ -186,6 +187,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             ]
         )
     ;
+
+    $services->set(CronExpressionExtension::class)
+        ->tag('twig.extension');
 
     $services->set(CommandChoiceType::class)
         ->args([service(CommandParser::class)])

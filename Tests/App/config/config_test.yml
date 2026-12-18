@@ -66,3 +66,4 @@ services:
         tags: ['doctrine.fixture.orm']
 
     App\Tests\App\ExecutionEventRecorder: ~
+    App\Tests\App\ExitCommand: ~

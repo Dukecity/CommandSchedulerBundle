@@ -16,6 +16,7 @@ parameters:
         - Schedule
         - Service
         - Validator
+        - Twig
         #- Tests
 
     #https://phpstan.org/config-reference

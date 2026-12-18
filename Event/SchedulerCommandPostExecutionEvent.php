@@ -3,23 +3,39 @@
 namespace Dukecity\CommandSchedulerBundle\Event;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionProfile;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
 use Symfony\Component\Console\Output\OutputInterface;
 
 class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
 {
+    private readonly ?ExecutionProfile $profile;
+
     /**
-     * @param array<string, mixed>|null $profiling
+     * @param ExecutionProfile|array<string, mixed>|null $profiling the array form (startRun, endRun) is deprecated
      */
     public function __construct(
-        private readonly ScheduledCommandInterface $command,
+        ScheduledCommandInterface $command,
         private readonly int $result,
         private readonly ?OutputInterface $log = null,
-        private readonly ?array $profiling = null,
+        ExecutionProfile|array|null $profiling = null,
         private readonly \Exception|\Error|\Throwable|null $exception = null,
         private readonly ?ExecutionResult $executionResult = null)
     {
         parent::__construct($command);
+
+        if (is_array($profiling)) {
+            $start = $profiling['startRun'] ?? null;
+            $end = $profiling['endRun'] ?? null;
+            $profiling = $start instanceof \DateTimeImmutable && $end instanceof \DateTimeImmutable ? new ExecutionProfile($start, $end) : null;
+        }
+
+        $this->profile = $profiling;
+    }
+
+    public function getProfile(): ?ExecutionProfile
+    {
+        return $this->profile;
     }
 
     /**
@@ -44,18 +60,18 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @deprecated since 7.0, use getProfile()
+     *
+     * @return array{startRun: \DateTimeImmutable, endRun: \DateTimeImmutable, runtime: \DateInterval}|null
      */
     public function getProfiling(): ?array
     {
-        return $this->profiling;
+        return $this->profile?->toArray();
     }
 
     public function getRuntime(): ?\DateInterval
     {
-        $runtime = $this->profiling['runtime'] ?? null;
-
-        return $runtime instanceof \DateInterval ? $runtime : null;
+        return $this->profile?->getRuntime();
     }
 
     public function getException(): \Exception|\Error|\Throwable|null

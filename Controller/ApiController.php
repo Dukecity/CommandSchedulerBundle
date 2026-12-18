@@ -55,7 +55,7 @@ class ApiController extends AbstractBaseController
                 'NAME' => $command->getName(),
                 'COMMAND' => $command->getCommand(),
                 'LAST_RETURN_CODE' => $command->getLastReturnCode(),
-                'B_LOCKED' => $command->getLocked(),
+                'B_LOCKED' => $command->isLocked(),
                 'DH_LAST_EXECUTION' => $command->getLastExecution(),
                 'DH_NEXT_EXECUTION' => $command->getNextRunDate(),
                 'TAGS' => $command->getTags(),

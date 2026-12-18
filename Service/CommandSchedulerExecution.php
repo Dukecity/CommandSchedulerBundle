@@ -41,6 +41,7 @@ class CommandSchedulerExecution
         private readonly ScheduledCommandStore $store,
         private readonly ScheduledCommandLocker $locker,
         private readonly ?CommandPolicy $commandPolicy = null,
+        private readonly ?ProcessCommandRunner $processRunner = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
         // option "log_path"; '' disables the log files
@@ -103,6 +104,14 @@ class CommandSchedulerExecution
     }
 
     /**
+     * Whether the commands run in their own process (option "process_isolation").
+     */
+    public function isProcessIsolated(): bool
+    {
+        return null !== $this->processRunner;
+    }
+
+    /**
      * Run the command. Every failure (not allowed, unknown command, invalid arguments, exception) is caught.
      */
     private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): ExecutionResult
@@ -122,8 +131,15 @@ class CommandSchedulerExecution
             $this->commandPolicy?->assertCommandAllowed((string) $command->getName());
             $input = $this->getInputCommand($scheduledCommand, $command, $env);
 
-            $command->ignoreValidationErrors();
-            $result = ExecutionResult::fromExitCode($command->run($input, $logOutput));
+            if (null !== $this->processRunner) {
+                // option "process_isolation": the arguments were validated above, the command runs in its own process
+                $exitCode = $this->processRunner->run((string) $command->getName(), $scheduledCommand->getArguments(), $env, $logOutput);
+            } else {
+                $command->ignoreValidationErrors();
+                $exitCode = $command->run($input, $logOutput);
+            }
+
+            $result = ExecutionResult::fromExitCode($exitCode);
 
             $this->store->clear();
         } catch (\Throwable $e) {
@@ -142,17 +158,11 @@ class CommandSchedulerExecution
 
         $endRun = new \DateTimeImmutable();
 
-        $profiling = [
-            'startRun' => $startRun,
-            'endRun' => $endRun,
-            'runtime' => $startRun->diff($endRun),
-        ];
-
         $this->eventDispatcher->dispatch(new SchedulerCommandPostExecutionEvent(
             $scheduledCommand,
             $result->getReturnCode(),
             $logOutput,
-            $profiling,
+            new ExecutionProfile($startRun, $endRun),
             $result->exception,
             $result,
         ));

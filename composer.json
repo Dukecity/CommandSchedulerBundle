@@ -65,6 +65,7 @@
     },
     "suggest": {
         "ext-pcntl": "For using the scheduler daemon",
+        "symfony/process": "Needed for the option process_isolation",
         "symfony/notifier": "Send Notifications (E-Mails)",
         "twig/cssinliner-extra": "Needed for E-Mail Notification",
         "twig/inky-extra": "Needed for E-Mail Notification",

@@ -19,7 +19,7 @@ class InvalidScheduledCommandException extends \InvalidArgumentException
             $messages[] = ('' !== $violation->getPropertyPath() ? $violation->getPropertyPath().': ' : '').$violation->getMessage();
         }
 
-        parent::__construct(sprintf('The scheduled command "%s" is invalid: %s', $scheduledCommand->getName() ?? '', implode(' ', $messages)));
+        parent::__construct(sprintf('The scheduled command "%s" is invalid: %s', $scheduledCommand->getName(), implode(' ', $messages)));
     }
 
     public function getScheduledCommand(): ScheduledCommandInterface

@@ -6,10 +6,14 @@ namespace Dukecity\CommandSchedulerBundle\DependencyInjection;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Process\Process;
 
 /**
  * This is the class that loads and manages your bundle configuration
@@ -60,6 +64,26 @@ class DukecityCommandSchedulerExtension extends Extension
 
         // Configure ResolveTargetEntity to map interface to configured entity class
         $this->configureResolveTargetEntity($container, $entityClass);
+
+        if (true === $config['process_isolation']) {
+            $this->configureProcessIsolation($container);
+        }
+    }
+
+    /**
+     * Option "process_isolation": the executor runs every command through the ProcessCommandRunner.
+     */
+    private function configureProcessIsolation(ContainerBuilder $container): void
+    {
+        if (!class_exists(Process::class)) {
+            throw new \LogicException('The option "dukecity_command_scheduler.process_isolation" requires symfony/process: composer require symfony/process.');
+        }
+
+        $container->register(ProcessCommandRunner::class, ProcessCommandRunner::class)
+            ->setArguments(['%dukecity_command_scheduler.console_path%', '%dukecity_command_scheduler.process_timeout%']);
+
+        $container->getDefinition(CommandSchedulerExecution::class)
+            ->setArgument(9, new Reference(ProcessCommandRunner::class));
     }
 
     /**

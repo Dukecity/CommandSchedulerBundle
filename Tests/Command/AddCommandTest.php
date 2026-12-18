@@ -84,8 +84,8 @@ class AddCommandTest extends AbstractCommandTest
         self::assertSame($command['cronExpression'], $cmd_check->getCronExpression());
         self::assertSame($command['priority'] ?? 0, $cmd_check->getPriority());
         self::assertSame($command['logFile'] ?? '', $cmd_check->getLogFile());
-        self::assertSame($command['executeImmediately'] ?? false, $cmd_check->getExecuteImmediately());
-        self::assertSame($command['disabled'] ?? false, $cmd_check->getDisabled());
+        self::assertSame($command['executeImmediately'] ?? false, $cmd_check->isExecuteImmediately());
+        self::assertSame($command['disabled'] ?? false, $cmd_check->isDisabled());
     }
 
     /** @noinspection PhpArrayShapeAttributeCanBeAddedInspection */

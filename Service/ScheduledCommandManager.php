@@ -33,7 +33,7 @@ class ScheduledCommandManager
         // "new": the UniqueEntity constraint of the bundle entity is only in this group
         $violations = $this->validator->validate($command, null, null === $command->getId() ? ['Default', 'new'] : ['Default']);
 
-        $sameName = null === $command->getName() ? null : $this->store->findByName($command->getName());
+        $sameName = '' === $command->getName() ? null : $this->store->findByName($command->getName());
         if (null !== $sameName && $sameName !== $command && !$this->hasViolationOn($violations, 'name')) {
             $violations->add(new ConstraintViolation(self::DUPLICATE_NAME_MESSAGE, null, [], $command, 'name', $command->getName()));
         }
@@ -49,7 +49,7 @@ class ScheduledCommandManager
     public function create(ScheduledCommandInterface $command): void
     {
         if (null !== $command->getId()) {
-            throw new \LogicException(sprintf('The scheduled command "%s" is already stored, use update().', $command->getName() ?? ''));
+            throw new \LogicException(sprintf('The scheduled command "%s" is already stored, use update().', $command->getName()));
         }
 
         $this->assertValid($command);
@@ -66,7 +66,7 @@ class ScheduledCommandManager
     public function update(ScheduledCommandInterface $command): void
     {
         if (null === $command->getId()) {
-            throw new \LogicException(sprintf('The scheduled command "%s" is not stored yet, use create().', $command->getName() ?? ''));
+            throw new \LogicException(sprintf('The scheduled command "%s" is not stored yet, use create().', $command->getName()));
         }
 
         $this->assertValid($command);

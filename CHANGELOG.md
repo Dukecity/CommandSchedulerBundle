@@ -59,6 +59,11 @@
 - `CommandSchedulerExecution` gets the log path instead of the parameter bag and builds its console application on first use
 - Fix: an empty `log_path` became `/` (log files in the file system root); `log_path: false` / `null` / `''` disable the log files
 - `scheduler:execute` runs the scheduled commands in `%kernel.environment%` instead of falling back to `test` when `--env` is unavailable, always releases its lock (also after an exception) and no longer special-cases the test output
+- New option `process_isolation` (with `console_path`, `process_timeout`): every scheduled command runs in its own PHP process, a fatal error / `exit()` / memory leak no longer stops the scheduler or leaves the command locked
+- Slim `ScheduledCommandInterface`: no `setId()`, no duplicate `get*()` boolean getters, no display helpers, non-nullable `string`/`bool` return types (BC break, see UPGRADE)
+- New Twig filter `cron_translate`; `getCronExpressionTranslated()` is deprecated
+- `SchedulerCommandPostExecutionEvent`: `ExecutionProfile` value object (`getProfile()`), `getProfiling()` is deprecated; the event no longer redeclares the command property
+- Fix (deprecated) `ScheduledCommandRepository::findAllSortedByNextRuntime()`: a command to execute immediately was returned as an array of other commands
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 
 ### New in Version 6:

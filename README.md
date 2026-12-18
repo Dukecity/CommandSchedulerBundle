@@ -141,6 +141,22 @@ HTTP 417 with `{"FAILED": <count>}` otherwise. Set `monitor_endpoint_details: tr
 (name, command, tags, state). Only exempt this route from the `^/command-scheduler` access rule if you need to,
 and only this route (see [Secure your route](#secure-your-route)).
 
+#### Process isolation
+
+By default the scheduled commands run inside the `scheduler:execute` process. With `process_isolation` every command
+runs in its own PHP process (requires `symfony/process`): a fatal error, an `exit()` or a memory leak of a command
+does not stop the scheduler, the command is recorded as failed, its lock is released and the next command runs.
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    process_isolation: true
+    console_path: '%kernel.project_dir%/bin/console'  # default
+    process_timeout: 3600                             # seconds, default null: no timeout
+```
+
+The command, its arguments and the allowed commands are still checked by the scheduler before a process is started.
+
 ## Features and Changelog
 
 Please read [Changelog](CHANGELOG.md)

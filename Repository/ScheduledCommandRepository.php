@@ -17,14 +17,14 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
  * @author  Julien Guyon <julienguyon@hotmail.com>
  *
  * @deprecated The custom query methods in this repository are deprecated.
- *             Use ScheduledCommandQueryService instead, which works with any entity class.
+ *             Use ScheduledCommandStore instead, which works with any entity class.
  */
 class ScheduledCommandRepository extends EntityRepository
 {
     /**
      * Find all enabled command ordered by priority.
      *
-     * @deprecated Use ScheduledCommandQueryService::findEnabledCommand() instead
+     * @deprecated Use ScheduledCommandStore::findEnabledCommand() instead
      *
      * @return ScheduledCommandInterface[]|null
      */
@@ -45,7 +45,7 @@ class ScheduledCommandRepository extends EntityRepository
     /**
      * Find all commands ordered by next run time.
      *
-     * @deprecated Use ScheduledCommandQueryService instead
+     * @deprecated Use ScheduledCommandStore instead
      *
      * @return ScheduledCommandInterface[]|null
      *
@@ -61,13 +61,13 @@ class ScheduledCommandRepository extends EntityRepository
 
         // execution is forced onetimes via isExecuteImmediately
         foreach ($allCommands as $command) {
-            if ($command->getDisabled() || $command->getLocked()) {
+            if ($command->isDisabled() || $command->isLocked()) {
                 $commands[] = ['order' => $futureSort, 'command' => $command];
                 continue;
             }
 
             if ($command->isExecuteImmediately()) {
-                $commands[] = ['order' => new \DateTime()->format(\DateTimeInterface::ATOM), 'command' => $commands];
+                $commands[] = ['order' => new \DateTime()->format(\DateTimeInterface::ATOM), 'command' => $command];
             } else {
                 $cron = new CronExpression($command->getCronExpression());
                 try {
@@ -104,7 +104,7 @@ class ScheduledCommandRepository extends EntityRepository
     /**
      * Find all locked commands.
      *
-     * @deprecated Use ScheduledCommandQueryService::findLockedCommand() instead
+     * @deprecated Use ScheduledCommandStore::findLockedCommand() instead
      *
      * @return ScheduledCommandInterface[]
      */
@@ -116,7 +116,7 @@ class ScheduledCommandRepository extends EntityRepository
     /**
      * Find all failed command.
      *
-     * @deprecated Use ScheduledCommandQueryService::findFailedCommand() instead
+     * @deprecated Use ScheduledCommandStore::findFailedCommand() instead
      *
      * @return ScheduledCommandInterface[]|null
      */
@@ -134,7 +134,7 @@ class ScheduledCommandRepository extends EntityRepository
     /**
      * Find all enabled commands that need to be executed ordered by priority.
      *
-     * @deprecated Use ScheduledCommandQueryService::findCommandsToExecute() instead
+     * @deprecated Use ScheduledCommandStore::findCommandsToExecute() instead
      *
      * @return ScheduledCommandInterface[]|null
      *
@@ -168,7 +168,7 @@ class ScheduledCommandRepository extends EntityRepository
     }
 
     /**
-     * @deprecated Use ScheduledCommandQueryService::findFailedAndTimeoutCommands() instead
+     * @deprecated Use ScheduledCommandStore::findFailedAndTimeoutCommands() instead
      *
      * @return ScheduledCommandInterface[]
      */
@@ -192,7 +192,7 @@ class ScheduledCommandRepository extends EntityRepository
     }
 
     /**
-     * @deprecated Use ScheduledCommandQueryService::getNotLockedCommand() instead
+     * @deprecated Use ScheduledCommandStore::getNotLockedCommand() instead
      *
      * @throws NonUniqueResultException
      * @throws TransactionRequiredException

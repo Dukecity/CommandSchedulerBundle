@@ -47,7 +47,7 @@ class ListCommand extends Command
         $table->setHeaders(['Name', 'Command', 'Arguments', 'Tags', 'Locked', 'LastExecution', 'NextExecution']);
 
         foreach ($commands as $command) {
-            $lockedInfo = match ($command->getLocked()) {
+            $lockedInfo = match ($command->isLocked()) {
                 true => '<error>LOCKED</error>',
                 default => '<info>NO</info>',
             };

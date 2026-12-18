@@ -128,7 +128,7 @@ HELP);
         $table->setHeaders(['Name', 'LastReturnCode', 'Locked', 'LastExecution', 'NextExecution']);
 
         foreach ($failedCommands as $command) {
-            $lockedInfo = match ($command->getLocked()) {
+            $lockedInfo = match ($command->isLocked()) {
                 true => '<error>LOCKED</error>',
                 default => '',
             };

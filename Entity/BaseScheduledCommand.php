@@ -5,8 +5,8 @@ namespace Dukecity\CommandSchedulerBundle\Entity;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
+use Dukecity\CommandSchedulerBundle\Twig\CronExpressionExtension;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints as AssertDukecity;
-use Lorisleiva\CronTranslator\CronTranslator;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -33,12 +33,12 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
 
     #[Assert\NotBlank]
     #[ORM\Column(type: Types::STRING, length: 150, unique: true, nullable: false)]
-    protected string $name;
+    protected string $name = '';
 
     #[Assert\NotBlank]
     #[AssertDukecity\AllowedCommand]
     #[ORM\Column(type: Types::STRING, length: 200, nullable: false)]
-    protected string $command;
+    protected string $command = '';
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     protected ?string $arguments = null;
@@ -115,7 +115,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
 
     public function __toString(): string
     {
-        return $this->getName() ?? '';
+        return $this->name;
     }
 
     public function getId(): ?int
@@ -123,14 +123,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this->id;
     }
 
-    public function setId(int $id): static
-    {
-        $this->id = $id;
-
-        return $this;
-    }
-
-    public function getName(): ?string
+    public function getName(): string
     {
         return $this->name;
     }
@@ -142,7 +135,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getCommand(): ?string
+    public function getCommand(): string
     {
         return $this->command;
     }
@@ -166,7 +159,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function getCronExpression(): ?string
+    public function getCronExpression(): string
     {
         return $this->cronExpression;
     }
@@ -231,11 +224,6 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this->executeImmediately;
     }
 
-    public function getExecuteImmediately(): bool
-    {
-        return $this->executeImmediately;
-    }
-
     public function setExecuteImmediately(bool $executeImmediately): static
     {
         $this->executeImmediately = $executeImmediately;
@@ -243,12 +231,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function isDisabled(): ?bool
-    {
-        return $this->disabled;
-    }
-
-    public function getDisabled(): ?bool
+    public function isDisabled(): bool
     {
         return $this->disabled;
     }
@@ -260,12 +243,7 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return $this;
     }
 
-    public function isLocked(): ?bool
-    {
-        return $this->locked;
-    }
-
-    public function getLocked(): ?bool
+    public function isLocked(): bool
     {
         return $this->locked;
     }
@@ -372,12 +350,11 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
         return null === $nextRunDate ? null : \DateTime::createFromImmutable($nextRunDate);
     }
 
+    /**
+     * @deprecated since 7.0, use the Twig filter "cron_translate" or CronExpressionExtension::translate()
+     */
     public function getCronExpressionTranslated(): string
     {
-        try {
-            return CronTranslator::translate((string) $this->getCronExpression());
-        } catch (\Exception $e) {
-            return 'error: could not translate cron expression';
-        }
+        return CronExpressionExtension::translate($this->cronExpression);
     }
 }
