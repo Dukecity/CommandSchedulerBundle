@@ -287,6 +287,19 @@ Custom entities that override these getters must use the new return types.
 `endRun`, `getRuntime()`). `getProfiling()` and the profiling array constructor argument were removed: pass an
 `ExecutionProfile`.
 
+## Scheduler daemon and monitor
+
+- `scheduler:start` stops after the current run on SIGTERM / SIGINT (`scheduler:stop` sends SIGINT, which used to
+  kill a running command), and has the options `--time-limit`, `--memory-limit` and `--max-runs`.
+  `StartSchedulerCommand` has a new optional last constructor argument `?Symfony\Component\Clock\ClockInterface`;
+  `symfony/clock` is now required.
+- New `Service\SchedulerMonitor` (`check(): MonitorReport`, `notify()`): the health check of `scheduler:monitor` and
+  the `/command-scheduler/monitor` endpoint.
+  - `MonitorCommand::__construct(SchedulerMonitor, DateTimeFormatter, array $receiver, string $mailSubject, bool $sendMailIfNoError)`
+    (no longer the event dispatcher, the lock timeout and the store).
+  - `ApiController::__construct(ScheduledCommandStore, CommandParser, LoggerInterface, SchedulerMonitor, bool $monitorDetails = false)`
+    (the monitor instead of the lock timeout).
+
 ## Process isolation
 
 New options `process_isolation` (default `false`), `console_path` and `process_timeout`, see the README.

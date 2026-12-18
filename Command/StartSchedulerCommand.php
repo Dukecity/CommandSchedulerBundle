@@ -5,6 +5,8 @@
 namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -25,11 +27,39 @@ class StartSchedulerCommand extends Command
 {
     use SchedulerPidFileTrait;
 
+    private readonly ClockInterface $clock;
+
+    /** Set by SIGTERM / SIGINT (scheduler:stop): the scheduler stops after the current run. */
+    private bool $shouldStop = false;
+
     public function __construct(
         private readonly ScheduledCommandStore $store,
         private readonly string $pidFile,
+        ?ClockInterface $clock = null,
     ) {
+        $this->clock = $clock ?? new NativeClock();
         parent::__construct();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function getSubscribedSignals(): array
+    {
+        return array_values(array_filter([
+            \defined('SIGTERM') ? \SIGTERM : null,
+            \defined('SIGINT') ? \SIGINT : null,
+        ]));
+    }
+
+    /**
+     * Finish the running scheduler:execute, then stop (a scheduled command is never interrupted halfway).
+     */
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
+    {
+        $this->shouldStop = true;
+
+        return false;
     }
 
     /**
@@ -39,6 +69,9 @@ class StartSchedulerCommand extends Command
     {
         $this->setDescription('Starts command scheduler')
             ->addOption('blocking', 'b', InputOption::VALUE_NONE, 'Run in blocking mode.')
+            ->addOption('time-limit', null, InputOption::VALUE_REQUIRED, 'Stop after this number of seconds (after the current run)')
+            ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Stop when the memory usage exceeds this limit after a run, e.g. 128M')
+            ->addOption('max-runs', null, InputOption::VALUE_REQUIRED, 'Stop after this number of scheduler:execute runs')
         ->setHelp(<<<'HELP'
 The <info>%command.name%</info> is for running the manual command scheduler:
 
@@ -49,7 +82,11 @@ Deamon (Beta) : If you don't want to set up a cron job, you can use
 <comment>scheduler:start</comment> and <comment>scheduler:stop</comment> commands.
 This commands manage a deamon process that will call scheduler:execute every minute. 
 It require the pcntlphp extension.
-Note that with this mode, if a command with an error, it will stop all the scheduler.
+The scheduler stops after the current run on SIGTERM / SIGINT (scheduler:stop) or when a
+limit is reached: run it under a process manager (systemd, supervisor) that restarts it, e.g.
+<info>php %command.full_name% --blocking --time-limit=3600 --memory-limit=128M</info>
+Enable the option <comment>process_isolation</comment>: otherwise a fatal error of a scheduled command
+stops the scheduler.
 
 Note : Each command is locked just before his execution (and unlocked after). 
 This system avoid to have simultaneous process for the same command. Thus, 
@@ -65,9 +102,12 @@ HELP
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $limits = SchedulerLimits::fromInput($input);
+
         if ($input->getOption('blocking')) {
             $output->writeln(sprintf('<info>%s</info>', 'Starting command scheduler in blocking mode. Press CTRL+C to cancel'));
-            $this->scheduler($output->isVerbose() ? $output : new NullOutput(), null);
+            $stopReason = $this->scheduler($output->isVerbose() ? $output : new NullOutput(), null, $limits);
+            $output->writeln(sprintf('<info>Command scheduler stopped: %s</info>', $stopReason));
 
             return Command::SUCCESS;
         }
@@ -103,7 +143,10 @@ HELP
             throw new \RuntimeException('Unable to set the child process as session leader.');
         }
 
-        $this->scheduler(new NullOutput(), $this->pidFile);
+        $this->scheduler(new NullOutput(), $this->pidFile, $limits);
+
+        // stopped by a limit: remove the PID file, unless scheduler:stop did already (or another scheduler owns it)
+        $this->removeOwnPidFile();
 
         // the forked child must never return into the caller
         exit(Command::SUCCESS);
@@ -142,27 +185,87 @@ HELP
         return $handle;
     }
 
+    private function removeOwnPidFile(): void
+    {
+        if (is_file($this->pidFile) && !is_link($this->pidFile) && trim((string) @file_get_contents($this->pidFile)) === (string) getmypid()) {
+            @unlink($this->pidFile);
+        }
+    }
+
     /**
+     * Run scheduler:execute at the start of every minute until a stop condition is met.
+     *
+     * @return string why the scheduler stopped
+     *
      * @throws \Symfony\Component\Console\Exception\ExceptionInterface
      */
-    private function scheduler(OutputInterface $output, ?string $pidFile): void
+    private function scheduler(OutputInterface $output, ?string $pidFile, SchedulerLimits $limits): string
     {
-        $input = new ArrayInput([]);
-
         $console = $this->getApplication() ?? throw new \LogicException('The command is not registered in an application.');
         $command = $console->find('scheduler:execute');
 
-        while (true) {
-            $now = microtime(true);
-            usleep((int) ((60 - fmod($now, 60)) * 1_000_000.0));
+        $startedAt = $this->clock->now();
+        $runs = 0;
 
-            if (null !== $pidFile && !file_exists($pidFile)) {
-                break;
+        while (true) {
+            $stopReason = $this->waitForNextMinute($pidFile);
+            if (null !== $stopReason) {
+                return $stopReason;
             }
 
-            $command->run($input, $output);
-            // detach all entities between runs
-            $this->store->clear();
+            $command->run(new ArrayInput([]), $output);
+            ++$runs;
+
+            $this->resetState();
+
+            $stopReason = $this->shouldStop ? 'signal received' : $limits->reached($runs, $this->clock->now()->getTimestamp() - $startedAt->getTimestamp(), memory_get_usage(true));
+            if (null !== $stopReason) {
+                return $stopReason;
+            }
         }
+    }
+
+    /**
+     * Sleep until the next minute starts, checking every second whether the scheduler must stop.
+     *
+     * @return string|null why the scheduler must stop, null at the start of the next minute
+     */
+    private function waitForNextMinute(?string $pidFile): ?string
+    {
+        $now = (float) $this->clock->now()->format('U.u');
+        $nextMinute = (floor($now / 60) + 1) * 60;
+
+        while (true) {
+            if ($this->shouldStop) {
+                return 'signal received';
+            }
+
+            if (null !== $pidFile && !file_exists($pidFile)) {
+                return 'PID file removed';
+            }
+
+            $remaining = $nextMinute - (float) $this->clock->now()->format('U.u');
+            if ($remaining <= 0) {
+                return null;
+            }
+
+            $this->clock->sleep(min(1.0, $remaining));
+        }
+    }
+
+    /**
+     * No state survives a run: detached entities, and a closed connection (it reconnects on the next query) instead
+     * of one that idles for a minute and may be dropped by the database server ("server has gone away").
+     */
+    private function resetState(): void
+    {
+        $this->store->clear();
+
+        $entityManager = $this->store->getEntityManager();
+        if ($entityManager->isOpen()) {
+            $entityManager->getConnection()->close();
+        }
+
+        gc_collect_cycles();
     }
 }

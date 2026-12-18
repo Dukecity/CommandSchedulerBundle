@@ -7,6 +7,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -69,13 +70,11 @@ class MonitorCommandTest extends AbstractCommandTest
         }
 
         $command = new MonitorCommand(
-            $dispatcher,
+            new SchedulerMonitor(static::getContainer()->get(ScheduledCommandStore::class), $dispatcher, 300),
             static::getContainer()->get('time.datetime_formatter'),
-            300,
             $receiver,
             'cronjob monitoring %s, %s',
             $sendOk,
-            static::getContainer()->get(ScheduledCommandStore::class),
         );
         $command->setApplication(new Application('Test'));
 

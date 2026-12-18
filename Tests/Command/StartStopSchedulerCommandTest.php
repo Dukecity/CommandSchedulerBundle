@@ -64,6 +64,34 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
         $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
         $this->assertStringStartsWith('Command scheduler is stopped.', $output);
         $this->assertFileDoesNotExist($this->pidFile);
+
+        // SIGINT is handled (stop after the current run, checked every second): the process must still end
+        $deadline = microtime(true) + 5;
+        while (posix_kill($pid, 0) && microtime(true) < $deadline) {
+            usleep(100_000);
+        }
+        $this->assertFalse(posix_kill($pid, 0), 'The scheduler process did not stop.');
+    }
+
+    /**
+     * SIGINT / SIGTERM reach StartSchedulerCommand::handleSignal() through the console application:
+     * the scheduler ends normally instead of being killed.
+     */
+    public function testBlockingSchedulerStopsGracefullyOnSignal(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        $process = new Process([PHP_BINARY, __DIR__.'/../App/process-console', 'scheduler:start', '--blocking', '--env=test']);
+        $process->start();
+        $process->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'blocking mode'));
+
+        $process->signal(\SIGTERM);
+        $process->wait();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Command scheduler stopped: signal received', $process->getOutput());
     }
 
     /**
