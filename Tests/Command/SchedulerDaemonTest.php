@@ -7,9 +7,13 @@ use Dukecity\CommandSchedulerBundle\Command\StartSchedulerCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\AbstractLogger;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\InvalidOptionException;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -93,6 +97,105 @@ class SchedulerDaemonTest extends AbstractCommandTest
         }
 
         $this->assertSame([\SIGTERM, \SIGINT], $this->command->getSubscribedSignals());
+    }
+
+    /**
+     * A failing scheduler:execute (e.g. the database is unreachable) is logged, the scheduler keeps running.
+     */
+    public function testFailingRunDoesNotStopTheScheduler(): void
+    {
+        $logger = new class extends AbstractLogger {
+            /** @var list<array{string, string, array<mixed>}> */
+            public array $records = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->records[] = [(string) $level, (string) $message, $context];
+            }
+        };
+
+        $this->command = new StartSchedulerCommand(
+            static::getContainer()->get(ScheduledCommandStore::class),
+            '/does/not/matter.pid',
+            $this->clock,
+            $logger,
+        );
+
+        $application = new Application(self::$kernel);
+        $application->addCommand($this->command);
+        $application->addCommand(new class extends Command {
+            public function __construct()
+            {
+                parent::__construct('scheduler:execute');
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                throw new \RuntimeException('database unreachable');
+            }
+        });
+
+        // -v: blocking mode shows the output of the runs only when verbose
+        $tester = new CommandTester($this->command);
+        $this->assertSame(0, $tester->execute(['--blocking' => true, '--max-runs' => '2'], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE]));
+        $output = $tester->getDisplay();
+
+        $this->assertStringContainsString('scheduler:execute failed: database unreachable', $output);
+        $this->assertStringContainsString('stopped: 2 run(s) done (--max-runs)', $output);
+        $this->assertSame('10:02:00', $this->clock->now()->format('H:i:s'));
+
+        $this->assertCount(2, $logger->records);
+        $this->assertSame('error', $logger->records[0][0]);
+        $this->assertSame('database unreachable', $logger->records[0][2]['exception']->getMessage());
+    }
+
+    /**
+     * A run that closes the entity manager (e.g. a database error) does not break the following runs.
+     */
+    public function testClosedEntityManagerIsResetAfterARun(): void
+    {
+        $container = static::getContainer();
+        $store = $container->get(ScheduledCommandStore::class);
+
+        $this->command = new StartSchedulerCommand(
+            $store,
+            '/does/not/matter.pid',
+            $this->clock,
+            null,
+            $container->get('doctrine'),
+            $container->getParameter('dukecity_command_scheduler.doctrine_manager'),
+        );
+
+        $failingRun = new class($store) extends Command {
+            /** @var list<bool> is the entity manager open when the run starts? */
+            public array $openAtStart = [];
+
+            public function __construct(private readonly ScheduledCommandStore $store)
+            {
+                parent::__construct('scheduler:execute');
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                $entityManager = $this->store->getEntityManager();
+                $this->openAtStart[] = $entityManager->isOpen();
+                // usable again: a query works
+                $this->store->findAll();
+
+                $entityManager->close();
+
+                throw new \RuntimeException('database error');
+            }
+        };
+
+        $application = new Application(self::$kernel);
+        $application->addCommand($this->command);
+        $application->addCommand($failingRun);
+
+        $this->runScheduler(['--max-runs' => '3']);
+
+        $this->assertSame([true, true, true], $failingRun->openAtStart);
+        $this->assertTrue($store->getEntityManager()->isOpen());
     }
 
     /**

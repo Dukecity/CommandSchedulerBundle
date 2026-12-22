@@ -4,7 +4,10 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
+use Doctrine\Persistence\ManagerRegistry;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -28,6 +31,7 @@ class StartSchedulerCommand extends Command
     use SchedulerPidFileTrait;
 
     private readonly ClockInterface $clock;
+    private readonly LoggerInterface $logger;
 
     /** Set by SIGTERM / SIGINT (scheduler:stop): the scheduler stops after the current run. */
     private bool $shouldStop = false;
@@ -36,8 +40,12 @@ class StartSchedulerCommand extends Command
         private readonly ScheduledCommandStore $store,
         private readonly string $pidFile,
         ?ClockInterface $clock = null,
+        ?LoggerInterface $logger = null,
+        private readonly ?ManagerRegistry $managerRegistry = null,
+        private readonly string $managerName = 'default',
     ) {
         $this->clock = $clock ?? new NativeClock();
+        $this->logger = $logger ?? new NullLogger();
         parent::__construct();
     }
 
@@ -213,7 +221,17 @@ HELP
                 return $stopReason;
             }
 
-            $command->run(new ArrayInput([]), $output);
+            try {
+                $command->run(new ArrayInput([]), $output);
+            } catch (\Throwable $e) {
+                // one failed run (e.g. the database is unreachable) must not stop the scheduler: the next minute retries.
+                // The forked scheduler has no output, the logger is the only place the error shows up.
+                $this->logger->error('scheduler:execute failed, the scheduler keeps running', [
+                    'exception' => $e,
+                    'message' => $e->getMessage(),
+                ]);
+                $output->writeln(sprintf('<error>scheduler:execute failed: %s</error>', $e->getMessage()));
+            }
             ++$runs;
 
             $this->resetState();
@@ -256,15 +274,25 @@ HELP
     /**
      * No state survives a run: detached entities, and a closed connection (it reconnects on the next query) instead
      * of one that idles for a minute and may be dropped by the database server ("server has gone away").
+     * A closed entity manager (a failed run, e.g. a database error) is reset, otherwise every following run fails.
      */
     private function resetState(): void
     {
-        $this->store->clear();
-
         $entityManager = $this->store->getEntityManager();
-        if ($entityManager->isOpen()) {
-            $entityManager->getConnection()->close();
+
+        if (!$entityManager->isOpen()) {
+            if (null === $this->managerRegistry) {
+                $this->logger->error('The entity manager was closed by a run and cannot be reset: the following runs will fail');
+            } else {
+                $this->logger->notice('The entity manager was closed by a run, resetting it', ['manager' => $this->managerName]);
+                // resets the (lazy) entity manager in place: the store keeps working with the same instance
+                $this->managerRegistry->resetManager($this->managerName);
+            }
         }
+
+        $this->store->clear();
+        // also rolls back a transaction a failed run may have left open
+        $entityManager->getConnection()->close();
 
         gc_collect_cycles();
     }

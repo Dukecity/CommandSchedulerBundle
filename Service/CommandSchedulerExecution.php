@@ -78,6 +78,10 @@ class CommandSchedulerExecution
             $this->managerRegistry->resetManager($this->managerName);
         }
 
+        // Always detach the entity loaded before the run, also after a failure: release() must load the current row.
+        // The command may have been edited meanwhile (GUI, CLI): flushing the stale entity would fail on its
+        // #[ORM\Version] (OptimisticLockException) and the command would stay locked.
+        $this->store->clear();
         $this->locker->release($id, $result->getReturnCode());
 
         /*

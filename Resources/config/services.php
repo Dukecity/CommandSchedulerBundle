@@ -257,6 +257,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service(ScheduledCommandStore::class),
                 '%dukecity_command_scheduler.pid_file%',
                 service('clock'),
+                service('logger'),
+                service('doctrine'),
+                '%dukecity_command_scheduler.doctrine_manager%',
             ]
         )
         ->tag('console.command');
