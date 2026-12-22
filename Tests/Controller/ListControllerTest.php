@@ -383,4 +383,18 @@ class ListControllerTest extends WebTestCase
 
         $this->assertResponseStatusCodeSame(405);
     }
+
+    /**
+     * One command with an invalid schedule must not break the list (it used to be a server error).
+     */
+    public function testInvalidScheduleIsShownInsteadOfAnError(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $this->em->getConnection()->executeStatement("UPDATE scheduled_command SET cron_expression = '0 0 30 2 *' WHERE id = 1");
+
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+
+        self::assertResponseIsSuccessful();
+        $this->assertCount(1, $crawler->filter('.badge.bg-danger:contains("Invalid schedule")'));
+    }
 }

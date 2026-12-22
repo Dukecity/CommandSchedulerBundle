@@ -6,6 +6,7 @@ namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -139,7 +140,9 @@ HELP);
             }
 
             $nextRunDate = $command->getNextRunDate();
-            if ($nextRunDate) {
+            if (!CronSchedule::isValid($command->getCronExpression())) {
+                $nextRunDateText = '<error>invalid schedule</error>';
+            } elseif ($nextRunDate) {
                 $nextRunDateText = $nextRunDate->format('Y-m-d H:i').' ('
                  .$this->dateTimeFormatter->formatDiff($nextRunDate).')';
             } else {

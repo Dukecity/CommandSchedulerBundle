@@ -16,10 +16,25 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 final class CronSchedule
 {
     /**
+     * Can the expression be scheduled: does it parse and does it ever match a date?
+     * "0 0 30 2 *" (February 30th) parses, but has no run date.
+     */
+    public static function isValid(string $expression): bool
+    {
+        try {
+            self::nextRunDate(new CronExpression($expression), 'now');
+
+            return true;
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    /**
      * The first cron match after the anchor (last execution, else creation). It is in the past if the
      * command is overdue. null: the command has neither run nor a creation date, it is due right away.
      *
-     * @throws \InvalidArgumentException if the cron expression is invalid
+     * @throws \InvalidArgumentException if the cron expression is invalid or never matches a date
      */
     public static function getScheduledRunDate(ScheduledCommandInterface $command): ?\DateTimeImmutable
     {
@@ -27,10 +42,28 @@ final class CronSchedule
         $anchor = $command->getLastExecution() ?? $command->getCreatedAt();
 
         if (null === $anchor) {
+            // still reject an expression that never matches, like every other caller
+            self::nextRunDate($cron, 'now');
+
             return null;
         }
 
-        return \DateTimeImmutable::createFromMutable($cron->getNextRunDate($anchor));
+        return \DateTimeImmutable::createFromMutable(self::nextRunDate($cron, $anchor));
+    }
+
+    /**
+     * The cron library reports an expression that never matches (e.g. "0 0 30 2 *") with a \RuntimeException:
+     * report it like any other invalid expression, so every caller handles both the same way.
+     *
+     * @throws \InvalidArgumentException
+     */
+    private static function nextRunDate(CronExpression $cron, \DateTimeInterface|string $anchor): \DateTime
+    {
+        try {
+            return $cron->getNextRunDate($anchor);
+        } catch (\RuntimeException $e) {
+            throw new \InvalidArgumentException(sprintf('The cron expression "%s" never matches a date.', $cron->getExpression()), 0, $e);
+        }
     }
 
     /**

@@ -16,6 +16,7 @@ use Dukecity\CommandSchedulerBundle\Controller\DetailController;
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Dukecity\CommandSchedulerBundle\Controller\ListController;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\AccessRoleSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
@@ -333,6 +334,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $httpClient = interface_exists(\Symfony\Contracts\HttpClient\HttpClientInterface::class)
         ? service('http_client')->nullOnInvalid()
         : null;
+
+    // option "access_role" (no check if null)
+    $services->set(AccessRoleSubscriber::class)
+        ->args(
+            [
+                '%dukecity_command_scheduler.access_role%',
+                service('security.authorization_checker')->nullOnInvalid(),
+            ]
+        )
+        ->tag('kernel.event_subscriber');
 
     $services->set(SchedulerCommandSubscriber::class)
         ->args([service('logger')])

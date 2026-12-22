@@ -91,7 +91,9 @@
                 </td>
                 <td>
                     {% set nextRunDate = command.getNextRunDate() %}
-                    {% if nextRunDate is not null %}
+                    {% if command.cronExpression is not valid_cron_expression %}
+                    <span class="badge bg-danger">{{ "detail.invalidSchedule"|trans }}</span>
+                    {% elseif nextRunDate is not null %}
                     {{ nextRunDate|date( "dateFormat"|trans ) }}
                     {% endif %}
                 </td>

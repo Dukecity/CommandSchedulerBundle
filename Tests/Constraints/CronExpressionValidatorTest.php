@@ -72,4 +72,30 @@ class CronExpressionValidatorTest extends ConstraintValidatorTestCase
             ['* * * * * *'],
         ];
     }
+
+    /**
+     * The expression parses, but never matches a date: scheduler:execute could never run the command.
+     */
+    #[DataProvider('getNeverMatchingValues')]
+    public function testNeverMatchingValues(string $value): void
+    {
+        $constraint = new CronExpression();
+
+        $this->validator->validate($value, $constraint);
+
+        $this->buildViolation($constraint->neverMatchesMessage)
+            ->setParameter('{{ string }}', $value)
+            ->assertRaised();
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    public static function getNeverMatchingValues(): array
+    {
+        return [
+            ['0 0 30 2 *'], // February 30th
+            ['0 0 31 4 *'], // April 31st
+        ];
+    }
 }

@@ -52,6 +52,9 @@ The <info>%command.name%</info> is the entry point to execute all scheduled comm
 You can list the commands with last and next execution time with
 <info>php bin/console scheduler:list</info>
 
+The exit code is 1 if a scheduled command failed, was not allowed or not found
+(a command skipped because it is locked by another process is no failure).
+
 HELP
             );
     }
@@ -79,15 +82,19 @@ HELP
         }
 
         try {
-            $this->executeDueCommands($input, $output, (bool) $input->getOption('dump'), $commandsVerbosity);
+            $allSucceeded = $this->executeDueCommands($input, $output, (bool) $input->getOption('dump'), $commandsVerbosity);
         } finally {
             $this->release();
         }
 
-        return Command::SUCCESS;
+        // cron / systemd / CI can detect failed scheduled commands (a command locked by another process is no failure)
+        return $allSucceeded ? Command::SUCCESS : Command::FAILURE;
     }
 
-    private function executeDueCommands(InputInterface $input, OutputInterface $output, bool $dumpMode, int $commandsVerbosity): void
+    /**
+     * @return bool false if a command failed, was not allowed or not found
+     */
+    private function executeDueCommands(InputInterface $input, OutputInterface $output, bool $dumpMode, int $commandsVerbosity): bool
     {
         // a real console: the listing and the progress bar get their own sections, so the bar can be cleared
         if ($output instanceof ConsoleOutputInterface) {
@@ -106,7 +113,7 @@ HELP
         if (0 === $amountCommands) {
             $io->success('Nothing to do.');
 
-            return;
+            return true;
         }
 
         if ($dumpMode) {
@@ -114,12 +121,13 @@ HELP
                 $io->info($command->getName().': '.$command->getCommand().' '.$command->getArguments());
             }
 
-            return;
+            return true;
         }
 
         $progress = new ProgressBar($progressOutput);
         $progress->setMessage('Start');
         $progress->start($amountCommands);
+        $allSucceeded = true;
 
         foreach ($commandsToExecute as $command) {
             $label = $command->getCommand().' '.$command->getArguments();
@@ -137,6 +145,10 @@ HELP
                 ExecutionStatus::Failed, ExecutionStatus::Error => $io->error($command->getName().': ERROR '.$result->getReturnCode().': '.$label),
             };
 
+            if (!in_array($result->status, [ExecutionStatus::Succeeded, ExecutionStatus::Locked], true)) {
+                $allSucceeded = false;
+            }
+
             $progress->advance();
         }
 
@@ -147,5 +159,7 @@ HELP
         }
 
         $io->section('Finished Executions');
+
+        return $allSucceeded;
     }
 }

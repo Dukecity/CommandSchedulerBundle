@@ -28,4 +28,18 @@ class ListCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('Tags', $output);
         $this->assertStringContainsString('billing, nightly', $output);
     }
+
+    /**
+     * One command with an invalid schedule must not break scheduler:list.
+     */
+    public function testInvalidScheduleIsShown(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->em->getConnection()->executeStatement("UPDATE scheduled_command SET cron_expression = '0 0 30 2 *' WHERE id = 1");
+
+        $output = $this->executeCommand(ListCommand::class)->getDisplay();
+
+        $this->assertStringContainsString('invalid schedule', $output);
+        $this->assertStringContainsString('CommandTestFour', $output);
+    }
 }

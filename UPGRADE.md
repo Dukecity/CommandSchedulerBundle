@@ -346,6 +346,36 @@ New option `execution_history` (default disabled), see the README. Enabling it m
 - If you map the bundle's `Entity` directory yourself (instead of relying on the bundle), exclude `Entity/History` or
   the table is part of your schema even with the option disabled.
 
+## `scheduler:execute` exit code (BC break)
+
+`scheduler:execute` exits with `1` if a scheduled command failed (non-zero return code or exception), was not
+allowed or not found; previously it always exited with `0`. A command skipped because it is locked by another
+process is no failure. If a wrapper (cron, systemd, CI) treats a non-zero exit code as an error of the scheduler
+itself, adjust it, or rely on it to get notified about failed commands.
+
+## Invalid schedules
+
+Cron expressions that parse but never match a date (e.g. `0 0 30 2 *`, February 30th) are rejected by the
+`CronExpression` constraint (new message option `neverMatchesMessage`). Commands stored with such an expression (or an
+invalid one) are skipped by `scheduler:execute`, reported by `scheduler:monitor` and the monitor endpoint, and shown as
+"invalid schedule" in the list. `ScheduledCommandInterface::getNextRunDate()` returns `null` for them instead of
+throwing; `CronSchedule::isValid()` tells them apart from disabled or locked commands. Check your existing commands:
+
+```sh
+php bin/console scheduler:list   # "invalid schedule" in the NextExecution column
+```
+
+## `/command-scheduler/detail/edit/{id}`
+
+An unknown or non-numeric id returns 404 instead of an empty "new" form.
+
+## New option `access_role`
+
+Optional, default `null` (no change). Set it (e.g. `ROLE_ADMIN`) to let the bundle require the role on every page
+and API endpoint except `/command-scheduler/monitor` and `/command-scheduler/api/v2/monitor`, in addition to your `access_control` rules. Requires
+`symfony/security-bundle` and a firewall covering `/command-scheduler`; without it, requests fail with a
+`LogicException` instead of being served unprotected.
+
 ## Private services (BC break)
 
 The bundle's services are private and no longer autowired implicitly (every argument is explicit). Inject them,

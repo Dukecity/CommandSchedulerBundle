@@ -240,6 +240,10 @@
                 <source>history.message</source>
                 <target>Meldung</target>
             </trans-unit>
+            <trans-unit id="509">
+                <source>detail.invalidSchedule</source>
+                <target>Ungültiger Zeitplan</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

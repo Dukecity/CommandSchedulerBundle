@@ -372,4 +372,21 @@ class ApiControllerTest extends WebTestCase
         $this->assertSame(-1, $jsonArray['status']);
         $this->assertSame('Not a valid Cron-Expression', $jsonArray['message']);
     }
+
+    /**
+     * One command with an invalid schedule must not break the API list (it used to be a server error).
+     */
+    public function testListWithInvalidSchedule(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $this->em->getConnection()->executeStatement("UPDATE scheduled_command SET cron_expression = '0 0 30 2 *' WHERE id = 1");
+
+        $this->client->request('GET', '/command-scheduler/api/list');
+        self::assertResponseIsSuccessful();
+
+        $jsonArray = json_decode((string) $this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($jsonArray['CommandTestOne']['B_INVALID_SCHEDULE']);
+        $this->assertNull($jsonArray['CommandTestOne']['DH_NEXT_EXECUTION']);
+        $this->assertFalse($jsonArray['CommandTestFour']['B_INVALID_SCHEDULE']);
+    }
 }

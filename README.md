@@ -87,6 +87,16 @@ the arguments of all commands.
     - { path: ^/command-scheduler/api/v2/monitor$, roles: PUBLIC_ACCESS }
     - { path: ^/command-scheduler, role: ROLE_ADMIN }
 
+As an additional safeguard (e.g. if the rule above is missing or broken by another rule), the bundle can check a role
+itself, on every page and API endpoint except the monitor endpoints (`/command-scheduler/monitor`,
+`/command-scheduler/api/v2/monitor`; requires `symfony/security-bundle` and a
+firewall covering `/command-scheduler`):
+
+```yaml
+dukecity_command_scheduler:
+    access_role: ROLE_ADMIN
+```
+
 The list actions (toggle, remove, execute, unlock) are protected against CSRF and need
 `symfony/security-csrf` with `framework.csrf_protection: true`.
 

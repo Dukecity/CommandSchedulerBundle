@@ -146,6 +146,20 @@ class ScheduledCommandStore
     }
 
     /**
+     * Find all enabled commands whose cron expression is invalid or never matches a date (see CronSchedule::isValid()):
+     * scheduler:execute skips them, they would never run.
+     *
+     * @return list<ScheduledCommandInterface>
+     */
+    public function findInvalidScheduleCommands(): array
+    {
+        return array_values(array_filter(
+            $this->findAll(false),
+            static fn (ScheduledCommandInterface $command): bool => !CronSchedule::isValid($command->getCronExpression())
+        ));
+    }
+
+    /**
      * Find all failed and timed out (see LockTimeout) commands.
      *
      * @param int|false $lockTimeout seconds after which a locked command is timed out, false: locked commands never time out
