@@ -291,8 +291,15 @@ Custom entities that override these getters must use the new return types.
 
 - `scheduler:start` stops after the current run on SIGTERM / SIGINT (`scheduler:stop` sends SIGINT, which used to
   kill a running command), and has the options `--time-limit`, `--memory-limit` and `--max-runs`.
-  `StartSchedulerCommand` has a new optional last constructor argument `?Symfony\Component\Clock\ClockInterface`;
+  `StartSchedulerCommand` has a new optional constructor argument `?Symfony\Component\Clock\ClockInterface` (after `$pidFile`);
   `symfony/clock` is now required.
+- A failing `scheduler:execute` run no longer stops `scheduler:start`: the error is logged and the next minute runs as
+  usual. An entity manager closed by a run is reset before the next one. `StartSchedulerCommand` has three more
+  optional constructor arguments for this, after the clock:
+  `?Psr\Log\LoggerInterface $logger`, `?Doctrine\Persistence\ManagerRegistry $managerRegistry` and
+  `string $managerName = 'default'`. Only relevant if you create the command yourself: pass the registry and the
+  name of the entity manager of the bundle (option `doctrine_manager`), otherwise a closed entity manager can't be
+  reset and every following run fails (an error is logged).
 - New `Service\SchedulerMonitor` (`check(): MonitorReport`, `notify()`): the health check of `scheduler:monitor` and
   the `/command-scheduler/monitor` endpoint.
   - `MonitorCommand::__construct(SchedulerMonitor, DateTimeFormatter, array $receiver, string $mailSubject, bool $sendMailIfNoError)`
@@ -327,7 +334,8 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   commands run in `%kernel.environment%` (the environment of `scheduler:execute`); previously the environment fell back
   to `test` when the `--env` option was not available (e.g. a command tester or a custom console application).
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.
-- `StartSchedulerCommand`: now `__construct(ScheduledCommandStore, string $pidFile)`; `StopSchedulerCommand`: new required `$pidFile`.
+- `StartSchedulerCommand`: now `__construct(ScheduledCommandStore, string $pidFile, ?ClockInterface = null, ?LoggerInterface = null, ?ManagerRegistry = null, string $managerName = 'default')`
+  (see "Scheduler daemon and monitor"); `StopSchedulerCommand`: new required `$pidFile`.
 - `AddCommand`: `__construct(ScheduledCommandManager, ScheduledCommandFactory)`; `RemoveCommand`, `DisableCommand`,
   `ExecuteImmediatelyCommand`: `__construct(ScheduledCommandStore)`; `ListCommand`: `__construct(ScheduledCommandStore, DateTimeFormatter)`;
   `UnlockCommand`: `__construct(ScheduledCommandStore, ScheduledCommandLocker, int|false $lockTimeout)`.

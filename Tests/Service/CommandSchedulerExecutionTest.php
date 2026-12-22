@@ -251,6 +251,43 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertFalse($command->isLocked());
     }
 
+    /**
+     * The command is edited (GUI, scheduler:disable, ...) while it runs, then the run fails: the release must use the
+     * current row, not the entity loaded before the run (stale #[ORM\Version] -> OptimisticLockException, command
+     * stays locked forever).
+     */
+    #[DataProvider('editedWhileRunningProvider')]
+    public function testCommandEditedWhileRunningIsUnlocked(string $commandName, int $expectedReturnCode): void
+    {
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command->setCommand($commandName);
+        $this->em->flush();
+
+        $this->recorder->on(SchedulerCommandPreExecutionEvent::class, function (): void {
+            // another process edits the row: the version is incremented
+            $this->em->getConnection()->executeStatement(
+                "UPDATE scheduled_command SET notes = 'edited while running', version = version + 1 WHERE id = 1"
+            );
+        });
+
+        $result = $this->execute(1);
+
+        $this->assertSame($expectedReturnCode, $result);
+        $after = $this->reload(1);
+        $this->assertFalse($after->isLocked(), 'a command edited while it was running must not stay locked');
+        $this->assertSame($expectedReturnCode, $after->getLastReturnCode());
+        $this->assertSame('edited while running', $after->getNotes(), 'the edit must be kept');
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function editedWhileRunningProvider(): iterable
+    {
+        yield 'failed run' => ['app:does-not-exist', CommandSchedulerExecution::RESULT_ERROR];
+        yield 'successful run' => ['about', 0];
+    }
+
     private function logDir(): string
     {
         return (string) self::getContainer()->getParameter('dukecity_command_scheduler.log_path');
