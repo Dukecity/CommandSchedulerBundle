@@ -81,10 +81,10 @@ console commands. Add this line to your security config (`access_control`).
     - { path: ^/command-scheduler, role: ROLE_ADMIN }
 
 If external uptime checks need the monitor endpoint, exempt exactly this route and put the rule **before** the
-admin rule (the first matching rule wins). Never exempt a broader prefix: `/command-scheduler/api/list` returns the
-arguments of all commands.
+admin rule (the first matching rule wins). Never exempt a broader prefix: `/command-scheduler/api/v2/commands` returns
+the arguments of all commands.
 
-    - { path: ^/command-scheduler/monitor$, roles: PUBLIC_ACCESS }
+    - { path: ^/command-scheduler/api/v2/monitor$, roles: PUBLIC_ACCESS }
     - { path: ^/command-scheduler, role: ROLE_ADMIN }
 
 The list actions (toggle, remove, execute, unlock) are protected against CSRF and need
@@ -152,10 +152,32 @@ dukecity_command_scheduler:
     send_ok: false                                     # true: also notify if no command failed
 ```
 
-For external uptime checks, `GET /command-scheduler/monitor` returns HTTP 200 if all commands are fine and
-HTTP 417 with `{"FAILED": <count>}` otherwise. Set `monitor_endpoint_details: true` to list the failed commands
-(name, command, tags, state). Only exempt this route from the `^/command-scheduler` access rule if you need to,
-and only this route (see [Secure your route](#secure-your-route)).
+For external uptime checks, `GET /command-scheduler/api/v2/monitor` returns HTTP 200 if all commands are fine and
+HTTP 503 otherwise, with `{"status": "ok"|"failed", "failed": <count>, "checked_at": "<ISO 8601>"}`. Set
+`monitor_endpoint_details: true` to also list the failed commands (`commands`: id, name, command, tags, reason
+`failed` or `lock_timeout`, last return code and execution). Only exempt this route from the `^/command-scheduler`
+access rule if you need to, and only this route (see [Secure your route](#secure-your-route)).
+
+#### JSON API
+
+Read only, `GET` under `/command-scheduler/api/v2` (protected by your `^/command-scheduler` access rule):
+
+| Endpoint | Returns |
+|---|---|
+| `/commands[?tag=billing]` | all scheduled commands |
+| `/commands/{id}` | one scheduled command |
+| `/commands/{id}/executions[?limit=20]` | its latest executions, newest first (`execution_history`, limit 1–500) |
+| `/monitor` | the health check above |
+| `/console-commands` | the allowed console commands by namespace |
+| `/console-commands/details[?names=about,cache:clear]` | their arguments and options |
+| `/cron-expressions/translate?expression=0 * * * *[&lang=de]` | a description of a cron expression |
+
+Resources are wrapped in `data`, fields are snake_case, dates ISO 8601. Errors are
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`) with status 400, 404
+or 422. Ping back URLs are never returned.
+
+The v1 endpoints (`/command-scheduler/monitor`, `/command-scheduler/api/list`, ...) still work unchanged but are
+deprecated: their responses carry a `Deprecation` header and a `Link` to the v2 endpoint.
 
 #### Scheduler daemon
 

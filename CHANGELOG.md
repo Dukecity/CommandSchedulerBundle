@@ -69,6 +69,7 @@
 - New `SchedulerMonitor` / `MonitorReport`: one health check for `scheduler:monitor` and the monitor endpoint (BC break for the `MonitorCommand` / `ApiController` constructors, see UPGRADE)
 - New option `execution_history`: every execution (start, end, status, return code, error message, host) is stored in `scheduled_command_execution`, shown on `/command-scheduler/history/{id}` (link in the list) and by the new `scheduler:history` command; the latest `keep` entries per command are kept (see README)
 - New option `register_migrations`: the bundle ships Doctrine migrations (portable schema API) that create its tables or complete those of older versions, the history table only with `execution_history` (see README)
+- New read-only JSON API v2 (`/command-scheduler/api/v2/...`): commands, executions, monitor (503), console commands, cron translation; snake_case, ISO 8601 dates, RFC 9457 problem details. API v1 is deprecated (`Deprecation` / `Link` headers), see UPGRADE
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

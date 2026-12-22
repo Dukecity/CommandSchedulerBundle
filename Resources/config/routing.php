@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
+use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 return static function (RoutingConfigurator $routingConfigurator): void {
@@ -62,4 +63,35 @@ return static function (RoutingConfigurator $routingConfigurator): void {
 
     $routingConfigurator->add('dukecity_command_scheduler_detail_new', '/command-scheduler/detail/edit')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit']);
+
+    // API v2, read only (see ApiV2Controller)
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_commands', '/command-scheduler/api/v2/commands')
+        ->defaults(['_controller' => ApiV2Controller::class.'::listCommands'])
+        ->methods(['GET', 'HEAD']);
+
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_command', '/command-scheduler/api/v2/commands/{id}')
+        ->defaults(['_controller' => ApiV2Controller::class.'::getCommand'])
+        ->requirements(['id' => '\\d+'])
+        ->methods(['GET', 'HEAD']);
+
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_command_executions', '/command-scheduler/api/v2/commands/{id}/executions')
+        ->defaults(['_controller' => ApiV2Controller::class.'::listExecutions'])
+        ->requirements(['id' => '\\d+'])
+        ->methods(['GET', 'HEAD']);
+
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_monitor', '/command-scheduler/api/v2/monitor')
+        ->defaults(['_controller' => ApiV2Controller::class.'::monitor'])
+        ->methods(['GET', 'HEAD']);
+
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_console_commands', '/command-scheduler/api/v2/console-commands')
+        ->defaults(['_controller' => ApiV2Controller::class.'::listConsoleCommands'])
+        ->methods(['GET', 'HEAD']);
+
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_console_command_details', '/command-scheduler/api/v2/console-commands/details')
+        ->defaults(['_controller' => ApiV2Controller::class.'::consoleCommandDetails'])
+        ->methods(['GET', 'HEAD']);
+
+    $routingConfigurator->add('dukecity_command_scheduler_api_v2_cron_translate', '/command-scheduler/api/v2/cron-expressions/translate')
+        ->defaults(['_controller' => ApiV2Controller::class.'::translateCronExpression'])
+        ->methods(['GET', 'HEAD']);
 };
