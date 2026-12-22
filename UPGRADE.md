@@ -312,6 +312,13 @@ Custom entities that override these getters must use the new return types.
 New options `process_isolation` (default `false`), `console_path` and `process_timeout`, see the README.
 `CommandSchedulerExecution` has a new optional last constructor argument `?ProcessCommandRunner`.
 
+## Migrations of the bundle
+
+New option `register_migrations` (default `false`, requires DoctrineMigrationsBundle): registers the migrations of the
+bundle (namespaces `Dukecity\CommandSchedulerBundle\Migrations\Core` and, with `execution_history`,
+`...\Migrations\History`), see the README. On an existing installation they only add what is missing, e.g. the
+`tags` column; a table created with another naming strategy is refused instead of getting duplicate columns.
+
 ## Execution history
 
 New option `execution_history` (default disabled), see the README. Enabling it maps the new entity

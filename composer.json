@@ -46,6 +46,7 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "doctrine/migrations": "^3.10",
         "easycorp/easyadmin-bundle": "^5.10.4",
         "friendsofphp/php-cs-fixer": "^3.95",
         "liip/test-fixtures-bundle": "^3.9",
@@ -67,6 +68,7 @@
     "suggest": {
         "ext-pcntl": "For using the scheduler daemon",
         "symfony/process": "Needed for the option process_isolation",
+        "doctrine/doctrine-migrations-bundle": "Needed for the option register_migrations",
         "symfony/notifier": "Send Notifications (E-Mails)",
         "twig/cssinliner-extra": "Needed for E-Mail Notification",
         "twig/inky-extra": "Needed for E-Mail Notification",

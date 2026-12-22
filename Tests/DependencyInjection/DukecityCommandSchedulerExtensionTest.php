@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\Yaml\Yaml;
 
 class DukecityCommandSchedulerExtensionTest extends TestCase
@@ -91,6 +92,87 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
 
         new DukecityCommandSchedulerExtension()->load([['execution_history' => ['keep' => 0]]], new ContainerBuilder());
+    }
+
+    /**
+     * @param list<array<string, mixed>> $configs
+     *
+     * @return list<array<string, mixed>> the prepended doctrine_migrations configuration
+     */
+    private static function prependMigrations(array $configs, bool $migrationsBundle = true): array
+    {
+        $builder = new ContainerBuilder();
+        if ($migrationsBundle) {
+            $builder->registerExtension(new class extends Extension {
+                public function load(array $configs, ContainerBuilder $container): void
+                {
+                }
+
+                public function getAlias(): string
+                {
+                    return 'doctrine_migrations';
+                }
+            });
+        }
+
+        $extension = new DukecityCommandSchedulerExtension();
+        $builder->registerExtension($extension);
+        foreach ($configs as $config) {
+            $builder->loadFromExtension($extension->getAlias(), $config);
+        }
+        $extension->prepend($builder);
+
+        return $migrationsBundle ? $builder->getExtensionConfig('doctrine_migrations') : [];
+    }
+
+    public function testMigrationsAreNotRegisteredByDefault(): void
+    {
+        $this->assertSame([], self::prependMigrations([['execution_history' => true]]));
+    }
+
+    public function testMigrationsAreRegistered(): void
+    {
+        $paths = self::prependMigrations([['register_migrations' => true]])[0]['migrations_paths'];
+
+        $this->assertSame([DukecityCommandSchedulerExtension::MIGRATIONS_NAMESPACE], array_keys($paths));
+        $this->assertDirectoryExists($paths[DukecityCommandSchedulerExtension::MIGRATIONS_NAMESPACE]);
+    }
+
+    /**
+     * @param array<string, mixed> $historyConfig
+     */
+    #[DataProvider('provideHistoryConfig')]
+    public function testHistoryMigrationsOnlyWithExecutionHistory(mixed $historyConfig, bool $expected): void
+    {
+        $paths = self::prependMigrations([['register_migrations' => true], ['execution_history' => $historyConfig]])[0]['migrations_paths'];
+
+        $this->assertSame($expected, isset($paths[DukecityCommandSchedulerExtension::HISTORY_MIGRATIONS_NAMESPACE]));
+        if ($expected) {
+            $this->assertDirectoryExists($paths[DukecityCommandSchedulerExtension::HISTORY_MIGRATIONS_NAMESPACE]);
+        }
+    }
+
+    public static function provideHistoryConfig(): iterable
+    {
+        yield 'true' => [true, true];
+        yield 'null' => [null, true];
+        yield 'keep only' => [['keep' => 5], true];
+        yield 'enabled' => [['enabled' => true], true];
+        yield 'false' => [false, false];
+        yield 'disabled' => [['enabled' => false], false];
+    }
+
+    public function testRegisterMigrationsRequiresTheMigrationsBundle(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('doctrine/doctrine-migrations-bundle');
+
+        new DukecityCommandSchedulerExtension()->load([['register_migrations' => true]], new ContainerBuilder());
+    }
+
+    public function testPrependWithoutTheMigrationsBundleDoesNothing(): void
+    {
+        $this->assertSame([], self::prependMigrations([['register_migrations' => true]], false));
     }
 
     public function testScheduledCommandClassDefaultValue(): void
