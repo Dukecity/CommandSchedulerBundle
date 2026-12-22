@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 use Doctrine\ORM\EntityManager;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -334,5 +335,52 @@ class ListControllerTest extends WebTestCase
 
         $this->assertMatchesRegularExpression("/^return confirm\\('[^']*'\\)$/", $onsubmit, 'exactly one JS string literal');
         $this->assertStringContainsString('d\\u0027ex', $onsubmit, 'apostrophe is escaped');
+    }
+
+    public function testHistoryPage(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $execution = $this->client->getContainer()->get('test.service_container')->get(CommandSchedulerExecution::class);
+        $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+        $this->assertCount(5, $crawler->filter('a[href^="/command-scheduler/history/"]'));
+
+        $crawler = $this->client->request('GET', '/command-scheduler/history/1');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertSame('SAMEORIGIN', $this->client->getResponse()->headers->get('X-Frame-Options'));
+        $this->assertStringContainsString('CommandTestOne', $crawler->filter('.card-header')->text());
+        $this->assertCount(1, $crawler->filter('#duketown-history tbody tr'));
+        $this->assertSame('succeeded', $crawler->filter('#duketown-history tbody tr .badge')->text());
+    }
+
+    public function testHistoryPageWithoutExecutions(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/history/2');
+
+        $this->assertResponseIsSuccessful();
+        $this->assertCount(0, $crawler->filter('#duketown-history'));
+        $this->assertStringContainsString('No executions recorded yet.', $crawler->text());
+    }
+
+    public function testHistoryPageOfUnknownCommandReturns404(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $this->client->request('GET', '/command-scheduler/history/999');
+
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testHistoryPageRejectsPost(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $this->client->request('POST', '/command-scheduler/history/1');
+
+        $this->assertResponseStatusCodeSame(405);
     }
 }

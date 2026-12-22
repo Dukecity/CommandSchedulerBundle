@@ -1,0 +1,48 @@
+{% extends "@DukecityCommandScheduler/layout.html.twig" %}
+{% trans_default_domain 'DukecityCommandScheduler' %}
+
+{% block title %}
+    {{ 'history.title'|trans }}
+{% endblock title %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        {{ 'history.title'|trans }}: <span class="badge bg-secondary">{{ scheduledCommand.name }}</span>
+        <code>{{ scheduledCommand.command }} {{ scheduledCommand.arguments }}</code>
+    </div>
+    <div class="card-body">
+    {% if executions is empty %}
+        <p class="text-muted">{{ 'history.empty'|trans }}</p>
+    {% else %}
+    <table id="duketown-history" class="table table-striped table-hover table-bordered" style="width:100%">
+        <thead>
+            <tr>
+                <th>{{ 'history.startedAt'|trans }}</th>
+                <th>{{ 'history.status'|trans }}</th>
+                <th class="text-right">{{ 'history.returnCode'|trans }}</th>
+                <th class="text-right">{{ 'history.duration'|trans }}</th>
+                <th>{{ 'history.hostname'|trans }}</th>
+                <th>{{ 'history.message'|trans }}</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for execution in executions %}
+            <tr>
+                <td>{{ execution.startedAt|date('dateFormat'|trans ~ ':s') }}</td>
+                <td><span class="badge bg-{{ execution.successful ? 'success' : 'danger' }}">{{ execution.status.value }}</span></td>
+                <td class="text-right">{{ execution.returnCode }}</td>
+                <td class="text-right">{{ execution.duration|number_format(2) }} s</td>
+                <td>{{ execution.hostname }}</td>
+                <td><small>{{ execution.message }}</small></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+    </div>
+    <div class="card-footer">
+        <a href="{{ path('dukecity_command_scheduler_list') }}" class="btn btn-secondary" role="button">« {{ 'action.list'|trans }}</a>
+    </div>
+</div>
+{% endblock content %}

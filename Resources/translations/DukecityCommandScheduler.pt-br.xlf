@@ -200,6 +200,42 @@
                 <source>label.false</source>
                 <target>False</target>
             </trans-unit>
+            <trans-unit id="500">
+                <source>action.history</source>
+                <target>Histórico de execuções</target>
+            </trans-unit>
+            <trans-unit id="501">
+                <source>history.title</source>
+                <target>Histórico de execuções</target>
+            </trans-unit>
+            <trans-unit id="502">
+                <source>history.empty</source>
+                <target>Nenhuma execução registrada ainda.</target>
+            </trans-unit>
+            <trans-unit id="503">
+                <source>history.startedAt</source>
+                <target>Iniciado</target>
+            </trans-unit>
+            <trans-unit id="504">
+                <source>history.status</source>
+                <target>Status</target>
+            </trans-unit>
+            <trans-unit id="505">
+                <source>history.returnCode</source>
+                <target>Código de retorno</target>
+            </trans-unit>
+            <trans-unit id="506">
+                <source>history.duration</source>
+                <target>Duração</target>
+            </trans-unit>
+            <trans-unit id="507">
+                <source>history.hostname</source>
+                <target>Host</target>
+            </trans-unit>
+            <trans-unit id="508">
+                <source>history.message</source>
+                <target>Mensagem</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

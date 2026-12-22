@@ -27,6 +27,8 @@ class DukecityCommandSchedulerBundle extends Bundle
             $enabledParameter = DukecityCommandSchedulerExtension::DEFAULT_ENTITY_MAPPING_PARAMETER;
 
             $driver = new Definition(AttributeDriver::class, [$directories]);
+            // the history entity has its own mapping, enabled with "execution_history" (for every entity class)
+            $driver->addMethodCall('addExcludePaths', [[realpath(__DIR__.'/Entity/History')]]);
 
             $container->addCompilerPass(
                 new DoctrineOrmMappingsPass(
@@ -34,6 +36,15 @@ class DukecityCommandSchedulerBundle extends Bundle
                     $namespaces,
                     $managerParameters,
                     $enabledParameter
+                )
+            );
+
+            $container->addCompilerPass(
+                new DoctrineOrmMappingsPass(
+                    new Definition(AttributeDriver::class, [[realpath(__DIR__.'/Entity/History')]]),
+                    ['Dukecity\CommandSchedulerBundle\Entity\History'],
+                    $managerParameters,
+                    DukecityCommandSchedulerExtension::HISTORY_MAPPING_PARAMETER
                 )
             );
         }

@@ -42,6 +42,7 @@ class CommandSchedulerExecution
         private readonly ScheduledCommandLocker $locker,
         private readonly ?CommandPolicy $commandPolicy = null,
         private readonly ?ProcessCommandRunner $processRunner = null,
+        private readonly ?ExecutionHistory $history = null,
     ) {
         $this->logger = $logger ?? new NullLogger();
         // option "log_path"; '' disables the log files
@@ -70,7 +71,7 @@ class CommandSchedulerExecution
             return ExecutionResult::locked();
         }
 
-        $result = $this->doExecution($lockedCommand, $env, $commandsVerbosity);
+        [$result, $profile] = $this->doExecution($lockedCommand, $env, $commandsVerbosity);
 
         // A failing command (e.g. a database error) can close the entity manager: reset it (in place)
         if (!$this->store->getEntityManager()->isOpen()) {
@@ -83,6 +84,9 @@ class CommandSchedulerExecution
         // #[ORM\Version] (OptimisticLockException) and the command would stay locked.
         $this->store->clear();
         $this->locker->release($id, $result->getReturnCode());
+
+        // after release(): a failing history (e.g. its table is missing) must not leave the command locked
+        $this->recordHistory($lockedCommand, $result, $profile);
 
         /*
          * This clear() is necessary to avoid conflict between commands and to be sure that none entity are managed
@@ -103,9 +107,34 @@ class CommandSchedulerExecution
     }
 
     /**
-     * Run the command. Every failure (not allowed, unknown command, invalid arguments, exception) is caught.
+     * Option "execution_history": store the execution. Failures are logged, they never stop the scheduler.
      */
-    private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): ExecutionResult
+    private function recordHistory(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile): void
+    {
+        if (null === $this->history) {
+            return;
+        }
+
+        try {
+            $this->history->record($scheduledCommand, $result, $profile);
+        } catch (\Throwable $e) {
+            $this->logger->error('ScheduledCommand execution could not be stored in the execution history', [
+                'name' => $scheduledCommand->getName(),
+                'message' => $e->getMessage(),
+            ]);
+
+            if (!$this->store->getEntityManager()->isOpen()) {
+                $this->managerRegistry->resetManager($this->managerName);
+            }
+        }
+    }
+
+    /**
+     * Run the command. Every failure (not allowed, unknown command, invalid arguments, exception) is caught.
+     *
+     * @return array{ExecutionResult, ExecutionProfile}
+     */
+    private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): array
     {
         $logOutput = $this->getLog($scheduledCommand, $commandsVerbosity);
 
@@ -147,18 +176,18 @@ class CommandSchedulerExecution
             ]);
         }
 
-        $endRun = new \DateTimeImmutable();
+        $profile = new ExecutionProfile($startRun, new \DateTimeImmutable());
 
         $this->eventDispatcher->dispatch(new SchedulerCommandPostExecutionEvent(
             $scheduledCommand,
             $result->getReturnCode(),
             $logOutput,
-            new ExecutionProfile($startRun, $endRun),
+            $profile,
             $result->exception,
             $result,
         ));
 
-        return $result;
+        return [$result, $profile];
     }
 
     /**

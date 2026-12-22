@@ -172,6 +172,30 @@ dukecity_command_scheduler:
 
 The command, its arguments and the allowed commands are still checked by the scheduler before a process is started.
 
+#### Execution history
+
+`lastReturnCode` only tells how the last run ended. With `execution_history` every run is stored in the table
+`scheduled_command_execution`: start, end, status (`succeeded`, `failed`, `not_allowed`, `command_not_found`,
+`error`), return code, error message and host. The list shows a history link per command
+(`/command-scheduler/history/{id}`); on the console:
+
+```bash
+php bin/console scheduler:history                  # latest executions of all commands
+php bin/console scheduler:history my-job --limit=50
+```
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    execution_history:
+        enabled: true
+        keep: 100   # executions kept per command, default 100
+```
+
+Create the table before enabling it (`doctrine:migrations:diff` + `doctrine:migrations:migrate`). The bundle maps the
+entity only while the option is enabled, also with a custom `scheduled_command_class`. Removing a scheduled command
+removes its history; a failure to store an execution is logged and doesn't affect the scheduler.
+
 ## Features and Changelog
 
 Please read [Changelog](CHANGELOG.md)

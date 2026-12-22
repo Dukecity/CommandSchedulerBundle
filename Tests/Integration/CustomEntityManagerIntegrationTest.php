@@ -13,7 +13,9 @@ use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 use Dukecity\CommandSchedulerBundle\Command\MonitorCommand;
 use Dukecity\CommandSchedulerBundle\Command\RemoveCommand;
 use Dukecity\CommandSchedulerBundle\Command\UnlockCommand;
+use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
@@ -103,6 +105,21 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
             'The default connection must not contain the scheduler table'
         );
         $this->assertCount(5, $this->em->getRepository(ScheduledCommand::class)->findAll());
+    }
+
+    /**
+     * "execution_history" is disabled: the bundle mapping leaves out the history entity (no table in migrations).
+     */
+    public function testHistoryEntityIsNotMappedWhenDisabled(): void
+    {
+        $mappedClasses = array_map(
+            static fn ($metadata): string => $metadata->getName(),
+            $this->em->getMetadataFactory()->getAllMetadata()
+        );
+
+        $this->assertContains(ScheduledCommand::class, $mappedClasses);
+        $this->assertNotContains(ScheduledCommandExecution::class, $mappedClasses);
+        $this->assertFalse($this->client->getContainer()->get('test.service_container')->has(ExecutionHistory::class));
     }
 
     public function testQueryServiceUsesConfiguredManager(): void

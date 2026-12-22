@@ -54,6 +54,8 @@ doctrine:
 dukecity_command_scheduler:
     lock_timeout: 300
     scheduled_command_class: Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand
+    # the history entity has its own mapping: also mapped with a custom entity class
+    execution_history: true
     excluded_command_namespaces:
         - scheduler
 

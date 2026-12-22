@@ -31,6 +31,9 @@ use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
+use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
+use Dukecity\CommandSchedulerBundle\Command\HistoryCommand;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Doctrine\ORM\EntityManagerInterface;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
@@ -105,6 +108,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service(ScheduledCommandStore::class),
                 service(ScheduledCommandLocker::class),
                 service('translator'),
+                service(ExecutionHistory::class)->nullOnInvalid(),
             ]
         )
         ->public()
@@ -173,6 +177,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service(ScheduledCommandStore::class),
                 service(ScheduledCommandLocker::class),
                 service(CommandPolicy::class),
+                // registered by the extension with "process_isolation" / "execution_history"
+                service(ProcessCommandRunner::class)->nullOnInvalid(),
+                service(ExecutionHistory::class)->nullOnInvalid(),
             ]
         )
     ;
@@ -220,6 +227,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 service(ScheduledCommandStore::class),
                 service('time.datetime_formatter'),
+            ]
+        )
+        ->tag('console.command');
+
+    $services->set(HistoryCommand::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service(ExecutionHistory::class)->nullOnInvalid(),
             ]
         )
         ->tag('console.command');
