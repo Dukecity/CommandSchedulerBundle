@@ -49,6 +49,9 @@ doctrine:
 
 dukecity_command_scheduler:
     lock_timeout: 300
+    execution_history:
+        enabled: true
+        keep: 3
     pid_file: '%kernel.project_dir%/build/command-scheduler.pid'
     excluded_command_namespaces:
         - scheduler

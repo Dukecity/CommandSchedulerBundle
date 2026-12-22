@@ -305,6 +305,16 @@ Custom entities that override these getters must use the new return types.
 New options `process_isolation` (default `false`), `console_path` and `process_timeout`, see the README.
 `CommandSchedulerExecution` has a new optional last constructor argument `?ProcessCommandRunner`.
 
+## Execution history
+
+New option `execution_history` (default disabled), see the README. Enabling it maps the new entity
+`Entity\History\ScheduledCommandExecution` (table `scheduled_command_execution`): create it with a migration first.
+
+- `CommandSchedulerExecution` has a new optional last constructor argument `?ExecutionHistory`.
+- `ListController` has a new optional last constructor argument `?ExecutionHistory`.
+- If you map the bundle's `Entity` directory yourself (instead of relying on the bundle), exclude `Entity/History` or
+  the table is part of your schema even with the option disabled.
+
 ## Private services (BC break)
 
 The bundle's services are private and no longer autowired implicitly (every argument is explicit). Inject them,

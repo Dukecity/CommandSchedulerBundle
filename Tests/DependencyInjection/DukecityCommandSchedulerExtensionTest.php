@@ -5,6 +5,8 @@ namespace App\Tests\DependencyInjection;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -57,6 +59,38 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         }
 
         return $tests;
+    }
+
+    public function testExecutionHistoryIsDisabledByDefault(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([[]], $builder);
+
+        $this->assertSame(['enabled' => false, 'keep' => 100], $builder->getParameter('dukecity_command_scheduler.execution_history'));
+        $this->assertFalse($builder->hasDefinition(ExecutionHistory::class));
+        $this->assertFalse($builder->hasDefinition(ExecutionHistoryCleanupListener::class));
+        // the presence of the parameter enables the mapping of the history entity
+        $this->assertFalse($builder->hasParameter(DukecityCommandSchedulerExtension::HISTORY_MAPPING_PARAMETER));
+    }
+
+    public function testExecutionHistoryCanBeEnabled(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['execution_history' => ['keep' => 10]]], $builder);
+
+        $this->assertTrue($builder->hasParameter(DukecityCommandSchedulerExtension::HISTORY_MAPPING_PARAMETER));
+        $this->assertSame(10, $builder->getDefinition(ExecutionHistory::class)->getArgument(1));
+        $this->assertSame(
+            [['event' => 'preRemove']],
+            $builder->getDefinition(ExecutionHistoryCleanupListener::class)->getTag('doctrine.event_listener')
+        );
+    }
+
+    public function testExecutionHistoryKeepMustBePositive(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        new DukecityCommandSchedulerExtension()->load([['execution_history' => ['keep' => 0]]], new ContainerBuilder());
     }
 
     public function testScheduledCommandClassDefaultValue(): void

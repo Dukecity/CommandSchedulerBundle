@@ -5,9 +5,12 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Integration;
 use App\Tests\App\AppKernelCustomEntity;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Exception\InvalidScheduledCommandException;
+use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
 use Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand;
@@ -88,6 +91,29 @@ class CustomEntityIntegrationTest extends WebTestCase
             $metadataFactory->getAllMetadata()
         );
         $this->assertNotContains(ScheduledCommand::class, $mappedClasses);
+    }
+
+    /**
+     * "execution_history" with a custom entity class: the history entity is mapped, executions are recorded.
+     */
+    public function testExecutionHistoryWorksWithCustomEntity(): void
+    {
+        $mappedClasses = array_map(
+            static fn ($metadata): string => $metadata->getName(),
+            $this->em->getMetadataFactory()->getAllMetadata()
+        );
+        $this->assertContains(ScheduledCommandExecution::class, $mappedClasses);
+
+        $command = new TestCustomScheduledCommand();
+        $command->setName('custom-history')->setCommand('debug:container')->setCronExpression('@daily');
+        $this->em->persist($command);
+        $this->em->flush();
+
+        $container = $this->client->getContainer()->get('test.service_container');
+        $container->get(CommandSchedulerExecution::class)->execute($command, 'test');
+
+        $history = $container->get(ExecutionHistory::class);
+        $this->assertSame('custom-history', $history->findLatest($command->getId())[0]->getName());
     }
 
     /**

@@ -201,6 +201,42 @@
                 <source>label.false</source>
                 <target>Non</target>
             </trans-unit>
+            <trans-unit id="500">
+                <source>action.history</source>
+                <target>Historique des exécutions</target>
+            </trans-unit>
+            <trans-unit id="501">
+                <source>history.title</source>
+                <target>Historique des exécutions</target>
+            </trans-unit>
+            <trans-unit id="502">
+                <source>history.empty</source>
+                <target>Aucune exécution enregistrée.</target>
+            </trans-unit>
+            <trans-unit id="503">
+                <source>history.startedAt</source>
+                <target>Démarré</target>
+            </trans-unit>
+            <trans-unit id="504">
+                <source>history.status</source>
+                <target>Statut</target>
+            </trans-unit>
+            <trans-unit id="505">
+                <source>history.returnCode</source>
+                <target>Code de retour</target>
+            </trans-unit>
+            <trans-unit id="506">
+                <source>history.duration</source>
+                <target>Durée</target>
+            </trans-unit>
+            <trans-unit id="507">
+                <source>history.hostname</source>
+                <target>Hôte</target>
+            </trans-unit>
+            <trans-unit id="508">
+                <source>history.message</source>
+                <target>Message</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

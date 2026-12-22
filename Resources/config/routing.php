@@ -9,6 +9,11 @@ return static function (RoutingConfigurator $routingConfigurator): void {
     $routingConfigurator->add('dukecity_command_scheduler_list', '/command-scheduler/list')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::indexAction']);
 
+    $routingConfigurator->add('dukecity_command_scheduler_history', '/command-scheduler/history/{id}')
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::historyAction'])
+        ->requirements(['id' => '\d+'])
+        ->methods(['GET', 'HEAD']);
+
     $routingConfigurator->add('dukecity_command_scheduler_monitor', '/command-scheduler/monitor')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::monitorAction']);
 

@@ -65,6 +65,7 @@
 - `SchedulerCommandPostExecutionEvent`: `ExecutionProfile` value object (`getProfile()`), `getProfiling()` was removed; the event no longer redeclares the command property
 - `scheduler:start`: stops gracefully on SIGTERM / SIGINT (`scheduler:stop` no longer kills a running command), new options `--time-limit`, `--memory-limit`, `--max-runs`, closes the database connection between runs, stops within a second instead of up to a minute (see UPGRADE)
 - New `SchedulerMonitor` / `MonitorReport`: one health check for `scheduler:monitor` and the monitor endpoint (BC break for the `MonitorCommand` / `ApiController` constructors, see UPGRADE)
+- New option `execution_history`: every execution (start, end, status, return code, error message, host) is stored in `scheduled_command_execution`, shown on `/command-scheduler/history/{id}` (link in the list) and by the new `scheduler:history` command; the latest `keep` entries per command are kept (see README)
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

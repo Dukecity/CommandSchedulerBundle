@@ -122,6 +122,11 @@
                     {% else %}
                        <div style="display: inline-block;"> </div>
                     {% endif %}
+                    {% if historyEnabled ?? false %}
+                    <a href="{{ path('dukecity_command_scheduler_history', {'id': command.id}) }}">
+                        <i class="bi bi-clock-history" title="{{ "action.history"|trans }}"></i>
+                    </a>
+                    {% endif %}
                     <a href="{{ path('dukecity_command_scheduler_detail_edit', {'id': command.id}) }}" >
                         <i class="bi bi-pencil-square" title="{{ "action.edit"|trans }}"></i>
                     </a>

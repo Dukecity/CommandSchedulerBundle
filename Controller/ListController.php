@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Controller;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -21,10 +22,14 @@ class ListController extends AbstractBaseController
     /** CSRF token id shared by all state-changing list actions (toggle, remove, execute, unlock). */
     public const string CSRF_TOKEN_ID = 'dukecity_command_scheduler_action';
 
+    /** Executions shown on the history page. */
+    public const int HISTORY_LIMIT = 100;
+
     public function __construct(
         ScheduledCommandStore $store,
         private readonly ScheduledCommandLocker $locker,
         private readonly TranslatorInterface $translator,
+        private readonly ?ExecutionHistory $history = null,
     ) {
         parent::__construct($store);
     }
@@ -41,8 +46,29 @@ class ListController extends AbstractBaseController
 
         return $this->render(
             '@DukecityCommandScheduler/List/index.html.twig',
-            ['scheduledCommands' => $scheduledCommands, 'tags' => array_values($tags)]
+            [
+                'scheduledCommands' => $scheduledCommands,
+                'tags' => array_values($tags),
+                'historyEnabled' => null !== $this->history,
+            ]
         );
+    }
+
+    /**
+     * The latest executions of a command (option "execution_history").
+     */
+    public function historyAction(int $id): Response
+    {
+        $scheduledCommand = $this->getStore()->find($id);
+
+        if (null === $this->history || null === $scheduledCommand) {
+            throw $this->createNotFoundException(sprintf('No execution history of scheduled command "%d".', $id));
+        }
+
+        return $this->render('@DukecityCommandScheduler/History/index.html.twig', [
+            'scheduledCommand' => $scheduledCommand,
+            'executions' => $this->history->findLatest($id, self::HISTORY_LIMIT),
+        ]);
     }
 
     public function removeAction(int $id, Request $request): RedirectResponse

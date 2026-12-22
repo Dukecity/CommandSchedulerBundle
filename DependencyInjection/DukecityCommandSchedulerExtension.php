@@ -6,8 +6,10 @@ namespace Dukecity\CommandSchedulerBundle\DependencyInjection;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
-use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -28,6 +30,11 @@ class DukecityCommandSchedulerExtension extends Extension
      * (DoctrineOrmMappingsPass $enabledParameter checks presence, not value).
      */
     public const string DEFAULT_ENTITY_MAPPING_PARAMETER = 'dukecity_command_scheduler.default_entity_mapping';
+
+    /**
+     * Set only if "execution_history" is enabled: its presence enables the mapping of the history entity.
+     */
+    public const string HISTORY_MAPPING_PARAMETER = 'dukecity_command_scheduler.execution_history_mapping';
 
     /**
      * {@inheritdoc}
@@ -68,10 +75,31 @@ class DukecityCommandSchedulerExtension extends Extension
         if (true === $config['process_isolation']) {
             $this->configureProcessIsolation($container);
         }
+
+        $history = $config['execution_history'];
+        if (is_array($history) && true === $history['enabled']) {
+            $this->configureExecutionHistory($container, $history['keep']);
+        }
     }
 
     /**
-     * Option "process_isolation": the executor runs every command through the ProcessCommandRunner.
+     * Option "execution_history": the services referenced with nullOnInvalid() exist, the entity is mapped.
+     */
+    private function configureExecutionHistory(ContainerBuilder $container, mixed $keep): void
+    {
+        $container->setParameter(self::HISTORY_MAPPING_PARAMETER, true);
+
+        $container->register(ExecutionHistory::class, ExecutionHistory::class)
+            ->setArguments([new Reference(ScheduledCommandStore::class), $keep]);
+
+        $container->register(ExecutionHistoryCleanupListener::class, ExecutionHistoryCleanupListener::class)
+            ->setArguments([new Reference(ExecutionHistory::class)])
+            ->addTag('doctrine.event_listener', ['event' => 'preRemove']);
+    }
+
+    /**
+     * Option "process_isolation": the executor runs every command through the ProcessCommandRunner (referenced with
+     * nullOnInvalid()).
      */
     private function configureProcessIsolation(ContainerBuilder $container): void
     {
@@ -81,9 +109,6 @@ class DukecityCommandSchedulerExtension extends Extension
 
         $container->register(ProcessCommandRunner::class, ProcessCommandRunner::class)
             ->setArguments(['%dukecity_command_scheduler.console_path%', '%dukecity_command_scheduler.process_timeout%']);
-
-        $container->getDefinition(CommandSchedulerExecution::class)
-            ->setArgument(9, new Reference(ProcessCommandRunner::class));
     }
 
     /**

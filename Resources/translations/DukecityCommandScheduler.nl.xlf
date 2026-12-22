@@ -199,6 +199,42 @@
                 <source>label.false</source>
                 <target>Onjuist</target>
             </trans-unit>
+            <trans-unit id="500">
+                <source>action.history</source>
+                <target>Uitvoeringsgeschiedenis</target>
+            </trans-unit>
+            <trans-unit id="501">
+                <source>history.title</source>
+                <target>Uitvoeringsgeschiedenis</target>
+            </trans-unit>
+            <trans-unit id="502">
+                <source>history.empty</source>
+                <target>Nog geen uitvoeringen geregistreerd.</target>
+            </trans-unit>
+            <trans-unit id="503">
+                <source>history.startedAt</source>
+                <target>Gestart</target>
+            </trans-unit>
+            <trans-unit id="504">
+                <source>history.status</source>
+                <target>Status</target>
+            </trans-unit>
+            <trans-unit id="505">
+                <source>history.returnCode</source>
+                <target>Returncode</target>
+            </trans-unit>
+            <trans-unit id="506">
+                <source>history.duration</source>
+                <target>Duur</target>
+            </trans-unit>
+            <trans-unit id="507">
+                <source>history.hostname</source>
+                <target>Host</target>
+            </trans-unit>
+            <trans-unit id="508">
+                <source>history.message</source>
+                <target>Melding</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
