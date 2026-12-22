@@ -11,6 +11,7 @@ parameters:
         - Exception
         - EventSubscriber
         - Form
+        - Migrations
         - Notification
         - Resources/config
         - Schedule

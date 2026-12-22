@@ -39,7 +39,23 @@ composer req dukecity/command-scheduler-bundle
 
 #### Update Database
 
-If you're using DoctrineMigrationsBundle (recommended way):
+If you're using DoctrineMigrationsBundle (recommended way), let the bundle register its own migrations:
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    register_migrations: true
+```
+
+```sh
+php bin/console doctrine:migrations:migrate
+```
+
+They create the tables of the bundle, or add the columns and indexes an existing table (of an older version) lacks;
+existing columns are never changed or dropped. The migration of the `execution_history` table is only registered
+while that option is enabled. They assume the `underscore` naming strategy (the Symfony default), the bundle's
+`ScheduledCommand` entity and the connection of your migrations: with a custom entity class, another naming strategy
+or a `doctrine_manager` on another connection, generate your own migrations instead:
 
 ```sh
 php bin/console make:migration
@@ -192,7 +208,7 @@ dukecity_command_scheduler:
         keep: 100   # executions kept per command, default 100
 ```
 
-Create the table before enabling it (`doctrine:migrations:diff` + `doctrine:migrations:migrate`). The bundle maps the
+Create the table before enabling it (`doctrine:migrations:migrate` with `register_migrations`, see above, or your own migration). The bundle maps the
 entity only while the option is enabled, also with a custom `scheduled_command_class`. Removing a scheduled command
 removes its history; a failure to store an execution is logged and doesn't affect the scheduler.
 

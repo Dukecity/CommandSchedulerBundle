@@ -13,6 +13,7 @@ use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Process\Process;
@@ -23,8 +24,11 @@ use Symfony\Component\Process\Process;
  *
  * @see https://symfony.com/doc/current/bundles/configuration.html
  */
-class DukecityCommandSchedulerExtension extends Extension
+class DukecityCommandSchedulerExtension extends Extension implements PrependExtensionInterface
 {
+    public const string MIGRATIONS_NAMESPACE = 'Dukecity\\CommandSchedulerBundle\\Migrations\\Core';
+    public const string HISTORY_MIGRATIONS_NAMESPACE = 'Dukecity\\CommandSchedulerBundle\\Migrations\\History';
+
     /**
      * Set only if the bundle entity is used: its presence enables the bundle's Doctrine mapping
      * (DoctrineOrmMappingsPass $enabledParameter checks presence, not value).
@@ -72,6 +76,10 @@ class DukecityCommandSchedulerExtension extends Extension
         // Configure ResolveTargetEntity to map interface to configured entity class
         $this->configureResolveTargetEntity($container, $entityClass);
 
+        if (true === $config['register_migrations'] && !$container->hasExtension('doctrine_migrations')) {
+            throw new \LogicException('The option "dukecity_command_scheduler.register_migrations" requires DoctrineMigrationsBundle: composer require doctrine/doctrine-migrations-bundle.');
+        }
+
         if (true === $config['process_isolation']) {
             $this->configureProcessIsolation($container);
         }
@@ -95,6 +103,51 @@ class DukecityCommandSchedulerExtension extends Extension
         $container->register(ExecutionHistoryCleanupListener::class, ExecutionHistoryCleanupListener::class)
             ->setArguments([new Reference(ExecutionHistory::class)])
             ->addTag('doctrine.event_listener', ['event' => 'preRemove']);
+    }
+
+    /**
+     * Option "register_migrations": add the migration paths of the bundle to DoctrineMigrationsBundle, the one of the
+     * history table only with "execution_history".
+     *
+     * Only these two options are read (the configuration is not processed yet: it may contain env placeholders).
+     */
+    public function prepend(ContainerBuilder $container): void
+    {
+        if (!$container->hasExtension('doctrine_migrations')) {
+            return;
+        }
+
+        $registerMigrations = false;
+        $history = false;
+
+        foreach ($container->getExtensionConfig($this->getAlias()) as $config) {
+            if (!is_array($config)) {
+                continue;
+            }
+
+            if (array_key_exists('register_migrations', $config)) {
+                $registerMigrations = true === $config['register_migrations'];
+            }
+
+            if (array_key_exists('execution_history', $config)) {
+                $value = $config['execution_history'];
+                // canBeEnabled(): true, null or an array without "enabled" enable it
+                $history = is_array($value) ? (bool) ($value['enabled'] ?? true) : (null === $value || true === $value);
+            }
+        }
+
+        if (!$registerMigrations) {
+            return;
+        }
+
+        $migrationsDir = dirname(__DIR__).'/Migrations';
+        $paths = [self::MIGRATIONS_NAMESPACE => $migrationsDir.'/Core'];
+
+        if ($history) {
+            $paths[self::HISTORY_MIGRATIONS_NAMESPACE] = $migrationsDir.'/History';
+        }
+
+        $container->prependExtensionConfig('doctrine_migrations', ['migrations_paths' => $paths]);
     }
 
     /**
