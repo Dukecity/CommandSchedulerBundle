@@ -248,6 +248,10 @@
                 <source>flash.executeDisabled</source>
                 <target>O comando "%name%" está desativado, ative-o para executá-lo.</target>
             </trans-unit>
+            <trans-unit id="512">
+                <source>detail.command.filter</source>
+                <target>Filtrar comandos</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

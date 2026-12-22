@@ -251,6 +251,10 @@
                 <source>flash.executeDisabled</source>
                 <target>Command "%name%" is disabled, enable it to execute it.</target>
             </trans-unit>
+            <trans-unit id="512">
+                <source>detail.command.filter</source>
+                <target>Filter commands</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

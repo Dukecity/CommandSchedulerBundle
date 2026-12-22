@@ -7,7 +7,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Command Scheduler {% block title %}{% endblock title %}</title>
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('bundles/dukecitycommandscheduler/css/select2.min.css') }}" rel="stylesheet">
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/datatables.min.css') }}" rel="stylesheet">
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/custom.css') }}" rel="stylesheet">
@@ -39,9 +38,8 @@
     </div>
 </div><!-- /container -->
 
-<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/jquery-3.7.1.slim.min.js') }}"></script>
-<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/select2.min.js') }}"></script>
 <script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/datatables.min.js') }}"></script>
+{% block javascript_files %}{% endblock javascript_files %}
 
 <script type="text/javascript">
 

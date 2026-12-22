@@ -323,6 +323,16 @@ Every route now names its HTTP methods; other methods get `405 Method Not Allowe
 Before, the list, the monitor and API v1 answered any method. If a health check or script calls
 `/command-scheduler/monitor` or the API with `POST`, switch it to `GET`.
 
+## GUI assets: no jQuery and select2 (BC break for template overrides)
+
+The GUI no longer ships jQuery 3.7.1, select2, Popper and the unused Bootstrap files (grid, reboot, unminified CSS,
+source maps). The command select of the edit form gets its search field from `js/command-select.js`
+(`<select data-command-filter>`). Bootstrap is updated to 5.3.9, Bootstrap Icons to 1.13.2. Run
+`assets:install` again.
+
+If you override the bundle templates and use `$`, `jQuery` or `.select2()` in them, load jQuery yourself or switch to
+plain JavaScript. The layout has a new block `javascript_files` for script tags.
+
 ## API v2, API v1 deprecated
 
 New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. The v1 endpoints keep
