@@ -3,6 +3,7 @@
 namespace App\Tests\DependencyInjection;
 
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
+use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Dukecity\CommandSchedulerBundle\Controller\DetailController;
 use Dukecity\CommandSchedulerBundle\Controller\ListController;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
@@ -31,7 +32,7 @@ class ServiceVisibilityTest extends KernelTestCase
     {
         $container = self::bootKernel()->getContainer();
 
-        foreach ([ApiController::class, DetailController::class, ListController::class] as $id) {
+        foreach ([ApiController::class, ApiV2Controller::class, DetailController::class, ListController::class] as $id) {
             $this->assertTrue($container->has($id), $id);
         }
     }

@@ -14,6 +14,7 @@ use Dukecity\CommandSchedulerBundle\Command\TestCommand;
 use Dukecity\CommandSchedulerBundle\Command\UnlockCommand;
 use Dukecity\CommandSchedulerBundle\Controller\DetailController;
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
+use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Dukecity\CommandSchedulerBundle\Controller\ListController;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
@@ -148,6 +149,23 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service('event_dispatcher'),
             ]
         );
+
+    $services->set(ApiV2Controller::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service(CommandParser::class),
+                service('logger'),
+                service(SchedulerMonitor::class),
+                service(ExecutionHistory::class)->nullOnInvalid(),
+                '%dukecity_command_scheduler.monitor_endpoint_details%',
+            ]
+        )
+        ->public()
+        // AbstractController receives its service locator through the #[Required] setContainer()
+        ->autowire()
+        ->tag('container.service_subscriber')
+        ->tag('controller.service_arguments');
 
     $services->set(ApiController::class)
         ->args(

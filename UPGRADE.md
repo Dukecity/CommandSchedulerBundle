@@ -312,6 +312,23 @@ Custom entities that override these getters must use the new return types.
 New options `process_isolation` (default `false`), `console_path` and `process_timeout`, see the README.
 `CommandSchedulerExecution` has a new optional last constructor argument `?ProcessCommandRunner`.
 
+## API v2, API v1 deprecated
+
+New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. The v1 endpoints keep
+their responses, but are deprecated (`Deprecation` and `Link: <...>; rel="successor-version"` headers) and will be
+removed in the next major version:
+
+| v1 | v2 |
+|---|---|
+| `/command-scheduler/api/list` (keyed by name, `B_LOCKED`, `DH_LAST_EXECUTION` as DateTime object) | `/command-scheduler/api/v2/commands` (list, snake_case, ISO 8601) |
+| `/command-scheduler/monitor` (417, `{"FAILED": n}`) | `/command-scheduler/api/v2/monitor` (503, `{"status", "failed", "checked_at"}`) |
+| `/command-scheduler/api/console_commands` | `/command-scheduler/api/v2/console-commands` |
+| `/command-scheduler/api/console_commands_details/{commands}` | `/command-scheduler/api/v2/console-commands/details?names=...` |
+| `/command-scheduler/api/trans_cron_expression/{expr}/{lang}` (`status` -1 / -2) | `/command-scheduler/api/v2/cron-expressions/translate?expression=...&lang=...` (422) |
+
+If uptime checks reach the monitor through a `PUBLIC_ACCESS` rule, add one for `^/command-scheduler/api/v2/monitor$`
+when switching them to v2.
+
 ## Migrations of the bundle
 
 New option `register_migrations` (default `false`, requires DoctrineMigrationsBundle): registers the migrations of the

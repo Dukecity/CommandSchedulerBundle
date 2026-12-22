@@ -13,7 +13,10 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Class ApiController.
+ * JSON API v1.
+ *
+ * @deprecated since 7.0, use the API v2 (ApiV2Controller, /command-scheduler/api/v2/...). The responses carry a
+ *             "Deprecation" header and a "Link" to their successor.
  *
  * @author Julien Guyon <julienguyon@hotmail.com>
  */
@@ -24,6 +27,9 @@ class ApiController extends AbstractBaseController
      * The value becomes part of an include path in lorisleiva/cron-translator, so it must never contain path characters.
      */
     public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
+
+    /** RFC 9745 "Deprecation" header: deprecated since 2026-12-22. */
+    public const string DEPRECATION = '@1797897600';
 
     /**
      * @param bool $monitorDetails option "monitor_endpoint_details": the monitor endpoint lists the failed commands instead of only counting them
@@ -79,13 +85,13 @@ class ApiController extends AbstractBaseController
     public function getConsoleCommands(): JsonResponse
     {
         try {
-            return $this->json($this->commandParser->getCommands());
+            return $this->deprecated($this->json($this->commandParser->getCommands()), 'dukecity_command_scheduler_api_v2_console_commands');
         } catch (\Exception $e) {
             $this->logger->error('Get Console Commands by API failed', ['message' => $e->getMessage()]);
         }
 
         // StatusCode 417 (error)
-        return $this->json([], Response::HTTP_EXPECTATION_FAILED);
+        return $this->deprecated($this->json([], Response::HTTP_EXPECTATION_FAILED), 'dukecity_command_scheduler_api_v2_console_commands');
     }
 
     /**
@@ -96,6 +102,11 @@ class ApiController extends AbstractBaseController
      * @example cache:clear,assets:install
      */
     public function getConsoleCommandsDetails(string $commands = 'all'): JsonResponse
+    {
+        return $this->deprecated($this->consoleCommandsDetails($commands), 'dukecity_command_scheduler_api_v2_console_command_details');
+    }
+
+    private function consoleCommandsDetails(string $commands): JsonResponse
     {
         try {
             if ('all' !== $commands) {
@@ -117,7 +128,7 @@ class ApiController extends AbstractBaseController
      */
     public function listAction(): JsonResponse
     {
-        return $this->json($this->getCommandsAsArray($this->getStore()->findAll()));
+        return $this->deprecated($this->json($this->getCommandsAsArray($this->getStore()->findAll())), 'dukecity_command_scheduler_api_v2_commands');
     }
 
     /**
@@ -129,6 +140,11 @@ class ApiController extends AbstractBaseController
      * if no matches found, HTTP status 200 is sent with an empty object.
      */
     public function monitorAction(): JsonResponse
+    {
+        return $this->deprecated($this->monitorResponse(), 'dukecity_command_scheduler_api_v2_monitor');
+    }
+
+    private function monitorResponse(): JsonResponse
     {
         $report = $this->monitor->check();
 
@@ -163,6 +179,11 @@ class ApiController extends AbstractBaseController
      */
     public function translateCronExpression(string $cronExpression, string $lang = 'en'): JsonResponse
     {
+        return $this->deprecated($this->translate($cronExpression, $lang), 'dukecity_command_scheduler_api_v2_cron_translate');
+    }
+
+    private function translate(string $cronExpression, string $lang): JsonResponse
+    {
         // the locale is used as a directory name by the translator: never pass anything else (path traversal / file inclusion)
         if (!preg_match('/^'.self::CRON_LANG_REQUIREMENT.'$/D', $lang)) {
             $lang = 'en';
@@ -183,5 +204,20 @@ class ApiController extends AbstractBaseController
         }
 
         return new JsonResponse(['status' => -2, 'message' => $msg]);
+    }
+
+    /**
+     * RFC 9745 / RFC 8288: mark a v1 response as deprecated and link its v2 successor.
+     */
+    private function deprecated(JsonResponse $response, string $successorRoute): JsonResponse
+    {
+        $response->headers->set('Deprecation', self::DEPRECATION);
+
+        // the router is only available in the container (not for a controller instantiated by hand)
+        if (isset($this->container)) {
+            $response->headers->set('Link', sprintf('<%s>; rel="successor-version"', $this->generateUrl($successorRoute)));
+        }
+
+        return $response;
     }
 }
