@@ -1,0 +1,50 @@
+{
+    "vendor": {
+        "css/bootstrap.min.css": {
+            "package": "bootstrap",
+            "version": "5.3.9",
+            "license": "MIT",
+            "source": "https://cdn.jsdelivr.net/npm/bootstrap@{version}/dist/css/bootstrap.min.css",
+            "sha256": "06395d93f5adbc0593ed84544eb043fa32ab8619c6b7195e803e119f5b9f3672"
+        },
+        "css/bootstrap-icons.css": {
+            "package": "bootstrap-icons",
+            "version": "1.13.2",
+            "license": "MIT",
+            "source": "https://cdn.jsdelivr.net/npm/bootstrap-icons@{version}/font/bootstrap-icons.css",
+            "sha256": "60da58893ec6f16edabdac4f79a10dd73151010407782e90236286db0ee71992"
+        },
+        "css/fonts/bootstrap-icons.woff": {
+            "package": "bootstrap-icons",
+            "version": "1.13.2",
+            "license": "MIT",
+            "source": "https://cdn.jsdelivr.net/npm/bootstrap-icons@{version}/font/fonts/bootstrap-icons.woff",
+            "sha256": "24929e8a44da027588f833d4e82240ee734bd65bf962b08b0545af58a9ce80fa"
+        },
+        "css/fonts/bootstrap-icons.woff2": {
+            "package": "bootstrap-icons",
+            "version": "1.13.2",
+            "license": "MIT",
+            "source": "https://cdn.jsdelivr.net/npm/bootstrap-icons@{version}/font/fonts/bootstrap-icons.woff2",
+            "sha256": "2b7689746f87e0beeae25338bc021dd2515c2f6f003f3d3d064d878d380b2150"
+        },
+        "css/datatables.min.css": {
+            "package": "datatables.net (DataTables, Buttons, ColumnControl, Responsive, RowGroup; Bootstrap 5 styling)",
+            "version": "dt-3.1.5/b-4.1.3/cc-2.1.3/r-4.1.1/rg-2.1.1",
+            "license": "MIT",
+            "source": "https://cdn.datatables.net/v/bs5/{version}/datatables.min.css",
+            "sha256": "2e60bc28953a02df6b7a09f414f3c411939330c15b0acaba4e4c7fdf44b858c1"
+        },
+        "js/datatables.min.js": {
+            "package": "datatables.net (DataTables, Buttons, ColumnControl, Responsive, RowGroup; Bootstrap 5 styling)",
+            "version": "dt-3.1.5/b-4.1.3/cc-2.1.3/r-4.1.1/rg-2.1.1",
+            "license": "MIT",
+            "source": "https://cdn.datatables.net/v/bs5/{version}/datatables.min.js",
+            "sha256": "00093f1985cec06d8f4a40902719732c2e668eeca719c63e4d2655bc58f15dc9"
+        }
+    },
+    "own": [
+        "css/custom.css",
+        "js/command-select.js"
+    ]
+}

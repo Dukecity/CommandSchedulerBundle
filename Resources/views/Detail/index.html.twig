@@ -43,7 +43,7 @@
             </div>
             <div class="card-body">
                 {# Form's fields #}
-                {{ form_row( scheduledCommandForm.command, {'attr': {'class': 'form-control select2'} } ) }}
+                {{ form_row( scheduledCommandForm.command, {'attr': {'class': 'form-select', 'data-command-filter': '', 'data-filter-placeholder': 'detail.command.filter'|trans} } ) }}
                 {{ form_row( scheduledCommandForm.arguments, {'attr': styleConfiguration|merge({'placeholder': '--argument1=foo --bar'}) } ) }}
                 {{ form_row( scheduledCommandForm.cronExpression, {'attr': styleConfiguration|merge({'placeholder': '*/10 * * * *'}) } ) }}
                 {{ form_row( scheduledCommandForm.pingBackUrl ) }}
@@ -66,10 +66,6 @@
 </div>
 {% endblock content %}
 
-{% block javascript %}
-    document.addEventListener("DOMContentLoaded", function ()
-    {
-        //document.querySelectorAll('.select2').forEach(el => $(el).select2());
-        $('.select2').select2();
-    });
-{% endblock javascript %}
+{% block javascript_files %}
+<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/command-select.js') }}"></script>
+{% endblock javascript_files %}

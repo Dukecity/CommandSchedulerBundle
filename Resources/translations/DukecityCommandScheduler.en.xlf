@@ -239,6 +239,10 @@
                 <source>history.message</source>
                 <target>Message</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.command.filter</source>
+                <target>Filter commands</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
