@@ -105,6 +105,9 @@
         "sort-packages": true
     },
     "extra": {
+        "branch-alias": {
+            "dev-main": "7.x-dev"
+        },
         "symfony": {
             "allow-contrib": false,
             "require": "^8.2"
