@@ -162,8 +162,9 @@ class CommandSchedulerExecution
             $input = $this->getInputCommand($scheduledCommand, $command, $env);
 
             if (null !== $this->processRunner) {
-                // option "process_isolation": the arguments were validated above, the command runs in its own process
-                $exitCode = $this->processRunner->run((string) $command->getName(), $scheduledCommand->getArguments(), $env, $logOutput);
+                // option "process_isolation": the arguments were validated above, the command runs in its own process,
+                // stopped after the timeout of the scheduled command (else option "process_timeout")
+                $exitCode = $this->processRunner->run((string) $command->getName(), $scheduledCommand->getArguments(), $env, $logOutput, $scheduledCommand->getTimeout());
             } else {
                 $command->ignoreValidationErrors();
                 $exitCode = $command->run($input, $logOutput);

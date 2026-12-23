@@ -11,6 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -45,6 +46,8 @@ class AddCommand extends Command
             ->addArgument('priority', InputArgument::OPTIONAL, 'priority', 0)
             ->addArgument('executeImmediately', InputArgument::OPTIONAL, 'executeImmediately', false)
             ->addArgument('disabled', InputArgument::OPTIONAL, 'disabled', false)
+            ->addOption('timeout', null, InputOption::VALUE_REQUIRED, 'Seconds after which the command counts as timed out (process stopped with "process_isolation", reported by the monitor)')
+            ->addOption('no-catch-up', null, InputOption::VALUE_NONE, 'Skip runs missed while the scheduler was down or the command was still running, instead of running once as soon as possible')
             // TODO Think about Update?
             // ->addOption("--force", "-f", null, 'Force override', null)
         ;
@@ -65,6 +68,7 @@ class AddCommand extends Command
         $logFile = self::toString($input->getArgument('logFile'));
         $executeImmediately = (bool) $input->getArgument('executeImmediately');
         $disabled = (bool) $input->getArgument('disabled');
+        $timeout = $input->getOption('timeout');
 
         $cmd = $this->scheduledCommandFactory->create();
         $cmd->setName($commandName)
@@ -74,7 +78,10 @@ class AddCommand extends Command
             ->setPriority($priority)
             ->setLogFile($logFile)
             ->setExecuteImmediately($executeImmediately)
-            ->setDisabled($disabled);
+            ->setDisabled($disabled)
+            // validated by the entity (positive); a non-numeric value is rejected the same way
+            ->setTimeout(null === $timeout ? null : (is_numeric($timeout) ? (int) $timeout : -1))
+            ->setCatchUp(!$input->getOption('no-catch-up'));
 
         try {
             // validates like the GUI: cron expression, allowed command, log file name, unique name, ...

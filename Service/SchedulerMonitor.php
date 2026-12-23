@@ -46,7 +46,8 @@ final class SchedulerMonitor
 
         $timedOut = array_filter(
             $this->store->findLockedCommand(),
-            static fn (ScheduledCommandInterface $command): bool => LockTimeout::isExpired($command, $lockTimeout, $now)
+            // the timeout of the command wins over the option "lock_timeout"
+            static fn (ScheduledCommandInterface $command): bool => LockTimeout::isExpired($command, $command->getTimeout() ?? $lockTimeout, $now)
         );
 
         $commands = [];

@@ -50,6 +50,8 @@ class ScheduledCommandType extends AbstractType
             $command->getPingBackFailedUrl(),
             $command->getNotes(),
             $command->getTags(),
+            $command->getTimeout(),
+            $command->isCatchUp(),
         ]));
     }
 
@@ -146,6 +148,27 @@ class ScheduledCommandType extends AbstractType
             [
                 'label' => 'detail.disabled',
                 'required' => false,
+            ]
+        );
+
+        $builder->add(
+            'catchUp',
+            CheckboxType::class,
+            [
+                'label' => 'detail.catchUp',
+                'required' => false,
+                'help' => 'detail.catchUp.help',
+            ]
+        );
+
+        $builder->add(
+            'timeout',
+            IntegerType::class,
+            [
+                'label' => 'detail.timeout',
+                'required' => false,
+                'help' => 'detail.timeout.help',
+                'attr' => ['min' => 1],
             ]
         );
 

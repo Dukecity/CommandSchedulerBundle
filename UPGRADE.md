@@ -13,6 +13,24 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
 of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
+## New columns `timeout` and `catch_up`
+
+Every scheduled command has a timeout and a missed-run policy (GUI, `scheduler:add --timeout=SECONDS --no-catch-up`,
+API v2 fields `timeout` / `catch_up`). `ScheduledCommandInterface` got `getTimeout()`, `setTimeout()`, `isCatchUp()`
+and `setCatchUp()`; custom entities extending `BaseScheduledCommand` inherit the fields. Update your schema
+(`doctrine:migrations:migrate` with `register_migrations` runs `Migrations\Core\Version20261223000000`):
+
+```sh
+php bin/console doctrine:migrations:diff && php bin/console doctrine:migrations:migrate
+# or: php bin/console doctrine:schema:update --force
+```
+
+Existing rows get `timeout = NULL` (the options `process_timeout` / `lock_timeout` apply) and `catch_up = true`
+(missed runs are caught up once, as before).
+
+- `ProcessCommandRunner::run()` has a new optional last argument `?int $timeout`.
+- `CronSchedule::getScheduledRunDate()` has a new optional argument `?DateTimeInterface $now`.
+
 ## New column `tags`
 
 Scheduled commands can be tagged in the GUI. The entity got a new nullable JSON column `tags`

@@ -255,6 +255,22 @@
                 <source>detail.command.filter</source>
                 <target>Filter commands</target>
             </trans-unit>
+            <trans-unit id="513">
+                <source>detail.timeout</source>
+                <target>Timeout (seconds)</target>
+            </trans-unit>
+            <trans-unit id="514">
+                <source>detail.timeout.help</source>
+                <target>With "process_isolation" the command is stopped after this time; the monitor reports it if it is still running. Empty: the global options apply.</target>
+            </trans-unit>
+            <trans-unit id="515">
+                <source>detail.catchUp</source>
+                <target>Catch up missed runs</target>
+            </trans-unit>
+            <trans-unit id="516">
+                <source>detail.catchUp.help</source>
+                <target>Run once as soon as possible after runs missed while the scheduler was down or the command was still running. Unchecked: skip them, the command runs at its next schedule.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

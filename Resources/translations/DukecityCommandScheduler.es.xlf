@@ -253,6 +253,22 @@
                 <source>detail.command.filter</source>
                 <target>Filtrar comandos</target>
             </trans-unit>
+            <trans-unit id="513">
+                <source>detail.timeout</source>
+                <target>Tiempo límite (segundos)</target>
+            </trans-unit>
+            <trans-unit id="514">
+                <source>detail.timeout.help</source>
+                <target>Con "process_isolation" el comando se detiene tras este tiempo; el monitor lo informa si sigue en ejecución. Vacío: se aplican las opciones globales.</target>
+            </trans-unit>
+            <trans-unit id="515">
+                <source>detail.catchUp</source>
+                <target>Recuperar ejecuciones perdidas</target>
+            </trans-unit>
+            <trans-unit id="516">
+                <source>detail.catchUp.help</source>
+                <target>Ejecutar una vez lo antes posible tras ejecuciones perdidas porque el planificador estaba detenido o el comando seguía en ejecución. Desmarcado: se omiten, el comando se ejecuta en su próxima programación.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

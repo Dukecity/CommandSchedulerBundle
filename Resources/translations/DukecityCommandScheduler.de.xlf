@@ -256,6 +256,22 @@
                 <source>detail.command.filter</source>
                 <target>Befehle filtern</target>
             </trans-unit>
+            <trans-unit id="513">
+                <source>detail.timeout</source>
+                <target>Timeout (Sekunden)</target>
+            </trans-unit>
+            <trans-unit id="514">
+                <source>detail.timeout.help</source>
+                <target>Mit "process_isolation" wird der Befehl nach dieser Zeit beendet; der Monitor meldet ihn, wenn er dann noch läuft. Leer: die globalen Optionen gelten.</target>
+            </trans-unit>
+            <trans-unit id="515">
+                <source>detail.catchUp</source>
+                <target>Verpasste Ausführungen nachholen</target>
+            </trans-unit>
+            <trans-unit id="516">
+                <source>detail.catchUp.help</source>
+                <target>Nach Ausführungen, die verpasst wurden, weil der Scheduler nicht lief oder der Befehl noch lief, einmal so bald wie möglich ausführen. Nicht angehakt: überspringen, der Befehl läuft zum nächsten geplanten Zeitpunkt.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

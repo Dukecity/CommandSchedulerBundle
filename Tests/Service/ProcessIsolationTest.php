@@ -138,4 +138,21 @@ class ProcessIsolationTest extends KernelTestCase
         $this->assertSame($lastReturnCode, $command->getLastReturnCode());
         $this->assertFalse($command->isLocked());
     }
+
+    /**
+     * The timeout of the scheduled command wins over "process_timeout".
+     */
+    public function testTimeoutOfTheCommandWinsOverTheOption(): void
+    {
+        $command = $this->createCommand('slow-own-timeout', 'scheduler:test', '10');
+        $command->setTimeout(1);
+        $this->store->flush();
+
+        $start = microtime(true);
+        $result = $this->executor(timeout: 3600)->execute($command, 'test');
+
+        $this->assertLessThan(8, microtime(true) - $start);
+        $this->assertInstanceOf(ProcessTimedOutException::class, $result->exception);
+        $this->assertCommandState('slow-own-timeout', CommandSchedulerExecution::RESULT_ERROR);
+    }
 }

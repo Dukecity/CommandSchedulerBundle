@@ -91,6 +91,22 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     protected string $notes = '';
 
     /**
+     * Seconds after which the command counts as timed out: with "process_isolation" its process is stopped (the run
+     * fails with return code -1), the monitor reports it if it is still locked (instead of "lock_timeout").
+     * null: the options "process_timeout" and "lock_timeout" apply.
+     */
+    #[Assert\Positive]
+    #[ORM\Column(type: Types::INTEGER, nullable: true)]
+    protected ?int $timeout = null;
+
+    /**
+     * Runs missed while the scheduler was not running or the command was still running: true (default) runs the
+     * command once as soon as possible, false skips them (the command runs at its next cron match). See CronSchedule.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
+    protected bool $catchUp = true;
+
+    /**
      * Free-form labels to group and filter commands (e.g. "billing", "nightly").
      * Nullable so the column can be added to existing tables without a default value.
      *
@@ -286,6 +302,30 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     public function setPingBackFailedUrl(?string $pingBackFailedUrl): static
     {
         $this->pingBackFailedUrl = $pingBackFailedUrl;
+
+        return $this;
+    }
+
+    public function getTimeout(): ?int
+    {
+        return $this->timeout;
+    }
+
+    public function setTimeout(?int $timeout): static
+    {
+        $this->timeout = $timeout;
+
+        return $this;
+    }
+
+    public function isCatchUp(): bool
+    {
+        return $this->catchUp;
+    }
+
+    public function setCatchUp(bool $catchUp): static
+    {
+        $this->catchUp = $catchUp;
 
         return $this;
     }

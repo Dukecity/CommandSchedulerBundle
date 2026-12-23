@@ -18,6 +18,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261223000000;
 use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261222000001;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -157,8 +158,8 @@ class MigrationsTest extends TestCase
 
         $this->migrate();
 
-        $row = $this->connection->fetchAssociative('SELECT name, version, notes, tags FROM scheduled_command');
-        $this->assertSame(['name' => 'old', 'version' => 1, 'notes' => '', 'tags' => null], $row);
+        $row = $this->connection->fetchAssociative('SELECT name, version, notes, tags, timeout, catch_up FROM scheduled_command');
+        $this->assertEquals(['name' => 'old', 'version' => 1, 'notes' => '', 'tags' => null, 'timeout' => null, 'catch_up' => 1], $row);
         $this->assertSame([], $this->schemaDifference());
     }
 
@@ -191,6 +192,23 @@ class MigrationsTest extends TestCase
         }
 
         $this->assertFalse($this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command')->hasColumn('cron_expression'));
+    }
+
+    /**
+     * Reverting the columns "timeout" and "catch_up" keeps the table and its rows.
+     */
+    public function testTimeoutMigrationCanBeReverted(): void
+    {
+        $this->migrate();
+        $this->connection->insert('scheduled_command', ['name' => 'kept', 'command' => 'about', 'priority' => 0, 'execute_immediately' => 0, 'disabled' => 0, 'locked' => 0, 'version' => 1]);
+
+        $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
+        $tester->execute(['versions' => [Version20261223000000::class], '--down' => true], ['interactive' => false]);
+
+        $columns = array_map(static fn ($column) => $column->getObjectName()->toString(), $this->connection->createSchemaManager()->introspectTableColumnsByUnquotedName('scheduled_command'));
+        $this->assertNotContains('timeout', $columns);
+        $this->assertNotContains('catch_up', $columns);
+        $this->assertSame('kept', $this->connection->fetchOne('SELECT name FROM scheduled_command'));
     }
 
     public function testHistoryMigrationCanBeReverted(): void

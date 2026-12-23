@@ -1,5 +1,6 @@
 ### New in Version 7:
 
+- Timeout and missed-run policy per scheduled command (columns `timeout`, `catch_up`): the process of a command is stopped after its timeout (`process_isolation`), the monitor uses it instead of `lock_timeout`; missed runs can be skipped instead of caught up (see UPGRADE)
 - Option `symfony_scheduler`: run the due commands with the Symfony Scheduler (`messenger:consume scheduler_command_scheduler`) instead of a cron job or `scheduler:start`
 - `createdAt` and `lastExecution` are `DateTimeImmutable` (mutable Doctrine `datetime` type is deprecated), see UPGRADE
 - Security: list actions (toggle, remove, execute, unlock) are POST-only and CSRF-protected; requires `symfony/security-csrf` (see UPGRADE)

@@ -253,6 +253,22 @@
                 <source>detail.command.filter</source>
                 <target>Filtrer les commandes</target>
             </trans-unit>
+            <trans-unit id="513">
+                <source>detail.timeout</source>
+                <target>Délai maximal (secondes)</target>
+            </trans-unit>
+            <trans-unit id="514">
+                <source>detail.timeout.help</source>
+                <target>Avec « process_isolation » la commande est arrêtée après ce délai ; le moniteur la signale si elle est encore en cours. Vide : les options globales s'appliquent.</target>
+            </trans-unit>
+            <trans-unit id="515">
+                <source>detail.catchUp</source>
+                <target>Rattraper les exécutions manquées</target>
+            </trans-unit>
+            <trans-unit id="516">
+                <source>detail.catchUp.help</source>
+                <target>Exécuter une fois dès que possible après des exécutions manquées (planificateur arrêté ou commande encore en cours). Décoché : elles sont ignorées, la commande s'exécute à sa prochaine planification.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
