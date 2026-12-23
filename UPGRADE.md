@@ -120,11 +120,12 @@ CSRF form extension (`symfony/security-csrf`, `framework.csrf_protection: true`)
 and the namespaces `secrets` and `make` are hidden in the UI / API and refused by
 `scheduler:execute` (return code -1), independent of `excluded_commands` and the namespace options.
 Anyone with access to the GUI could otherwise run arbitrary SQL, read secrets or delete files.
-Check existing records: scheduled commands from this list stop running. To schedule them anyway:
+Check existing records: scheduled commands from this list stop running. To schedule some of them anyway:
 
 ```yaml
 dukecity_command_scheduler:
-    allow_dangerous_commands: true
+    allowed_dangerous_commands: [ 'doctrine:migrations:migrate' ]   # exact names
+    # allow_dangerous_commands: true                                # all of them, not recommended
 ```
 
 ### Security: more commands are excluded by default
@@ -146,7 +147,7 @@ Also excluded:
 - `server:log` never returns;
 - `scheduler:sync` manages other scheduled commands: run it on deployment.
 
-Check existing records; to schedule them anyway, set `allow_dangerous_commands: true`.
+Check existing records; to schedule them anyway, list them in `allowed_dangerous_commands`.
 
 ### Security: excluded commands are not executed
 
