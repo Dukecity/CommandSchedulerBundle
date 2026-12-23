@@ -8,7 +8,8 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 return static function (RoutingConfigurator $routingConfigurator): void {
     $routingConfigurator->add('dukecity_command_scheduler_list', '/command-scheduler/list')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::indexAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::indexAction'])
+        ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_history', '/command-scheduler/history/{id}')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::historyAction'])
@@ -16,19 +17,23 @@ return static function (RoutingConfigurator $routingConfigurator): void {
         ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_monitor', '/command-scheduler/monitor')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::monitorAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::monitorAction'])
+        ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_api_list', '/command-scheduler/api/list')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::listAction']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::listAction'])
+        ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_api_console_commands', '/command-scheduler/api/console_commands')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::getConsoleCommands']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::getConsoleCommands'])
+        ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_api_console_commands_details', '/command-scheduler/api/console_commands_details/{commands}')
         ->defaults(
             ['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::getConsoleCommandsDetails',
              'commands' => 'all'
-            ]);
+            ])
+        ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_api_translate_cron_expression',
             '/command-scheduler/api/trans_cron_expression/{cronExpression}/{lang}')
@@ -36,7 +41,8 @@ return static function (RoutingConfigurator $routingConfigurator): void {
             ['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ApiController::translateCronExpression',
                 'lang' => 'en'
             ])
-        ->requirements(['lang' => ApiController::CRON_LANG_REQUIREMENT]);
+        ->requirements(['lang' => ApiController::CRON_LANG_REQUIREMENT])
+        ->methods(['GET', 'HEAD']);
 
     $routingConfigurator->add('dukecity_command_scheduler_action_toggle', '/command-scheduler/action/toggle/{id}')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\ListController::toggleAction'])
@@ -60,10 +66,12 @@ return static function (RoutingConfigurator $routingConfigurator): void {
 
     $routingConfigurator->add('dukecity_command_scheduler_detail_edit', '/command-scheduler/detail/edit/{id}')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit'])
-        ->requirements(['id' => '\d+']);
+        ->requirements(['id' => '\d+'])
+        ->methods(['GET', 'HEAD', 'POST']);
 
     $routingConfigurator->add('dukecity_command_scheduler_detail_new', '/command-scheduler/detail/edit')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit'])
+        ->methods(['GET', 'HEAD', 'POST']);
 
     // API v2, read only (see ApiV2Controller)
     $routingConfigurator->add('dukecity_command_scheduler_api_v2_commands', '/command-scheduler/api/v2/commands')
