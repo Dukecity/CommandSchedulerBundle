@@ -19,6 +19,7 @@ use Dukecity\CommandSchedulerBundle\Controller\ListController;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\AccessRoleSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackSender;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
 use Dukecity\CommandSchedulerBundle\Form\Type\CommandChoiceType;
 use Dukecity\CommandSchedulerBundle\Twig\CronExpressionExtension;
@@ -372,14 +373,24 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([service('logger')])
         ->tag('kernel.event_subscriber');
 
-    $services->set(PingBackSubscriber::class)
+    $services->set(PingBackSender::class)
         ->args(
             [
                 service('logger'),
                 $httpClient,
+                '%dukecity_command_scheduler.ping_back_allow_private_network%',
+            ]
+        );
+
+    $services->set(PingBackSubscriber::class)
+        ->args(
+            [
+                service(PingBackSender::class),
                 '%dukecity_command_scheduler.ping_back%',
                 '%dukecity_command_scheduler.ping_back_failed%',
-                '%dukecity_command_scheduler.ping_back_allow_private_network%',
+                // the message bus, set by the extension with "ping_back_async"
+                null,
+                service('logger'),
             ]
         )
         ->tag('kernel.event_subscriber');

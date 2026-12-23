@@ -4,9 +4,10 @@ namespace Dukecity\CommandSchedulerBundle\Tests\DependencyInjection;
 
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscriber;
-use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackSender;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
@@ -37,13 +38,26 @@ class MissingPackagesTest extends TestCase
 
     public function testNotifierAndHttpClientAreOptional(): void
     {
-        self::hide('Symfony\\Component\\Notifier\\', 'Symfony\\Contracts\\HttpClient\\');
+        self::hide('Symfony\\Component\\Notifier\\', 'Symfony\\Contracts\\HttpClient\\', 'Symfony\\Component\\HttpClient\\');
 
         $builder = new ContainerBuilder();
         new DukecityCommandSchedulerExtension()->load([], $builder);
 
         $this->assertNull($builder->getDefinition(MonitorNotificationSubscriber::class)->getArgument(1));
-        $this->assertNull($builder->getDefinition(PingBackSubscriber::class)->getArgument(1));
+        $this->assertNull($builder->getDefinition(PingBackSender::class)->getArgument(1));
+
+        // without symfony/http-client no ping back is sent
+        $this->assertFalse(new PingBackSender(new NullLogger())->send('ping', 'https://example.com/ping'));
+    }
+
+    public function testAsyncPingBackRequiresSymfonyMessenger(): void
+    {
+        self::hide('Symfony\\Component\\Messenger\\');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('composer require symfony/messenger');
+
+        new DukecityCommandSchedulerExtension()->load([['ping_back_async' => true]], new ContainerBuilder());
     }
 
     public function testFailureNotificationRequiresSymfonyNotifier(): void

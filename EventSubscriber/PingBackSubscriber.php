@@ -3,47 +3,40 @@
 namespace Dukecity\CommandSchedulerBundle\EventSubscriber;
 
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackMessage;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackSender;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * After an execution, POST to the "ping back URL" of the command (success) or its "ping back failed URL" (failure),
  * e.g. to a heartbeat service like healthchecks.io.
  *
- * The request runs inside scheduler:execute, before the next scheduled command: it is limited to $timeout seconds.
+ * Without a message bus the request runs inside the scheduler, before the next scheduled command (limited to
+ * PingBackSender::DEFAULT_TIMEOUT seconds). With "ping_back_async" it is dispatched as PingBackMessage: a Messenger
+ * worker sends it, the scheduler goes on right away.
  */
 class PingBackSubscriber implements EventSubscriberInterface
 {
-    public const float DEFAULT_TIMEOUT = 10.0;
+    public const float DEFAULT_TIMEOUT = PingBackSender::DEFAULT_TIMEOUT;
 
-    private ?HttpClientInterface $httpClient;
+    private LoggerInterface $logger;
 
     /**
-     * @param HttpClientInterface|null $httpClient          null: a default client if symfony/http-client is installed
-     * @param bool                     $pingBack            option "ping_back": ping on success
-     * @param bool                     $pingBackFailed      option "ping_back_failed": ping on failure
-     * @param bool                     $allowPrivateNetwork option "ping_back_allow_private_network"
-     * @param float                    $timeout             seconds for the whole request
+     * @param bool                     $pingBack       option "ping_back": ping on success
+     * @param bool                     $pingBackFailed option "ping_back_failed": ping on failure
+     * @param MessageBusInterface|null $messageBus     option "ping_back_async": dispatch PingBackMessage instead
      */
     public function __construct(
-        private readonly LoggerInterface $logger,
-        ?HttpClientInterface $httpClient = null,
+        private readonly PingBackSender $sender,
         private readonly bool $pingBack = true,
         private readonly bool $pingBackFailed = true,
-        bool $allowPrivateNetwork = false,
-        private readonly float $timeout = self::DEFAULT_TIMEOUT,
+        private readonly ?MessageBusInterface $messageBus = null,
+        ?LoggerInterface $logger = null,
     ) {
-        $httpClient ??= class_exists(HttpClient::class) ? HttpClient::create() : null;
-
-        // Ping back URLs are user input: block requests to internal networks (SSRF) unless explicitly allowed
-        if (null !== $httpClient && !$allowPrivateNetwork && class_exists(NoPrivateNetworkHttpClient::class)) {
-            $httpClient = new NoPrivateNetworkHttpClient($httpClient);
-        }
-
-        $this->httpClient = $httpClient;
+        $this->logger = $logger ?? new NullLogger();
     }
 
     public static function getSubscribedEvents(): array
@@ -61,60 +54,34 @@ class PingBackSubscriber implements EventSubscriberInterface
             ? [$command->getPingBackUrl(), $this->pingBack]
             : [$command->getPingBackFailedUrl(), $this->pingBackFailed];
 
-        if (!$enabled || null === $this->httpClient || null === $pingBackUrl || '' === $pingBackUrl) {
+        if (!$enabled || null === $pingBackUrl || '' === $pingBackUrl) {
             return;
         }
 
-        // ping back URLs usually carry a secret token (path or query): never log them in full
-        $loggedUrl = self::redactUrl($pingBackUrl);
+        if (null === $this->messageBus) {
+            $this->sender->send($command->getName(), $pingBackUrl);
+
+            return;
+        }
 
         try {
-            $response = $this->httpClient->request('POST', $pingBackUrl, [
-                'timeout' => $this->timeout,
-                'max_duration' => $this->timeout,
-            ]);
-            $statusCode = $response->getStatusCode();
-
-            if (200 === $statusCode) {
-                $this->logger->debug('ScheduledCommand: PingBack success', [
-                    'name' => $command->getName(),
-                    'pingBackUrl' => $loggedUrl,
-                ]);
-            } else {
-                $this->logger->error('ScheduledCommand: PingBack failed', [
-                    'name' => $command->getName(),
-                    'pingBackUrl' => $loggedUrl,
-                    'statusCode' => $statusCode,
-                ]);
-            }
-        } catch (\Exception $e) {
-            $this->logger->error('ScheduledCommand: PingBack failed', [
+            $this->messageBus->dispatch(new PingBackMessage($command->getName(), $pingBackUrl));
+        } catch (\Throwable $e) {
+            // the message is not routed to an asynchronous transport and was handled (and failed) right away, or the
+            // transport is down: never stop the scheduler (a failed request was logged by the sender)
+            $this->logger->error('ScheduledCommand: PingBack could not be dispatched', [
                 'name' => $command->getName(),
-                'pingBackUrl' => $loggedUrl,
-                // HTTP client exceptions quote the full URL
-                'message' => str_replace($pingBackUrl, $loggedUrl, $e->getMessage()),
+                'pingBackUrl' => PingBackSender::redactUrl($pingBackUrl),
+                'message' => str_replace($pingBackUrl, PingBackSender::redactUrl($pingBackUrl), $e->getMessage()),
             ]);
         }
     }
 
     /**
-     * Reduce a URL to scheme, host and port: path, query, fragment and credentials may contain secrets
-     * (e.g. "https://hc-ping.com/<uuid>", "https://example.com/ping?token=...").
+     * @see PingBackSender::redactUrl()
      */
     public static function redactUrl(string $url): string
     {
-        $parts = parse_url($url);
-
-        if (false === $parts || !isset($parts['host'])) {
-            return '[invalid url]';
-        }
-
-        $host = str_contains($parts['host'], ':') && !str_starts_with($parts['host'], '[') ? '['.$parts['host'].']' : $parts['host'];
-        $redacted = ($parts['scheme'] ?? 'http').'://'.$host.(isset($parts['port']) ? ':'.$parts['port'] : '');
-
-        $hasSecretParts = isset($parts['user']) || isset($parts['query']) || isset($parts['fragment'])
-            || (isset($parts['path']) && '' !== trim($parts['path'], '/'));
-
-        return $hasSecretParts ? $redacted.'/***' : $redacted;
+        return PingBackSender::redactUrl($url);
     }
 }

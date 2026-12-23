@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\EventSubscriber;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackSender;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionProfile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,10 +21,8 @@ class PingBackSubscriberTest extends TestCase
     private function dispatchPostExecution(string $pingBackUrl, bool $allowPrivateNetwork, MockHttpClient $client, ?LoggerInterface $logger = null, int $result = 0, bool $pingBackFailed = true): void
     {
         $subscriber = new PingBackSubscriber(
-            $logger ?? new NullLogger(),
-            $client,
+            new PingBackSender($logger ?? new NullLogger(), $client, $allowPrivateNetwork),
             pingBackFailed: $pingBackFailed,
-            allowPrivateNetwork: $allowPrivateNetwork,
         );
 
         $command = (new ScheduledCommand())

@@ -18,12 +18,13 @@ You can subscribe to Events which are fired from the Bundle.
 The file "CustomSchedulerCommandSubscriber.php" is an example how you can subscribe to them.
 Just copy the file to your /src/EventSubscriber/ Folder and adjust it to your needs.
 
-The bundle registers three subscribers of its own:
+The bundle registers these subscribers of its own:
 
 | Subscriber                      | Does                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `SchedulerCommandSubscriber`    | Logs created commands and executions                                     |
-| `PingBackSubscriber`            | POSTs to the ping back (failed) URL after an execution (10 s timeout)    |
+| `PingBackSubscriber`            | POSTs to the ping back (failed) URL after an execution (10 s timeout), or dispatches a `PingBackMessage` with `ping_back_async` |
+| `FailureNotificationSubscriber` | Notifies right after a failed run (option `failure_notification`)        |
 | `MonitorNotificationSubscriber` | Sends the `scheduler:monitor` result to the `monitor_mail` recipients    |
 
 `SchedulerCommandPostExecutionEvent::getExecutionResult()` tells why a command succeeded, failed or did not run.

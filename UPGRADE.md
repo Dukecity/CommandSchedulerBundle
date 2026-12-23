@@ -13,6 +13,21 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
 of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
+## Ping backs: `PingBackSender`, option `ping_back_async`
+
+The HTTP request of the ping backs moved from `PingBackSubscriber` to the new service `PingBack\PingBackSender`
+(`send()`, `redactUrl()`, `DEFAULT_TIMEOUT`); `PingBackSubscriber::redactUrl()` and `DEFAULT_TIMEOUT` still work.
+If you create `PingBackSubscriber` yourself, its constructor changed (BC break):
+
+```php
+// before
+new PingBackSubscriber($logger, $httpClient, $pingBack, $pingBackFailed, $allowPrivateNetwork, $timeout);
+// after
+new PingBackSubscriber(new PingBackSender($logger, $httpClient, $allowPrivateNetwork, $timeout), $pingBack, $pingBackFailed, $messageBus, $logger);
+```
+
+The new option `ping_back_async` sends the ping backs with Symfony Messenger (see the README).
+
 ## New columns for retries
 
 Scheduled commands can be retried after a failure (see the README). The table `scheduled_command` got the columns

@@ -1,5 +1,6 @@
 ### New in Version 7:
 
+- Option `ping_back_async`: the ping backs are dispatched as `PingBackMessage` (Symfony Messenger) instead of being sent during the scheduler run, failed requests are retried by the transport; the request moved to `PingBack\PingBackSender` (`PingBackSubscriber` constructor changed, see UPGRADE)
 - Option `failure_notification`: a notification (Symfony Notifier: e-mail, chat, ...) right after a scheduled command failed (after its last retry), with the end of its output; `SchedulerCommandPostExecutionEvent::getOutput()`
 - Retries per scheduled command (`retries`, `retry_delay`): a failed run is retried after the delay by the scheduler, up to N times; GUI, `scheduler:add --retries --retry-delay`, `#[AsScheduledCommand]`, `scheduled_commands`, API v2 (see UPGRADE)
 - Execution history: the end of the output of every execution is stored (`execution_history.output_length`, default 4000 characters, also without a log file), shown in the history page, by `scheduler:history --output` and by the API v2; new column `output` (see UPGRADE)
