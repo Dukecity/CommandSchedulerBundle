@@ -4,7 +4,9 @@ namespace Dukecity\CommandSchedulerBundle;
 
 use Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\DoctrineOrmMappingsPass;
 use Doctrine\ORM\Mapping\Driver\AttributeDriver;
+use Dukecity\CommandSchedulerBundle\DependencyInjection\Compiler\ScheduledCommandDefinitionPass;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
@@ -14,6 +16,10 @@ class DukecityCommandSchedulerBundle extends Bundle
     public function build(ContainerBuilder $container): void
     {
         parent::build($container);
+
+        // before AddConsoleCommandPass: reads the "console.command" tags of the commands with #[AsScheduledCommand]
+        $container->addCompilerPass(new ScheduledCommandDefinitionPass(), PassConfig::TYPE_BEFORE_REMOVING, 10);
+
         $ormCompilerClass = DoctrineOrmMappingsPass::class;
 
         if (class_exists($ormCompilerClass)) {

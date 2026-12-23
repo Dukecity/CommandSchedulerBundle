@@ -285,6 +285,10 @@
                 <source>detail.logFile.help</source>
                 <target>Se guarda en el directorio de logs del planificador; se añade ".log" si falta.</target>
             </trans-unit>
+            <trans-unit id="523">
+                <source>detail.definedInCode</source>
+                <target>Esta tarea está definida en el código (scheduler:sync): la próxima sincronización sobrescribe comando, parámetros, programación, prioridad, archivo de log, etiquetas, tiempo límite y recuperación. Cámbielos en el código.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

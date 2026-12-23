@@ -283,6 +283,10 @@
                 <source>detail.logFile.help</source>
                 <target>Wordt opgeslagen in de logmap van de scheduler, ".log" wordt toegevoegd als het ontbreekt.</target>
             </trans-unit>
+            <trans-unit id="523">
+                <source>detail.definedInCode</source>
+                <target>Deze taak is in de code gedefinieerd (scheduler:sync): de volgende synchronisatie overschrijft commando, argumenten, schema, prioriteit, uitvoerbestand, tags, time-out en inhalen. Wijzig ze in de code.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

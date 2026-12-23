@@ -283,6 +283,10 @@
                 <source>detail.logFile.help</source>
                 <target>Stored in the log directory of the scheduler, ".log" is appended if missing.</target>
             </trans-unit>
+            <trans-unit id="522">
+                <source>detail.definedInCode</source>
+                <target>This command is defined in code (scheduler:sync): the next sync overwrites command, arguments, schedule, priority, log file, tags, timeout and catch-up. Change them in the code.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

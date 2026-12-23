@@ -13,6 +13,22 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
 of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
+## New column `defined_in_code`, `scheduler:sync`
+
+Scheduled commands can be defined in code (`#[AsScheduledCommand]`, option `scheduled_commands`) and are created and
+updated by `scheduler:sync`, see the README. The entity got a boolean column `defined_in_code` (default false) and
+`ScheduledCommandInterface` the methods `isDefinedInCode()` / `setDefinedInCode()`; custom entities extending
+`BaseScheduledCommand` inherit them. Update your schema (`register_migrations` runs
+`Migrations\Core\Version20261224000000`):
+
+```sh
+php bin/console doctrine:migrations:diff && php bin/console doctrine:migrations:migrate
+# or: php bin/console doctrine:schema:update --force
+```
+
+Existing commands are not defined in code: `scheduler:sync` never changes them (unless a definition has the same
+name). The API v2 has the new field `defined_in_code`.
+
 ## New columns `timeout` and `catch_up`
 
 Every scheduled command has a timeout and a missed-run policy (GUI, `scheduler:add --timeout=SECONDS --no-catch-up`,

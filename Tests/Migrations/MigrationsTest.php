@@ -29,6 +29,7 @@ use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261222000000;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261223000000;
+use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261224000000;
 use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261222000001;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
@@ -304,6 +305,17 @@ class MigrationsTest extends TestCase
         $this->assertNotContains('timeout', $columns);
         $this->assertNotContains('catch_up', $columns);
         $this->assertSame('kept', $this->connection->fetchOne('SELECT name FROM scheduled_command'));
+    }
+
+    public function testDefinedInCodeMigrationCanBeReverted(): void
+    {
+        $this->migrate();
+
+        $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
+        $tester->execute(['versions' => [Version20261224000000::class], '--down' => true], ['interactive' => false]);
+
+        $this->assertFalse($this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command')->hasColumn('defined_in_code'));
+        $this->assertTrue($this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command')->hasColumn('catch_up'));
     }
 
     public function testHistoryMigrationCanBeReverted(): void

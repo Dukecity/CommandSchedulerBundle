@@ -56,6 +56,12 @@ dukecity_command_scheduler:
     excluded_commands:
         - lint:yaml
     symfony_scheduler: true
+    # defined in code, see scheduler:sync (and #[AsScheduledCommand] on App\Tests\App\ReportCommand)
+    scheduled_commands:
+        cache-warmup:
+            command: cache:warmup
+            cron: '*/30 * * * *'
+            log_file: cache-warmup.log
 
 services:
     _defaults:
@@ -69,6 +75,7 @@ services:
 
     App\Tests\App\ExecutionEventRecorder: ~
     App\Tests\App\ExitCommand: ~
+    App\Tests\App\ReportCommand: ~
 
 # the configuration of README.md "Symfony Scheduler"
 scheduler:

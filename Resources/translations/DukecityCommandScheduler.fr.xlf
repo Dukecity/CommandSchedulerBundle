@@ -281,6 +281,10 @@
                 <source>detail.logFile.help</source>
                 <target>Enregistré dans le répertoire de logs du planificateur, ".log" est ajouté s'il manque.</target>
             </trans-unit>
+            <trans-unit id="522">
+                <source>detail.definedInCode</source>
+                <target>Cette tâche est définie dans le code (scheduler:sync) : la prochaine synchronisation écrase commande, arguments, planification, priorité, fichier de log, tags, délai maximal et rattrapage. Modifiez-les dans le code.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

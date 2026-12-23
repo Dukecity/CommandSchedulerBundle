@@ -200,6 +200,48 @@ Resources are wrapped in `data`, fields are snake_case, dates ISO 8601. Errors a
 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`) with status 400, 404
 or 422. Ping back URLs are never returned.
 
+#### Scheduled commands defined in code
+
+Instead of creating scheduled commands in the GUI on every environment, define them next to the console command
+(the command service must be autoconfigured, the default):
+
+```php
+use Dukecity\CommandSchedulerBundle\Attribute\AsScheduledCommand;
+
+#[AsCommand(name: 'app:report')]
+#[AsScheduledCommand(cron: '0 6 * * *', arguments: '--period=daily', tags: ['reports'])]
+#[AsScheduledCommand(cron: '0 7 * * 1', name: 'weekly-report', arguments: '--period=weekly', timeout: 3600)]
+class ReportCommand extends Command
+```
+
+or in the configuration (for commands of other packages), keyed by the name of the scheduled command:
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    scheduled_commands:
+        cache-warmup:
+            command: cache:warmup
+            cron: '*/30 * * * *'
+            # arguments: '', priority: 0, log_file: ~, tags: [], timeout: ~, catch_up: true, enabled: true
+```
+
+Run `scheduler:sync` on every deployment (after the migrations). It creates the missing commands and writes changed
+definitions into the stored ones:
+
+```bash
+php bin/console scheduler:sync            # --dry-run: only show the changes
+```
+
+- The definition (command, arguments, cron expression, priority, log file, tags, timeout, catch-up) is owned by the
+  code: changes made in the GUI are overwritten by the next sync (the form says so).
+- The state is not: an operator can disable a command, `enabled` only sets the state of a new command. Ping back URLs
+  and notes can be edited in the GUI as well.
+- A command whose definition is removed is disabled (`--prune`: deleted, with its execution history).
+- Commands created in the GUI or with `scheduler:add` are not touched, except one with the name of a definition: the
+  code takes it over.
+- The exit code is 1 if a definition is invalid (validated like the GUI); the other definitions are synced.
+
 #### Scheduler daemon
 
 Instead of a cron job running `scheduler:execute` every minute, `scheduler:start` runs it at the start of every
