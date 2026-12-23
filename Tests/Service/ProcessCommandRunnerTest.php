@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -20,7 +21,7 @@ class ProcessCommandRunnerTest extends TestCase
         $runner = new ProcessCommandRunner(self::CONSOLE, null, '/usr/bin/php');
 
         $this->assertSame(
-            ['/usr/bin/php', self::CONSOLE, 'app:cmd', 'first', 'two words', '--option=a b', '; rm -rf /', '--env=prod', '--no-interaction'],
+            ['/usr/bin/php', self::CONSOLE, 'app:cmd', '--env=prod', '--no-interaction', 'first', 'two words', '--option=a b', '; rm -rf /'],
             $runner->buildCommandLine('app:cmd', 'first "two words" --option="a b" "; rm -rf /"', 'prod'),
         );
     }
@@ -53,6 +54,33 @@ class ProcessCommandRunnerTest extends TestCase
         $commandLine = new ProcessCommandRunner(self::CONSOLE, null, 'php')->buildCommandLine('app:cmd', null, 'test', $verbosity);
 
         $this->assertSame($flag ?? '--no-interaction', end($commandLine));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function overridingArgumentsProvider(): iterable
+    {
+        yield 'long option' => ['--env=dev'];
+        yield 'long option, separate value' => ['--env dev'];
+        yield 'short option' => ['-e dev'];
+        yield 'end of options' => ['-- first'];
+    }
+
+    /**
+     * The scheduler decides about the environment, not the arguments of the scheduled command: the console script
+     * (symfony/runtime) uses the first --env / -e before a "--".
+     */
+    #[DataProvider('overridingArgumentsProvider')]
+    public function testArgumentsCannotOverrideTheOptionsOfTheScheduler(string $arguments): void
+    {
+        $commandLine = new ProcessCommandRunner(self::CONSOLE, null, 'php')->buildCommandLine('app:cmd', $arguments, 'prod', OutputInterface::VERBOSITY_VERBOSE);
+        $input = new ArgvInput(array_slice($commandLine, 1));
+
+        $this->assertSame('app:cmd', $input->getFirstArgument());
+        $this->assertSame('prod', $input->getParameterOption(['--env', '-e'], null, true));
+        $this->assertTrue($input->hasParameterOption('--no-interaction', true));
+        $this->assertTrue($input->hasParameterOption('-v', true));
     }
 
     public function testMissingConsoleScript(): void

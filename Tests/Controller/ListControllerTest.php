@@ -66,6 +66,25 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * Ping back URLs usually contain a secret token: hidden columns are part of the page and of the CSV export.
+     */
+    public function testPingBackUrlsAreRedacted(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $this->assertNotNull($command);
+        $command->setPingBackUrl('https://hc-ping.com/s3cret-token')->setPingBackFailedUrl('https://example.com/?token=s3cret-token');
+        $this->em->flush();
+
+        $this->client->request('GET', '/command-scheduler/list');
+
+        $content = (string) $this->client->getResponse()->getContent();
+        $this->assertStringContainsString('https://hc-ping.com/***', $content);
+        $this->assertStringContainsString('https://example.com/***', $content);
+        $this->assertStringNotContainsString('s3cret-token', $content);
+    }
+
+    /**
      * The list has state-changing buttons: other sites must not frame it (clickjacking).
      */
     public function testListCannotBeFramedByOtherSites(): void
