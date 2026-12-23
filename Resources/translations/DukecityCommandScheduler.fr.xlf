@@ -249,6 +249,10 @@
                 <source>flash.executeDisabled</source>
                 <target>La commande "%name%" est désactivée, activez-la pour l'exécuter.</target>
             </trans-unit>
+            <trans-unit id="512">
+                <source>detail.command.filter</source>
+                <target>Filtrer les commandes</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -20,3 +20,19 @@ font-size: 1.4rem;
 .jumbotron {
   margin-bottom: auto;
 }
+#dukecity .dukecity-content {
+  margin-top: 30px;
+  margin-bottom: 50px;
+}
+
+#dukecity .dukecity-navbar {
+  max-width: 1300px;
+}
+
+#dukecity .dukecity-actions {
+  min-width: 150px;
+}
+
+#dukecity .dukecity-badge {
+  font-size: 14px;
+}

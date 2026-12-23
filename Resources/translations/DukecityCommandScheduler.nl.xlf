@@ -247,6 +247,10 @@
                 <source>flash.executeDisabled</source>
                 <target>De opdracht "%name%" is uitgeschakeld, schakel hem in om hem uit te voeren.</target>
             </trans-unit>
+            <trans-unit id="512">
+                <source>detail.command.filter</source>
+                <target>Commando's filteren</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

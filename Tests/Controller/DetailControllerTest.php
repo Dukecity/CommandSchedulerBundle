@@ -33,6 +33,23 @@ class DetailControllerTest extends WebTestCase
     }
 
     /**
+     * The command select gets a search field from command-select.js (no jQuery / select2).
+     */
+    public function testCommandSelectIsFilterable(): void
+    {
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
+
+        $select = $crawler->filter('select#command_scheduler_detail_command');
+        $this->assertSame('', $select->attr('data-command-filter'));
+        $this->assertSame('Filter commands', $select->attr('data-filter-placeholder'));
+        $this->assertGreaterThan(0, $select->filter('optgroup')->count());
+
+        $scripts = $crawler->filter('script[src]')->each(static fn ($script): string => (string) $script->attr('src'));
+        $this->assertContains('/bundles/dukecitycommandscheduler/js/command-select.js', $scripts);
+        $this->assertStringNotContainsString('jquery', strtolower(implode(' ', $scripts)));
+    }
+
+    /**
      * Test "Create a new command" button.
      */
     public function testInitNewScheduledCommand(): void
