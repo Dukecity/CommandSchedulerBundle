@@ -67,6 +67,21 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         return $tests;
     }
 
+    /**
+     * Secure by default: without an access_control rule the GUI must not be open to everybody.
+     */
+    public function testAccessRoleDefaultsToAdmin(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([[]], $builder);
+        $this->assertSame('ROLE_ADMIN', $builder->getParameter('dukecity_command_scheduler.access_role'));
+
+        // explicit opt-out
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['access_role' => null]], $builder);
+        $this->assertNull($builder->getParameter('dukecity_command_scheduler.access_role'));
+    }
+
     public function testExecutionHistoryIsDisabledByDefault(): void
     {
         $builder = new ContainerBuilder();

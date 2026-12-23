@@ -53,6 +53,8 @@ doctrine:
                 prefix: Dukecity\CommandSchedulerBundle\Entity
 
 dukecity_command_scheduler:
+    # no security-bundle in this application
+    access_role: ~
     lock_timeout: 300
     execution_history:
         enabled: true

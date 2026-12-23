@@ -77,7 +77,7 @@ class ApiV2ControllerTest extends WebTestCase
             'id', 'name', 'command', 'arguments', 'cron_expression', 'priority', 'enabled', 'locked',
             'execute_immediately', 'last_execution', 'last_return_code', 'next_execution', 'invalid_schedule', 'log_file', 'timeout', 'catch_up', 'retries', 'retry_delay', 'retry_count', 'retry_at', 'defined_in_code', 'tags', 'notes',
         ], array_keys($one));
-        $this->assertSame('debug:container', $one['command']);
+        $this->assertSame('debug:event-dispatcher', $one['command']);
         $this->assertSame('--help', $one['arguments']);
         $this->assertTrue($one['enabled']);
         $this->assertSame(['billing', 'nightly'], $one['tags']);
@@ -231,10 +231,10 @@ class ApiV2ControllerTest extends WebTestCase
     public function testConsoleCommands(): void
     {
         $data = self::asArray($this->get('/console-commands')['data']);
-        $assets = self::asArray($data['assets']);
+        $cache = self::asArray($data['cache']);
 
-        $this->assertContains('assets:install', $assets);
-        $this->assertSame(array_values($assets), $assets, 'lists, not maps');
+        $this->assertContains('cache:warmup', $cache);
+        $this->assertSame(array_values($cache), $cache, 'lists, not maps');
         // excluded by the test configuration
         $this->assertArrayNotHasKey('scheduler', $data);
         $this->assertNotContains('lint:yaml', self::asArray($data['lint'] ?? []));
@@ -247,7 +247,7 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertSame(['about'], array_keys($data));
         $this->assertSame('about', $data['about']['name']);
 
-        $this->assertArrayHasKey('assets:install', $this->get('/console-commands/details')['data']);
+        $this->assertArrayHasKey('cache:warmup', $this->get('/console-commands/details')['data']);
     }
 
     public function testConsoleCommandDetailsOfOnlyExcludedCommands(): void

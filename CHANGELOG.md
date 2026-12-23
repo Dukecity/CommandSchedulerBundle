@@ -77,13 +77,14 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - The monitor endpoint only returns the number of failed commands; the list of failed commands is opt-in via `monitor_endpoint_details: true` and never contains arguments and log files (BC break, see UPGRADE)
 - Commands with direct database / secrets / file system access or that destroy data (`doctrine:query:sql`, `doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:migrations:migrate`, `error:dump`, `session:clear`, `secrets:*`, `make:*`, ...) and `scheduler:start` / `scheduler:stop` are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
 - More commands are excluded by default: `translation:pull`, `dotenv:dump`, `importmap:require|remove|update`, `doctrine:migrations:diff|generate|dump-schema`, `server:dump` and the `scheduler:*` commands that manage other scheduled commands (`add`, `remove`, `delete`, `disable`, `unlock`, `execute`, `execute-immediately`), see UPGRADE
+- Also excluded by default: `debug:container`, `debug:config`, `debug:dotenv` (print secrets), `mailer:test`, `assets:install`, `translation:extract`, `messenger:failed:remove`, `server:log`, `scheduler:sync`, see UPGRADE
 - The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (clickjacking)
 - The create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - The PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
 - Ping back URLs (which usually contain a secret token) are redacted in log entries, including HTTP client error messages
 - Default `log_path` is `%kernel.logs_dir%/command-scheduler` (created on demand), so a scheduled command can't write into the application log (BC break, see UPGRADE)
 - Neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
-- New option `access_role`: the bundle checks the role itself on every page and API endpoint except the monitor endpoint, in addition to the `access_control` rules of the application (see README)
+- New option `access_role`, default `ROLE_ADMIN`: the bundle checks the role itself on every page and API endpoint except the monitor endpoint, in addition to the `access_control` rules of the application; `null` turns it off (BC break, see UPGRADE)
 
 #### Fixes
 

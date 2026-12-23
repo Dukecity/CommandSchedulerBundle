@@ -34,6 +34,14 @@ class CommandPolicy
         'doctrine:migrations:version', // --delete --all rewrites the migration history
         'translation:push', // --force --delete-missing deletes translations at the provider
         'translation:pull', // --force overwrites the local translation files
+        'translation:extract', // --force --clean rewrites the local translation files
+        'messenger:failed:remove', // --all --force deletes every failed message
+        // print the values of secrets and environment variables into the log file / execution history
+        'debug:container', // --env-vars
+        'debug:config', // --resolve-env
+        'debug:dotenv',
+        // sends a mail with any sender, recipient and content
+        'mailer:test',
         // change the configuration / code of the application
         'dotenv:dump', // writes .env.local.php: "dotenv:dump dev" switches production to the dev environment
         'importmap:require', // adds remote JavaScript packages to importmap.php / assets/vendor
@@ -44,10 +52,12 @@ class CommandPolicy
         'doctrine:migrations:dump-schema',
         // arbitrary file system access: "error:dump <path> --force" removes <path> recursively
         'error:dump',
+        'assets:install', // writes into any directory
         // logs out every user
         'session:clear',
         // never return: they keep scheduler:execute locked, no other scheduled command runs any more
         'server:dump',
+        'server:log',
         // forking / stopping the scheduler daemon from inside scheduler:execute
         'scheduler:start',
         'scheduler:stop',
@@ -61,6 +71,7 @@ class CommandPolicy
         'scheduler:unlock',
         'scheduler:execute',
         'scheduler:execute-immediately',
+        'scheduler:sync',
     ];
 
     /**

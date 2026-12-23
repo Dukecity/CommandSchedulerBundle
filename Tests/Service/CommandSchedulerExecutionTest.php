@@ -337,8 +337,8 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertSame(0, $this->execute(1));
 
         $this->assertFileExists($file);
-        // fixture 1 runs "debug:container" (--help is only handled by the console application)
-        $this->assertStringContainsString('Symfony Container Services', (string) file_get_contents($file));
+        // fixture 1 runs "debug:event-dispatcher" (--help is only handled by the console application)
+        $this->assertStringContainsString('Registered Listeners', (string) file_get_contents($file));
     }
 
     /**
@@ -407,8 +407,8 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $this->assertSame(0, $this->execute(1));
 
         $after = is_file($appLog) ? (string) file_get_contents($appLog) : '';
-        $this->assertStringNotContainsString('Symfony Container Services', substr($after, strlen($before)));
-        $this->assertStringContainsString('Symfony Container Services', (string) file_get_contents($this->logDir().'/'.basename($appLog)));
+        $this->assertStringNotContainsString('Registered Listeners', substr($after, strlen($before)));
+        $this->assertStringContainsString('Registered Listeners', (string) file_get_contents($this->logDir().'/'.basename($appLog)));
     }
 
     public function testNoInteractionOptionIsPassed(): void
