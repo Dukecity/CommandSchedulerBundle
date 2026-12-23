@@ -199,13 +199,13 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
 
     public function testApiListAndMonitor(): void
     {
-        $this->client->request('GET', '/command-scheduler/api/list');
+        $this->client->request('GET', '/command-scheduler/api/v2/commands');
         $this->assertResponseIsSuccessful();
-        $this->assertCount(5, self::json($this->client->getResponse()));
+        $this->assertCount(5, self::asRows(self::json($this->client->getResponse())['data']));
 
-        $this->client->request('GET', '/command-scheduler/monitor');
-        $failed = self::json($this->client->getResponse());
-        $this->assertArrayHasKey('CommandTestFour', $failed);
+        $this->client->request('GET', '/command-scheduler/api/v2/monitor');
+        $failed = self::asRows(self::json($this->client->getResponse())['commands']);
+        $this->assertContains('CommandTestFour', array_column($failed, 'name'));
     }
 
     public function testAddAndRemoveCommand(): void

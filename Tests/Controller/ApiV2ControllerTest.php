@@ -3,7 +3,6 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
@@ -185,6 +184,17 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
     }
 
+    /**
+     * A single failed command must already be reported, not only two or more.
+     */
+    public function testMonitorWithSingleError(): void
+    {
+        self::findCommand(2, $this->em)->setLocked(false);
+        $this->em->flush();
+
+        $this->assertSame(1, $this->get('/monitor', Response::HTTP_SERVICE_UNAVAILABLE)['failed']);
+    }
+
     public function testMonitorWithDetails(): void
     {
         // fixture 1 succeeded, but its schedule never matches: it would never run again
@@ -261,24 +271,39 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertProblem('/cron-expressions/translate?expression=@daily&lang=../../etc', Response::HTTP_BAD_REQUEST, '"lang" must be a language code');
     }
 
+    /**
+     * The language is part of an include path in the cron translator: only language codes may reach it.
+     */
+    #[DataProvider('provideMaliciousLanguages')]
+    public function testTranslateCronExpressionRejectsPathLikeLang(string $lang): void
+    {
+        $this->assertProblem('/cron-expressions/translate?expression=@daily&lang='.$lang, Response::HTTP_BAD_REQUEST, '"lang" must be a language code');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideMaliciousLanguages(): iterable
+    {
+        yield 'parent directory' => ['..'];
+        yield 'backslash traversal' => ['..%5C..%5C..%5Ctmp'];
+        yield 'encoded slash traversal' => ['..%2F..%2Ftmp'];
+        yield 'dot' => ['en.php'];
+        yield 'null byte' => ['en%00'];
+        yield 'trailing newline' => ['en%0A'];
+    }
+
+    public function testTranslateCronExpressionWithRegionalLocale(): void
+    {
+        $this->assertSame('zh-TW', $this->get('/cron-expressions/translate?expression=@daily&lang=zh-TW')['data']['lang']);
+    }
+
     public function testOnlyGetIsAllowed(): void
     {
         foreach (['/commands', '/commands/1', '/commands/1/executions', '/monitor', '/console-commands', '/console-commands/details', '/cron-expressions/translate'] as $path) {
             $this->client->request('POST', self::BASE.$path);
             $this->assertSame(Response::HTTP_METHOD_NOT_ALLOWED, $this->client->getResponse()->getStatusCode(), $path);
         }
-    }
-
-    public function testV1ResponsesAreDeprecated(): void
-    {
-        $this->client->request('GET', '/command-scheduler/api/list');
-
-        $headers = $this->client->getResponse()->headers;
-        $this->assertSame(ApiController::DEPRECATION, $headers->get('Deprecation'));
-        $this->assertSame('</command-scheduler/api/v2/commands>; rel="successor-version"', $headers->get('Link'));
-
-        $this->client->request('GET', '/command-scheduler/monitor');
-        $this->assertSame('</command-scheduler/api/v2/monitor>; rel="successor-version"', $this->client->getResponse()->headers->get('Link'));
     }
 
     private function controller(bool $withHistory = true, bool $monitorDetails = false, ?CommandParser $parser = null): ApiV2Controller

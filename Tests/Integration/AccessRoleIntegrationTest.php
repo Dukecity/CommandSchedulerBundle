@@ -43,9 +43,7 @@ class AccessRoleIntegrationTest extends WebTestCase
         yield 'detail' => ['/command-scheduler/detail/edit/1'];
         yield 'new' => ['/command-scheduler/detail/edit'];
         yield 'history' => ['/command-scheduler/history/1'];
-        yield 'api list (arguments of every command)' => ['/command-scheduler/api/list'];
-        yield 'api console commands' => ['/command-scheduler/api/console_commands'];
-        yield 'api v2 commands' => ['/command-scheduler/api/v2/commands'];
+        yield 'api v2 commands (arguments of every command)' => ['/command-scheduler/api/v2/commands'];
         yield 'api v2 console commands' => ['/command-scheduler/api/v2/console-commands'];
     }
 
@@ -92,12 +90,9 @@ class AccessRoleIntegrationTest extends WebTestCase
      */
     public function testMonitorEndpointIsExempt(): void
     {
-        $this->client->request('GET', '/command-scheduler/monitor');
-
-        // fixture 4 failed: 417, but no login required
-        self::assertResponseStatusCodeSame(417);
-
         $this->client->request('GET', '/command-scheduler/api/v2/monitor');
+
+        // fixture 4 failed: 503, but no login required
         self::assertResponseStatusCodeSame(503);
     }
 

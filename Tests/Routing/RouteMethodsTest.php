@@ -49,7 +49,7 @@ class RouteMethodsTest extends WebTestCase
             $this->assertSame($expected, $route->getMethods(), $name);
         }
 
-        $this->assertGreaterThanOrEqual(20, $routes);
+        $this->assertGreaterThanOrEqual(15, $routes);
     }
 
     /**
@@ -59,11 +59,6 @@ class RouteMethodsTest extends WebTestCase
     {
         yield 'list' => ['/command-scheduler/list'];
         yield 'history' => ['/command-scheduler/history/1'];
-        yield 'monitor' => ['/command-scheduler/monitor'];
-        yield 'api v1 list' => ['/command-scheduler/api/list'];
-        yield 'api v1 console commands' => ['/command-scheduler/api/console_commands'];
-        yield 'api v1 console command details' => ['/command-scheduler/api/console_commands_details/all'];
-        yield 'api v1 cron translation' => ['/command-scheduler/api/trans_cron_expression/@daily/en'];
         yield 'api v2 commands' => ['/command-scheduler/api/v2/commands'];
         yield 'api v2 monitor' => ['/command-scheduler/api/v2/monitor'];
     }

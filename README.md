@@ -99,8 +99,8 @@ the arguments of all commands.
     - { path: ^/command-scheduler, role: ROLE_ADMIN }
 
 As an additional safeguard (e.g. if the rule above is missing or broken by another rule), the bundle can check a role
-itself, on every page and API endpoint except the monitor endpoints (`/command-scheduler/monitor`,
-`/command-scheduler/api/v2/monitor`; requires `symfony/security-bundle` and a
+itself, on every page and API endpoint except the monitor endpoint
+(`/command-scheduler/api/v2/monitor`; requires `symfony/security-bundle` and a
 firewall covering `/command-scheduler`):
 
 ```yaml
@@ -199,9 +199,6 @@ Read only, `GET` under `/command-scheduler/api/v2` (protected by your `^/command
 Resources are wrapped in `data`, fields are snake_case, dates ISO 8601. Errors are
 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`) with status 400, 404
 or 422. Ping back URLs are never returned.
-
-The v1 endpoints (`/command-scheduler/monitor`, `/command-scheduler/api/list`, ...) still work unchanged but are
-deprecated: their responses carry a `Deprecation` header and a `Link` to the v2 endpoint.
 
 #### Scheduler daemon
 

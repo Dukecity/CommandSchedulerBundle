@@ -6,7 +6,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 
 /**
  * The single rule for "a locked (running) command has timed out", used by scheduler:monitor,
- * /command-scheduler/monitor and scheduler:unlock.
+ * /command-scheduler/api/v2/monitor and scheduler:unlock.
  *
  * A command is locked when it starts (the last execution is set at the same time). It has timed out if it
  * is still locked more than $timeout seconds later, or if its start is unknown.
