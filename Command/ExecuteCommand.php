@@ -53,7 +53,7 @@ You can list the commands with last and next execution time with
 <info>php bin/console scheduler:list</info>
 
 The exit code is 1 if a scheduled command failed, was not allowed or not found
-(a command skipped because it is locked by another process is no failure).
+(a command skipped because it is locked by another process or no longer due is no failure).
 
 HELP
             );
@@ -135,17 +135,19 @@ HELP
             $io->comment('Start Execution of '.$label);
 
             // the scheduled commands run in the environment of the scheduler (bin/console --env=...)
-            $result = $this->commandSchedulerExecution->execute($command, $this->environment, $commandsVerbosity);
+            // onlyIfDue: the command may have been disabled or run by another scheduler while the previous ones ran
+            $result = $this->commandSchedulerExecution->execute($command, $this->environment, $commandsVerbosity, onlyIfDue: true);
 
             match ($result->status) {
                 ExecutionStatus::Succeeded => $io->success($command->getName().': '.$label),
                 ExecutionStatus::Locked => $io->warning($command->getName().': SKIPPED (locked by another process): '.$label),
+                ExecutionStatus::Skipped => $io->note($command->getName().': SKIPPED (no longer due: disabled, rescheduled or run by another scheduler): '.$label),
                 ExecutionStatus::NotAllowed => $io->error($command->getName().': NOT ALLOWED (excluded/included commands configuration): '.$label),
                 ExecutionStatus::CommandNotFound => $io->error($command->getName().': COMMAND NOT FOUND: '.$label),
                 ExecutionStatus::Failed, ExecutionStatus::Error => $io->error($command->getName().': ERROR '.$result->getReturnCode().': '.$label),
             };
 
-            if (!in_array($result->status, [ExecutionStatus::Succeeded, ExecutionStatus::Locked], true)) {
+            if (!in_array($result->status, [ExecutionStatus::Succeeded, ExecutionStatus::Locked, ExecutionStatus::Skipped], true)) {
                 $allSucceeded = false;
             }
 

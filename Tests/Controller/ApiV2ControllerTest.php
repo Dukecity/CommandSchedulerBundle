@@ -163,6 +163,10 @@ class ApiV2ControllerTest extends WebTestCase
 
     public function testMonitorWithDetails(): void
     {
+        // fixture 1 succeeded, but its schedule never matches: it would never run again
+        $this->em->find(ScheduledCommand::class, 1)->setCronExpression('0 0 30 2 *');
+        $this->em->flush();
+
         $response = $this->controller(monitorDetails: true)->monitor();
         $data = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
@@ -170,7 +174,7 @@ class ApiV2ControllerTest extends WebTestCase
         $reasons = array_column($data['commands'], 'reason', 'name');
         ksort($reasons);
         // fixture 2: lock older than lock_timeout, fixture 4: return code -1
-        $this->assertSame(['CommandTestFour' => 'failed', 'CommandTestTwo' => 'lock_timeout'], $reasons);
+        $this->assertSame(['CommandTestFour' => 'failed', 'CommandTestOne' => 'invalid_schedule', 'CommandTestTwo' => 'lock_timeout'], $reasons);
 
         foreach ($data['commands'] as $command) {
             $this->assertArrayNotHasKey('arguments', $command);

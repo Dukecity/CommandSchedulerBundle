@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Event;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
 
 class SchedulerCommandFailedEvent
 {
@@ -25,13 +26,7 @@ class SchedulerCommandFailedEvent
     {
         $message = '';
         foreach ($this->failedCommands as $command) {
-            $message .= sprintf(
-                "%s: returncode %s, locked: %s, last execution: %s\n",
-                $command->getName(),
-                $command->getLastReturnCode(),
-                $command->isLocked(),
-                $command->getLastExecution()?->format('Y-m-d H:i') ?? 'Never'
-            );
+            $message .= MonitorReason::describe($command)."\n";
         }
 
         return $message;

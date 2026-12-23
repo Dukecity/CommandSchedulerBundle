@@ -92,6 +92,58 @@ class ExecuteCommandTest extends AbstractCommandTest
     }
 
     /**
+     * The due commands are selected once and run one after the other: a command disabled meanwhile (GUI, CLI) is
+     * skipped.
+     */
+    public function testCommandDisabledDuringRunIsSkipped(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->disableNotAllowedFixture();
+
+        // when the first command starts, "CommandTestFour" (id 4) is disabled in the GUI
+        $connection = $this->em->getConnection();
+        static::getContainer()->get(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+            $connection->executeStatement('UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = 4');
+        });
+
+        $output = $this->normalize($this->executeCommand(ExecuteCommand::class)->getDisplay());
+
+        $this->assertStringContainsString('CommandTestFour: SKIPPED (no longer due', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+
+        $this->em->clear();
+        $command = $this->em->find(ScheduledCommand::class, 4);
+        $this->assertSame(-1, $command->getLastReturnCode(), 'not run');
+        $this->assertFalse($command->isLocked());
+    }
+
+    /**
+     * Two schedulers (e.g. on two hosts): while this one runs the first command, the other one runs and finishes
+     * "CommandTestFour". It must not run a second time.
+     */
+    public function testCommandRunByAnotherSchedulerMeanwhileIsSkipped(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->disableNotAllowedFixture();
+
+        $this->em->find(ScheduledCommand::class, 4)->setExecuteImmediately(false)->setCronExpression('0 0 * * *')->setLastExecution(new \DateTimeImmutable('-2 days'));
+        $this->em->flush();
+
+        $connection = $this->em->getConnection();
+        static::getContainer()->get(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+            $connection->executeStatement(
+                'UPDATE scheduled_command SET last_execution = :now, last_return_code = 0, version = version + 1 WHERE id = 4',
+                ['now' => new \DateTimeImmutable()->format('Y-m-d H:i:s')]
+            );
+        });
+
+        $output = $this->normalize($this->executeCommand(ExecuteCommand::class)->getDisplay());
+
+        $this->assertStringContainsString('CommandTestFour: SKIPPED (no longer due', $output);
+        $this->assertStringNotContainsString('CommandTestFour: debug:router', $output);
+    }
+
+    /**
      * Cron, systemd or CI can detect a failed scheduled command by the exit code.
      */
     public function testExitCodeIsZeroOnlyIfEveryCommandSucceeded(): void

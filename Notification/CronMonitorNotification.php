@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Notification;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\EmailMessage;
 use Symfony\Component\Notifier\Notification\ChatNotificationInterface;
@@ -23,11 +24,24 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
     }
 
     /**
-     * Fill the "monitor_mail_subject" placeholders: 1st %s = hostname, 2nd %s = date.
+     * Fill the "monitor_mail_subject" placeholders: 1st %s = hostname, 2nd %s = date, %% = %.
+     * Not sprintf(): any other "%" (e.g. "Cron 100%") is kept as it is instead of throwing a ValueError.
      */
     public static function formatSubject(string $subject): string
     {
-        return sprintf($subject, gethostname(), date('Y-m-d H:i:s'));
+        $values = [(string) gethostname(), date('Y-m-d H:i:s')];
+
+        return (string) preg_replace_callback(
+            '/%([%s])/',
+            static function (array $match) use (&$values): string {
+                if ('%' === $match[1]) {
+                    return '%';
+                }
+
+                return array_shift($values) ?? $match[0];
+            },
+            $subject
+        );
     }
 
     /**
@@ -49,13 +63,12 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
             return new ChatMessage('[CronMonitoring] No errors found.');
         }
 
-        $arrFailedCommandNames = [];
-        foreach ($this->scheduledCommands as $cmd) {
-            $arrFailedCommandNames[] = $cmd->getName();
-        }
+        $failedCommands = array_map(
+            static fn (ScheduledCommandInterface $command): string => sprintf('%s (%s)', $command->getName(), MonitorReason::of($command)->label()),
+            $this->scheduledCommands
+        );
 
-        return new ChatMessage('[CronMonitoring] The following commands need to be checked. 
-            '.implode(', ', $arrFailedCommandNames));
+        return new ChatMessage('[CronMonitoring] The following commands need to be checked: '.implode(', ', $failedCommands));
     }
 
     public function getContent(): string
@@ -66,13 +79,7 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
 
         $message = '';
         foreach ($this->scheduledCommands as $command) {
-            $message .= sprintf(
-                "%s: returncode %s, locked: %s, last execution: %s\n\n",
-                $command->getName(),
-                $command->getLastReturnCode(),
-                $command->isLocked(),
-                $command->getLastExecution()?->format('Y-m-d H:i') ?? 'never'
-            );
+            $message .= MonitorReason::describe($command)."\n\n";
         }
 
         return "CronMonitoring: The following commands need to be checked.\n\n".$message;

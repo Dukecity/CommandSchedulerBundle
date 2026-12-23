@@ -152,7 +152,8 @@ The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: f
 
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
-to `monitor_mail` if commands failed or are locked longer than `lock_timeout`. Use `--dump` to print the result instead.
+to `monitor_mail` if commands failed, are locked longer than `lock_timeout` or have an invalid schedule (they would
+never run); the notification gives the reason for each command. Use `--dump` to print the result instead.
 
 ```yaml
 # config/packages/dukecity_command_scheduler.yaml
@@ -161,6 +162,8 @@ dukecity_command_scheduler:
     monitor_mail_subject: 'cronjob monitoring %%s, %%s'  # 1st %%s = hostname, 2nd %%s = date
     send_ok: false                                     # true: also notify if no command failed
 ```
+
+In the subject only the two `%s` placeholders are replaced (written `%%s` in YAML: `%%` is an escaped `%` in container parameters).
 
 For external uptime checks, `GET /command-scheduler/api/v2/monitor` returns HTTP 200 if all commands are fine and
 HTTP 503 otherwise, with `{"status": "ok"|"failed", "failed": <count>, "checked_at": "<ISO 8601>"}`. Set

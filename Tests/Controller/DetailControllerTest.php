@@ -85,6 +85,10 @@ class DetailControllerTest extends WebTestCase
             'command_scheduler_detail[tags]' => 'billing, nightly',
         ];
 
+        // the name can't be changed: disabled, not submitted
+        $this->assertSame('CommandTestOne', $crawler->filter('input[name="command_scheduler_detail[name]"]')->attr('value'));
+        unset($fixtureSet['command_scheduler_detail[name]']);
+
         $values = $form->getValues();
         // the CSRF token is random, only check that it is present
         $this->assertNotEmpty($values['command_scheduler_detail[_token]'] ?? null);
@@ -200,12 +204,35 @@ class DetailControllerTest extends WebTestCase
         $buttonCrawlerNode = $crawler->selectButton('Save');
         $form = $buttonCrawlerNode->form();
 
-        $form->get('command_scheduler_detail[name]')->setValue('edited one');
+        $form->get('command_scheduler_detail[arguments]')->setValue('--help --quiet');
         $form->get('command_scheduler_detail[cronExpression]')->setValue('* * * * *');
         $crawler = $this->client->submit($form);
 
         $this->assertEquals(5, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
-        $this->assertEquals('edited one', trim($crawler->filter('td')->eq(1)->text()));
+        $command = $this->getStoredCommand('CommandTestOne');
+        $this->assertSame('* * * * *', $command->getCronExpression());
+        $this->assertSame('--help --quiet', $command->getArguments());
+    }
+
+    /**
+     * The name of an existing command is shown disabled, and a name in a crafted request is ignored.
+     */
+    public function testNameOfAnExistingCommandCannotBeChanged(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $this->assertSame('disabled', $crawler->filter('input[name="command_scheduler_detail[name]"]')->attr('disabled'));
+
+        $form = $crawler->selectButton('Save')->form();
+        $values = $form->getPhpValues();
+        $values['command_scheduler_detail']['name'] = 'renamed';
+        $values['command_scheduler_detail']['arguments'] = '--help --quiet';
+        $this->client->request('POST', $form->getUri(), $values);
+
+        // saved (the other fields are applied), but not renamed
+        $this->assertSame('--help --quiet', $this->getStoredCommand('CommandTestOne')?->getArguments());
+        $this->assertNull($this->getStoredCommand('renamed'));
     }
 
     /**

@@ -13,6 +13,12 @@ enum ExecutionStatus: string
     /** Not run: locked by another process (e.g. still running, or a scheduler on another host). */
     case Locked = 'locked';
 
+    /**
+     * Not run: no longer due when its turn came (disabled, rescheduled, removed or run by another scheduler since
+     * scheduler:execute selected it).
+     */
+    case Skipped = 'skipped';
+
     /** Not run: not allowed by the CommandPolicy. */
     case NotAllowed = 'not_allowed';
 
