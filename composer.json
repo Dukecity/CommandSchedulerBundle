@@ -40,6 +40,7 @@
         "symfony/http-foundation": "^8.2",
         "symfony/http-kernel": "^8.2",
         "symfony/options-resolver": "^8.2",
+        "symfony/polyfill-php86": "^1.37",
         "symfony/routing": "^8.2",
         "symfony/security-csrf": "^8.2",
         "symfony/string": "^8.2",
