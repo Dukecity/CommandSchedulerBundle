@@ -63,13 +63,6 @@ class DetailController extends AbstractBaseController
         }
 
         if ($form->isSubmitted() && $form->isValid()) {
-            // check if we have an xml-read error for commands
-            if ('error' === $scheduledCommand->getCommand()) {
-                $this->addFlash('error', 'ERROR: please check php bin/console list --format=xml');
-
-                return $this->redirectToRoute('dukecity_command_scheduler_list');
-            }
-
             try {
                 if (null === $scheduledCommand->getId()) {
                     $this->scheduledCommandManager->create($scheduledCommand);

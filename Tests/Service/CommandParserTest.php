@@ -197,4 +197,12 @@ class CommandParserTest extends WebTestCase
 
         $this->assertSame(['cache' => ['cache:pool:prune' => 'cache:pool:prune'], 'about' => ['about' => 'about']], $commands);
     }
+
+    public function testReduceCommandsWithoutNamespaces(): void
+    {
+        $this->assertSame(
+            ['about' => 'about', 'cache:clear' => 'cache:clear'],
+            $this->commandParser->reduceNamespacedCommands(['about' => 'about', 'cache:clear' => 'cache:clear'])
+        );
+    }
 }

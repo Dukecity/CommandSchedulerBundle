@@ -316,4 +316,27 @@ class CustomEntityIntegrationTest extends WebTestCase
         // Custom field should be preserved
         $this->assertSame('before-edit', $updatedEntity->getCustomField());
     }
+
+    /**
+     * The form constraints don't know the unique name of a custom entity: the error of the manager is shown at the field.
+     */
+    public function testDuplicateNameIsShownInTheForm(): void
+    {
+        $first = self::service(ScheduledCommandFactory::class)->create()->setName('duplicate')->setCommand('about')->setCronExpression('@daily');
+        self::service(ScheduledCommandManager::class)->create($first);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
+        $form = $crawler->selectButton('Save')->form();
+        $form->setValues([
+            'command_scheduler_detail[name]' => 'duplicate',
+            'command_scheduler_detail[command]' => 'about',
+            'command_scheduler_detail[cronExpression]' => '@daily',
+        ]);
+        $crawler = $this->client->submit($form);
+
+        $this->assertCount(1, $crawler->filter('button[id="command_scheduler_detail_save"]'));
+        $this->assertStringContainsString(ScheduledCommandManager::DUPLICATE_NAME_MESSAGE, $crawler->text());
+        $this->em->clear();
+        $this->assertCount(1, $this->em->getRepository(TestCustomScheduledCommand::class)->findBy(['name' => 'duplicate']));
+    }
 }

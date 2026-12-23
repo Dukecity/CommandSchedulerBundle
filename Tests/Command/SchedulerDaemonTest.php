@@ -219,7 +219,7 @@ class SchedulerDaemonTest extends AbstractCommandTestCase
     }
 
     /**
-     * @return iterable<string, array{array<string, string>}>
+     * @return iterable<string, array{array<string, string|int>}>
      */
     public static function invalidOptionsProvider(): iterable
     {
@@ -228,10 +228,11 @@ class SchedulerDaemonTest extends AbstractCommandTestCase
         yield 'max runs negative' => [['--max-runs' => '-1']];
         yield 'memory limit unit' => [['--memory-limit' => '12T']];
         yield 'memory limit 0' => [['--memory-limit' => '0M']];
+        yield 'memory limit int' => [['--memory-limit' => 128]];
     }
 
     /**
-     * @param array<string, string> $options
+     * @param array<string, string|int> $options
      */
     #[DataProvider('invalidOptionsProvider')]
     public function testInvalidOptions(array $options): void
@@ -257,5 +258,44 @@ class SchedulerDaemonTest extends AbstractCommandTestCase
     public function testParseBytes(string $value, int $expected): void
     {
         $this->assertSame($expected, SchedulerLimits::parseBytes($value));
+    }
+
+    /**
+     * Without a manager registry a closed entity manager can't be reset: this is logged.
+     */
+    public function testClosedEntityManagerWithoutRegistryIsLogged(): void
+    {
+        $store = self::service(ScheduledCommandStore::class);
+        $logger = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                \assert(\is_string($level));
+                $this->messages[] = $level.': '.$message;
+            }
+        };
+        $this->command = new StartSchedulerCommand($store, '/does/not/matter.pid', $this->clock, $logger);
+
+        $application = new Application(self::bootedKernel());
+        $application->addCommand($this->command);
+        $application->addCommand(new class($store) extends Command {
+            public function __construct(private readonly ScheduledCommandStore $store)
+            {
+                parent::__construct('scheduler:execute');
+            }
+
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                $this->store->getEntityManager()->close();
+
+                return self::SUCCESS;
+            }
+        });
+
+        $this->runScheduler(['--max-runs' => '1']);
+
+        $this->assertSame(['error: The entity manager was closed by a run and cannot be reset: the following runs will fail'], $logger->messages);
     }
 }

@@ -42,4 +42,17 @@ class ListCommandTest extends AbstractCommandTestCase
         $this->assertStringContainsString('invalid schedule', $output);
         $this->assertStringContainsString('CommandTestFour', $output);
     }
+
+    public function testNeverExecutedCommandHasNoLastExecution(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->assertStringContainsString(' ago', $this->executeCommand(ListCommand::class)->getDisplay());
+
+        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET last_execution = NULL');
+        $this->em->clear();
+
+        $output = $this->executeCommand(ListCommand::class)->getDisplay();
+        $this->assertStringContainsString('CommandTestOne', $output);
+        $this->assertStringNotContainsString(' ago', $output);
+    }
 }

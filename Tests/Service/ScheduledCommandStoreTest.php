@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
@@ -253,5 +254,10 @@ class ScheduledCommandStoreTest extends WebTestCase
         } finally {
             $this->em->rollback();
         }
+    }
+
+    public function testScheduledCommandClass(): void
+    {
+        $this->assertSame(ScheduledCommand::class, $this->store->getScheduledCommandClass());
     }
 }

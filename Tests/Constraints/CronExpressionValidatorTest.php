@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Constraints;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\CronExpression;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\CronExpressionValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 
 /**
@@ -90,5 +91,19 @@ class CronExpressionValidatorTest extends ConstraintValidatorTestCase
             ['0 0 30 2 *'], // February 30th
             ['0 0 31 4 *'], // April 31st
         ];
+    }
+
+    public function testValueMustBeAString(): void
+    {
+        $this->validator->validate(42, new CronExpression());
+
+        $this->buildViolation('This value should be of type string.')->assertRaised();
+    }
+
+    public function testOtherConstraintIsIgnored(): void
+    {
+        $this->validator->validate('not a cron', new NotBlank());
+
+        $this->assertNoViolation();
     }
 }

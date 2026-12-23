@@ -8,6 +8,7 @@ use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
+use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -279,17 +281,33 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertSame('</command-scheduler/api/v2/monitor>; rel="successor-version"', $this->client->getResponse()->headers->get('Link'));
     }
 
-    private function controller(bool $withHistory = true, bool $monitorDetails = false): ApiV2Controller
+    private function controller(bool $withHistory = true, bool $monitorDetails = false, ?CommandParser $parser = null): ApiV2Controller
     {
         $store = self::service(ScheduledCommandStore::class);
 
         return new ApiV2Controller(
             $store,
-            self::service(CommandParser::class),
+            $parser ?? self::service(CommandParser::class),
             new NullLogger(),
             new SchedulerMonitor($store, self::service(EventDispatcherInterface::class, 'event_dispatcher'), 300),
             $withHistory ? self::service(ExecutionHistory::class) : null,
             $monitorDetails,
         );
+    }
+
+    public function testConsoleCommandDetailsFailure(): void
+    {
+        $loader = $this->createStub(CommandLoaderInterface::class);
+        $loader->method('getNames')->willThrowException(new \RuntimeException('secret reason'));
+
+        $response = $this->controller(parser: new CommandParser($loader, new CommandPolicy()))->consoleCommandDetails(new Request());
+
+        $this->assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $response->getStatusCode());
+        $this->assertSame('The console command details could not be read.', self::json($response)['detail'], 'the reason is only logged');
+    }
+
+    public function testTranslateCronExpressionIntoAnUnknownLanguage(): void
+    {
+        $this->assertProblem('/cron-expressions/translate?lang=xx&expression=@daily', Response::HTTP_UNPROCESSABLE_ENTITY, 'could not be translated');
     }
 }

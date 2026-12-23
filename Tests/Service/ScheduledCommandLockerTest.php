@@ -159,4 +159,19 @@ class ScheduledCommandLockerTest extends KernelTestCase
 
         $this->assertTrue($this->reload('CommandTestTwo')->isLocked());
     }
+
+    /**
+     * A database error while locking: the command must not run without its lock.
+     */
+    public function testDatabaseErrorWhileLocking(): void
+    {
+        $command = $this->reload('CommandTestOne');
+        $connection = $this->store->getEntityManager()->getConnection();
+        $connection->executeStatement("CREATE TRIGGER refuse_lock BEFORE UPDATE ON scheduled_command BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        $this->assertSame(ExecutionStatus::Locked, $this->locker->tryAcquire($command));
+
+        $this->assertFalse($connection->isTransactionActive(), 'rolled back');
+        $this->assertEquals(0, $connection->fetchOne('SELECT locked FROM scheduled_command WHERE id = ?', [$command->getId()]));
+    }
 }

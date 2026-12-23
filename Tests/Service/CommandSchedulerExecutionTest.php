@@ -450,4 +450,31 @@ class CommandSchedulerExecutionTest extends KernelTestCase
             $fs->remove($victim);
         }
     }
+
+    public function testCommandThatIsNotStoredIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Only stored scheduled commands can be executed.');
+
+        $this->execution->execute(new ScheduledCommand(), 'test');
+    }
+
+    /**
+     * A log file that cannot be opened must not break the execution.
+     */
+    public function testUnwritableLogFileFallsBackToNoLog(): void
+    {
+        $fs = new Filesystem();
+        $fs->mkdir($this->logDir().'/directory.log');
+        $this->setLogFile(1, 'directory.log');
+
+        try {
+            $this->assertSame(0, $this->execute(1));
+            $postEvent = end($this->recorder->events);
+            $this->assertInstanceOf(SchedulerCommandPostExecutionEvent::class, $postEvent);
+            $this->assertInstanceOf(NullOutput::class, $postEvent->getLog());
+        } finally {
+            $fs->remove($this->logDir().'/directory.log');
+        }
+    }
 }

@@ -158,4 +158,33 @@ class MonitorCommandTest extends AbstractCommandTestCase
         $this->assertStringContainsString('Mail subject:', $tester->getDisplay());
         $this->assertSame([], $events, '--dump never sends');
     }
+
+    public function testReceiverIsRequiredWithoutDump(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $events = [];
+        $tester = $this->createMonitorCommand(true, $events, []);
+
+        $this->assertSame(1, $tester->execute([]));
+        $this->assertStringContainsString('Please add receiver in configuration.', $tester->getDisplay());
+        $this->assertSame([], $events);
+    }
+
+    /**
+     * A command that never ran, and never can: its cron expression matches no date.
+     */
+    public function testDumpShowsInvalidSchedule(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->fixAllCommands();
+        $this->em->getConnection()->executeStatement("UPDATE scheduled_command SET cron_expression = '0 0 30 2 *', last_execution = NULL WHERE id = 1");
+        $this->em->clear();
+
+        $output = $this->executeCommand(MonitorCommand::class, ['--dump' => true])->getDisplay();
+
+        $this->assertStringContainsString('CommandTestOne', $output);
+        $this->assertStringContainsString('invalid schedule', $output);
+        $this->assertStringNotContainsString(' ago', $output);
+    }
 }
