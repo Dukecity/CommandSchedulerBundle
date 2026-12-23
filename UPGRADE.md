@@ -312,6 +312,17 @@ Custom entities that override these getters must use the new return types.
 New options `process_isolation` (default `false`), `console_path` and `process_timeout`, see the README.
 `CommandSchedulerExecution` has a new optional last constructor argument `?ProcessCommandRunner`.
 
+## HTTP methods of the routes (BC break)
+
+Every route now names its HTTP methods; other methods get `405 Method Not Allowed` with an `Allow` header:
+
+- `GET`/`HEAD`: the list, history, `/command-scheduler/monitor` and all API v1 and v2 endpoints
+- `GET`/`HEAD`/`POST`: the edit form (`/command-scheduler/detail/edit`, `/command-scheduler/detail/edit/{id}`)
+- `POST`: the list actions (unchanged)
+
+Before, the list, the monitor and API v1 answered any method. If a health check or script calls
+`/command-scheduler/monitor` or the API with `POST`, switch it to `GET`.
+
 ## API v2, API v1 deprecated
 
 New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. The v1 endpoints keep
