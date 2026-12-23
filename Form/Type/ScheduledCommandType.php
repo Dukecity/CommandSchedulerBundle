@@ -43,7 +43,9 @@ class ScheduledCommandType extends AbstractType
             ];
 
             if (!is_null($scheduledCommand->getId())) {
-                $options['attr'] = ['readonly' => 'readonly'];
+                // the name identifies the command (CLI, API, notifications): it can't be changed. "disabled", not only
+                // the HTML attribute "readonly": the submitted value is ignored, also in a crafted request
+                $options['disabled'] = true;
             }
 
             $form->add('name',

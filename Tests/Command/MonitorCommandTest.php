@@ -28,8 +28,8 @@ class MonitorCommandTest extends AbstractCommandTest
         $output = $this->executeCommand(MonitorCommand::class, ['--dump' => true])->getDisplay();
 
         // One command is locked in fixture (2), another have a -1 return code as lastReturn (4)
-        $this->assertStringContainsString('CommandTestTwo', $output);
-        $this->assertStringContainsString('CommandTestFour', $output);
+        $this->assertMatchesRegularExpression('/CommandTestTwo\s*│\s*lock timed out/u', $output);
+        $this->assertMatchesRegularExpression('/CommandTestFour\s*│\s*failed/u', $output);
     }
 
     /**

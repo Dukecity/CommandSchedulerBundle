@@ -77,6 +77,10 @@
 - `/api/list` returns `B_INVALID_SCHEDULE`
 - Fix: `/command-scheduler/detail/edit/{id}` with an unknown id showed an empty form, saving created a new command; it returns 404
 - Security: new option `access_role`: the bundle checks the role itself on every page and API endpoint except the monitor endpoints (v1 and v2), in addition to the `access_control` rules of the application (see README)
+- Fix: `scheduler:execute` ran a command that was disabled (GUI, CLI) while the commands before it were running, and ran a command a second time if another scheduler (e.g. on another host) had run it meanwhile; the current row is checked when the command is locked, such commands are skipped (new `ExecutionStatus::Skipped`, `ScheduledCommandLocker::tryAcquire()`), see UPGRADE
+- The monitor notification (mail, chat), the `SchedulerCommandFailedEvent` message, `scheduler:monitor --dump` and the API v2 monitor say why a command is reported: failed, lock timed out or invalid schedule (new `MonitorReason`); no more `locked: 1` / empty booleans
+- Fix: the name of an existing command could be changed with a crafted request (the field was only `readonly` in the HTML); it is disabled, a submitted name is ignored
+- Fix: a `%` in `monitor_mail_subject` other than the two `%s` placeholders (e.g. `Cron 100%`) made `scheduler:monitor` fail with a `ValueError` and no notification was sent
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

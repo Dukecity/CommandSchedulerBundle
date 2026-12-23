@@ -20,6 +20,18 @@ class CronMonitorNotificationTest extends TestCase
         );
     }
 
+    /**
+     * The subject was passed to sprintf(): "Cron 100%" threw a ValueError and no notification was sent.
+     */
+    public function testSubjectWithPercentSign(): void
+    {
+        $this->assertSame('Cron 100% ok', CronMonitorNotification::formatSubject('Cron 100% ok'));
+        $this->assertSame('Cron 50%', CronMonitorNotification::formatSubject('Cron 50%%'));
+        $this->assertSame('no placeholders', CronMonitorNotification::formatSubject('no placeholders'));
+        $this->assertStringEndsWith(' %s %d', CronMonitorNotification::formatSubject('%s %s %s %d'), 'only two placeholders are filled');
+        $this->assertStringStartsWith((string) gethostname().' 1%', CronMonitorNotification::formatSubject('%s 1% %s'));
+    }
+
     public function testOkNotification(): void
     {
         $notification = new CronMonitorNotification([], 'monitoring %s, %s');
@@ -32,28 +44,44 @@ class CronMonitorNotificationTest extends TestCase
 
     public function testFailedNotification(): void
     {
-        $command = (new ScheduledCommand())->setName('never-run')->setLastReturnCode(-1);
+        $command = (new ScheduledCommand())->setName('never-run')->setCronExpression('@daily')->setLastReturnCode(-1);
 
         $notification = new CronMonitorNotification([$command], 'monitoring %s, %s');
 
         $this->assertFalse($notification->isOk());
         $this->assertSame(Notification::IMPORTANCE_MEDIUM, $notification->getImportance());
         // a command that never ran has no last execution: must not crash
-        $this->assertStringContainsString('never-run: returncode -1', $notification->getContent());
+        $this->assertStringContainsString('never-run: failed, last return code: -1', $notification->getContent());
         $this->assertStringContainsString('last execution: never', $notification->getContent());
+    }
+
+    /**
+     * Each command says why it is reported, e.g. an invalid schedule (it never runs, its last run may have succeeded).
+     */
+    public function testReasons(): void
+    {
+        $notification = new CronMonitorNotification([
+            (new ScheduledCommand())->setName('failing')->setCronExpression('@daily')->setLastReturnCode(1),
+            (new ScheduledCommand())->setName('hanging')->setCronExpression('@daily')->setLocked(true)->setLastReturnCode(0),
+            (new ScheduledCommand())->setName('february-30th')->setCronExpression('0 0 30 2 *')->setLastReturnCode(0),
+        ], 'monitoring %s, %s');
+
+        $content = $notification->getContent();
+        $this->assertStringContainsString('failing: failed, last return code: 1', $content);
+        $this->assertStringContainsString('hanging: lock timed out, last return code: 0', $content);
+        $this->assertStringContainsString('february-30th: invalid schedule, last return code: 0', $content);
     }
 
     public function testFailedChatMessageListsCommandNames(): void
     {
         $notification = new CronMonitorNotification([
-            (new ScheduledCommand())->setName('first'),
-            (new ScheduledCommand())->setName('second'),
+            (new ScheduledCommand())->setName('first')->setCronExpression('@daily'),
+            (new ScheduledCommand())->setName('second')->setCronExpression('0 0 30 2 *'),
         ], 'monitoring %s, %s');
 
         $message = $notification->asChatMessage(new Recipient('a@example.com'))->getSubject();
 
-        $this->assertStringContainsString('The following commands need to be checked', $message);
-        $this->assertStringContainsString('first, second', $message);
+        $this->assertSame('[CronMonitoring] The following commands need to be checked: first (failed), second (invalid schedule)', $message);
     }
 
     public function testEmailMessage(): void

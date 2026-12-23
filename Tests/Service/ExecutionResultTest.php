@@ -39,6 +39,16 @@ class ExecutionResultTest extends TestCase
         $this->assertSame(ExecutionResult::RETURN_CODE_LOCKED, $result->getReturnCode());
     }
 
+    public function testSkipped(): void
+    {
+        $result = ExecutionResult::skipped();
+
+        $this->assertSame(ExecutionStatus::Skipped, $result->status);
+        $this->assertFalse($result->hasRun());
+        $this->assertFalse($result->isSuccessful());
+        $this->assertSame(ExecutionResult::RETURN_CODE_SKIPPED, $result->getReturnCode());
+    }
+
     /**
      * @return iterable<string, array{\Throwable, ExecutionStatus}>
      */

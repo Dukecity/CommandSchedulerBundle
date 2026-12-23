@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Service;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\NonUniqueResultException;
+use Doctrine\ORM\Query;
 use Doctrine\ORM\TransactionRequiredException;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
@@ -199,6 +200,25 @@ class ScheduledCommandStore
             ->andWhere('command.id = :id')
             ->setParameter('id', $command->getId())
             ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getOneOrNullResult();
+
+        return $result instanceof ScheduledCommandInterface ? $result : null;
+    }
+
+    /**
+     * Reload the command with SELECT ... FOR UPDATE, locked or not, with its current values (also if it is managed
+     * already). Must be called inside a transaction, see ScheduledCommandLocker::tryAcquire().
+     */
+    public function findForUpdate(ScheduledCommandInterface $command): ?ScheduledCommandInterface
+    {
+        $result = $this->em->createQueryBuilder()
+            ->select('command')
+            ->from($this->scheduledCommandClass, 'command')
+            ->where('command.id = :id')
+            ->setParameter('id', $command->getId())
+            ->getQuery()
+            ->setHint(Query::HINT_REFRESH, true)
             ->setLockMode(LockMode::PESSIMISTIC_WRITE)
             ->getOneOrNullResult();
 

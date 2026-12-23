@@ -7,6 +7,7 @@ namespace Dukecity\CommandSchedulerBundle\Command;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
+use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -116,7 +117,7 @@ HELP);
     {
         $table = new Table($output);
         $table->setStyle('box');
-        $table->setHeaders(['Name', 'LastReturnCode', 'Locked', 'LastExecution', 'NextExecution']);
+        $table->setHeaders(['Name', 'Reason', 'LastReturnCode', 'Locked', 'LastExecution', 'NextExecution']);
 
         foreach ($failedCommands as $command) {
             $lockedInfo = match ($command->isLocked()) {
@@ -151,6 +152,7 @@ HELP);
 
             $table->addRow([
                 $command->getName(),
+                '<error>'.MonitorReason::of($command)->label().'</error>',
                 $lastReturnInfo,
                 $lockedInfo,
                 $lastRunDateText,
