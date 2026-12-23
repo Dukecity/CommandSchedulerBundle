@@ -159,7 +159,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args($arguments)
         ->tag('console.command');
 
-    $command(ExecuteCommand::class, [service(CommandSchedulerExecution::class), service(DueCommands::class), '%kernel.environment%']);
+    $command(ExecuteCommand::class, [service(CommandSchedulerExecution::class), service(DueCommands::class), '%kernel.environment%', '%kernel.cache_dir%']);
     $command(StartSchedulerCommand::class, [
         $store(),
         $option('pid_file'),

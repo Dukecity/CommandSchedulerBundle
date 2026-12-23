@@ -34,8 +34,20 @@ class ExecuteCommand extends Command
         private readonly CommandSchedulerExecution $commandSchedulerExecution,
         private readonly DueCommands $dueCommands,
         private readonly string $environment,
+        private readonly string $cacheDir,
     ) {
         parent::__construct();
+    }
+
+    /**
+     * The name of the process lock. By default Symfony locks the command name for the whole host: applications on the
+     * same server would block each other. The cache directory differs per application and environment.
+     *
+     * @internal
+     */
+    public static function lockName(string $cacheDir): string
+    {
+        return 'scheduler:execute-'.hash('xxh128', $cacheDir);
     }
 
     /**
@@ -72,10 +84,11 @@ HELP
         }
 
         /*
-         * Be sure that there are no overlapping Execution of commands.
+         * Be sure that there are no overlapping Execution of commands of this application on this host. Schedulers on
+         * other hosts are kept apart by the lock of every scheduled command, see ScheduledCommandLocker.
          * @see https://symfony.com/doc/current/console/lockable_trait.html
          */
-        if (!$this->lock()) {
+        if (!$this->lock(self::lockName($this->cacheDir))) {
             $output->writeln('The command is already running in another process.');
 
             return Command::SUCCESS;

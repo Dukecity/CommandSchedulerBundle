@@ -204,22 +204,55 @@ class ExecuteCommandTest extends AbstractCommandTestCase
     }
 
     /**
-     * Another scheduler:execute on this host is still running: nothing is executed, no failure.
+     * Another scheduler:execute of this application is still running on this host: nothing is executed, no failure.
      */
     public function testParallelRunIsRefused(): void
     {
         $this->loadScheduledCommandFixtures();
-        // the lock of Symfony's LockableTrait
-        $lock = new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore())->createLock('scheduler:execute');
-        $this->assertTrue($lock->acquire());
 
-        try {
-            $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
-        } finally {
-            $lock->release();
-        }
+        $output = $this->executeWhileLocked($this->cacheDir());
 
         $this->assertStringContainsString('The command is already running in another process.', $output);
         $this->assertSame([], self::service(ExecutionEventRecorder::class)->events);
+    }
+
+    /**
+     * The lock is not shared with other applications (or environments) on the same host.
+     */
+    public function testRunOfAnotherApplicationDoesNotBlock(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->disableNotAllowedFixture();
+
+        $output = $this->executeWhileLocked($this->cacheDir().'/other-app');
+
+        $this->assertStringNotContainsString('The command is already running in another process.', $output);
+        $this->assertNotSame([], self::service(ExecutionEventRecorder::class)->events);
+    }
+
+    /**
+     * %kernel.cache_dir%: the resolved path, unlike KernelInterface::getCacheDir().
+     */
+    private function cacheDir(): string
+    {
+        $cacheDir = self::getContainer()->getParameter('kernel.cache_dir');
+        $this->assertIsString($cacheDir);
+
+        return $cacheDir;
+    }
+
+    /**
+     * Run scheduler:execute while the application with this cache directory holds its lock (Symfony's LockableTrait).
+     */
+    private function executeWhileLocked(string $cacheDir): string
+    {
+        $lock = new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore())->createLock(ExecuteCommand::lockName($cacheDir));
+        $this->assertTrue($lock->acquire());
+
+        try {
+            return $this->executeCommand(ExecuteCommand::class)->getDisplay();
+        } finally {
+            $lock->release();
+        }
     }
 }
