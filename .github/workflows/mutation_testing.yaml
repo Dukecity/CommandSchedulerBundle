@@ -21,7 +21,8 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: 8.6
-          coverage: pcov
+          # the same coverage driver as locally: pcov selected other covering tests (82% instead of 87%)
+          coverage: xdebug
 
       - run: composer install --no-progress
 
