@@ -14,7 +14,7 @@ use ShipMonk\ComposerDependencyAnalyser\Config\ErrorType;
  */
 $config = new Configuration();
 
-return $config
+$config
     ->disableComposerAutoloadPathScan()
     ->addPathsToScan([
         'Attribute', 'Command', 'Controller', 'DependencyInjection', 'Entity', 'Event', 'EventSubscriber', 'Exception',
@@ -37,9 +37,6 @@ return $config
     // the functions of the PHP service configurator are defined in a file that is not autoloaded
     ->ignoreUnknownFunctionsRegex('~^Symfony\\\\Component\\\\DependencyInjection\\\\Loader\\\\Configurator\\\\~')
 
-    // \SortDirection (ExecutionHistory) is built into PHP 8.6; on PHP 8.5 it comes from the polyfill
-    ->ignoreErrorsOnPackage('symfony/polyfill-php86', [ErrorType::UNUSED_DEPENDENCY])
-
     // optional features: suggested in composer.json, guarded with class_exists() / interface_exists() / a config check
     ->ignoreErrorsOnPackages([
         'doctrine/migrations',    // register_migrations
@@ -57,3 +54,10 @@ return $config
     ->ignoreErrorsOnExtensions(['ext-pcntl', 'ext-posix'], [ErrorType::SHADOW_DEPENDENCY])
     // symfony/string requires symfony/polyfill-ctype and symfony/polyfill-mbstring: no need for the extensions
     ->ignoreErrorsOnExtensions(['ext-ctype', 'ext-mbstring'], [ErrorType::SHADOW_DEPENDENCY]);
+
+// \SortDirection (ExecutionHistory) is built into PHP 8.6: the polyfill is used on PHP 8.5 only
+if (\PHP_VERSION_ID >= 80600) {
+    $config->ignoreErrorsOnPackage('symfony/polyfill-php86', [ErrorType::UNUSED_DEPENDENCY]);
+}
+
+return $config;
