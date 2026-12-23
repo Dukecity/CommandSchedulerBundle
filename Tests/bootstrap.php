@@ -27,15 +27,31 @@ if ($isChildProcess) {
 $buildDir = App\Tests\App\TestPaths::buildDir();
 
 if (is_dir($buildDir)) {
-    $files = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($buildDir, RecursiveDirectoryIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST
-    );
+    foreach (new FilesystemIterator($buildDir) as $entry) {
+        /** @var SplFileInfo $entry */
+        // a plain run keeps the directories and reports of Infection (build/infection-<token>, build/infection):
+        // a run of `composer mutation` may still use them; an Infection process wipes only its own directory
+        if (false === getenv('TEST_TOKEN') && str_starts_with($entry->getFilename(), 'infection')) {
+            continue;
+        }
 
-    /** @var SplFileInfo $fileinfo */
-    foreach ($files as $fileinfo) {
-        $todo = ($fileinfo->isDir() ? 'rmdir' : 'unlink');
-        @$todo((string) $fileinfo->getRealPath());
+        if (!$entry->isDir() || $entry->isLink()) {
+            @unlink($entry->getPathname());
+
+            continue;
+        }
+
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($entry->getPathname(), RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+
+        /** @var SplFileInfo $fileinfo */
+        foreach ($files as $fileinfo) {
+            $todo = ($fileinfo->isDir() ? 'rmdir' : 'unlink');
+            @$todo((string) $fileinfo->getRealPath());
+        }
+        @rmdir($entry->getPathname());
     }
 } else {
     // the databases, caches and logs of the tests, and the code coverage if wanted
