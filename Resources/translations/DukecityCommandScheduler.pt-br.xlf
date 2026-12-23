@@ -240,6 +240,14 @@
                 <source>detail.invalidSchedule</source>
                 <target>Agendamento inválido</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.changedMeanwhile</source>
+                <target>O comando agendado foi alterado por outra pessoa enquanto você o editava; suas alterações não foram salvas. Recarregue a página para ver os valores atuais.</target>
+            </trans-unit>
+            <trans-unit id="511">
+                <source>flash.executeDisabled</source>
+                <target>O comando "%name%" está desativado, ative-o para executá-lo.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

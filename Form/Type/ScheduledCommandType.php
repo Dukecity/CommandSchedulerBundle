@@ -6,6 +6,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -31,6 +32,27 @@ class ScheduledCommandType extends AbstractType
     ) {
     }
 
+    /**
+     * A hash of the values the form edits. Not the entity version: every execution changes that (last execution,
+     * return code, lock), the form would never be saved for a command that runs often.
+     */
+    public static function fingerprint(ScheduledCommandInterface $command): string
+    {
+        return hash('sha256', serialize([
+            $command->getCommand(),
+            $command->getArguments(),
+            $command->getCronExpression(),
+            $command->getLogFile(),
+            $command->getPriority(),
+            $command->isExecuteImmediately(),
+            $command->isDisabled(),
+            $command->getPingBackUrl(),
+            $command->getPingBackFailedUrl(),
+            $command->getNotes(),
+            $command->getTags(),
+        ]));
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event): void {
@@ -51,6 +73,14 @@ class ScheduledCommandType extends AbstractType
             $form->add('name',
                 TextType::class,
                 $options);
+
+            if (!is_null($scheduledCommand->getId())) {
+                // detects changes by others while the form was open, see DetailController::edit()
+                $form->add('fingerprint', HiddenType::class, [
+                    'mapped' => false,
+                    'data' => self::fingerprint($scheduledCommand),
+                ]);
+            }
         });
 
         $builder->add(

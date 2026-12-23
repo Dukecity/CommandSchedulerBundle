@@ -146,6 +146,28 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * A disabled command is not run: the flag would stay and run it as soon as somebody enables it.
+     */
+    public function testExecuteOfADisabledCommandIsRefused(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        // fixture 3 is disabled: no execute button
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+        $this->assertCount(0, $crawler->filter('form[action="/command-scheduler/action/execute/3"]'));
+        $this->assertCount(1, $crawler->filter('form[action="/command-scheduler/action/execute/1"]'));
+
+        // a crafted request (or a page opened before the command was disabled)
+        $token = $crawler->filter('form[action="/command-scheduler/action/execute/1"] input[name="_token"]')->attr('value');
+        $this->client->request('POST', '/command-scheduler/action/execute/3', ['_token' => $token]);
+
+        $this->assertStringContainsString('Command &quot;CommandTestThree&quot; is disabled', (string) $this->client->getResponse()->getContent());
+        $em = $this->client->getContainer()->get('doctrine')->getManager();
+        $em->clear();
+        $this->assertFalse($em->find(ScheduledCommand::class, 3)->isExecuteImmediately());
+    }
+
+    /**
      * Test unlock button on list.
      */
     public function testUnlock(): void
@@ -276,8 +298,8 @@ class ListControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', '/command-scheduler/list');
 
         $forms = $crawler->filter('form[action^="/command-scheduler/action/"]');
-        // 5 commands x (toggle, remove, execute) + unlock for the locked command 2
-        $this->assertCount(16, $forms);
+        // 5 commands x (toggle, remove, execute) - execute of the disabled command 3 + unlock for the locked command 2
+        $this->assertCount(15, $forms);
 
         $tokens = [];
         $forms->each(function (Crawler $form) use (&$tokens): void {

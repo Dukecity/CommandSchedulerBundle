@@ -82,6 +82,10 @@
 - The monitor notification (mail, chat), the `SchedulerCommandFailedEvent` message, `scheduler:monitor --dump` and the API v2 monitor say why a command is reported: failed, lock timed out or invalid schedule (new `MonitorReason`); no more `locked: 1` / empty booleans
 - Fix: the name of an existing command could be changed with a crafted request (the field was only `readonly` in the HTML); it is disabled, a submitted name is ignored
 - Fix: a `%` in `monitor_mail_subject` other than the two `%s` placeholders (e.g. `Cron 100%`) made `scheduler:monitor` fail with a `ValueError` and no notification was sent
+- Fix: a stale PID file (crash, `kill -9`, reboot, container restart) whose PID belonged to another process by now blocked `scheduler:start` ("already running"), and `scheduler:stop` sent that process `SIGINT`; the running scheduler holds a lock on its PID file, a file without lock is stale and replaced / removed without a signal
+- Fix: saving the edit form overwrote changes made while it was open (e.g. re-enabled a command that was just disabled); the form detects changes of the edited values and refuses to save (an execution meanwhile is no conflict)
+- Fix: "Execute" in the list on a disabled command set a flag that ran it as soon as it was enabled; it is refused (and not shown). "Execute immediately" requested while the command runs is no longer lost: the flag is reset when a run starts, not when it ends
+- API v2: commands have an `invalid_schedule` field (`next_execution` is `null` for disabled, running and invalid commands alike)
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

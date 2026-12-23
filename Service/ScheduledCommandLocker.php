@@ -69,6 +69,9 @@ class ScheduledCommandLocker
 
             $currentCommand->setLastExecution($now);
             $currentCommand->setLocked(true);
+            // cleared when the run starts, not when it ends: "execute immediately" requested during the run (GUI,
+            // scheduler:execute-immediately) is kept and runs the command once more
+            $currentCommand->setExecuteImmediately(false);
             $this->store->flush();
             $connection->commit();
         } catch (\Throwable $e) {
@@ -97,7 +100,7 @@ class ScheduledCommandLocker
     }
 
     /**
-     * End an execution: store the return code, unlock the command and reset "execute immediately".
+     * End an execution: store the return code and unlock the command ("execute immediately" was reset by tryAcquire()).
      * The command is reloaded: the executed command may have cleared or reset the entity manager.
      */
     public function release(int $id, int $returnCode): void
@@ -113,7 +116,6 @@ class ScheduledCommandLocker
 
         $command->setLastReturnCode($returnCode);
         $command->setLocked(false);
-        $command->setExecuteImmediately(false);
         $this->store->flush();
     }
 

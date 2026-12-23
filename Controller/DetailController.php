@@ -52,7 +52,15 @@ class DetailController extends AbstractBaseController
         }
 
         $form = $this->createDetailForm($scheduledCommand, $validationGroups);
+        // before handleRequest(): the stored values, not the submitted ones
+        $storedFingerprint = null === $id ? null : ScheduledCommandType::fingerprint($scheduledCommand);
         $form->handleRequest($request);
+
+        // somebody else (GUI, CLI, the scheduler) changed the command while the form was open: saving the form would
+        // silently undo that change, e.g. enable a command that was just disabled
+        if ($form->isSubmitted() && null !== $storedFingerprint && $form->get('fingerprint')->getData() !== $storedFingerprint) {
+            $form->addError(new FormError($this->translator->trans('detail.changedMeanwhile', [], 'DukecityCommandScheduler')));
+        }
 
         if ($form->isSubmitted() && $form->isValid()) {
             // check if we have an xml-read error for commands

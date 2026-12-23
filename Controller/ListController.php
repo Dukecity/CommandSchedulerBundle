@@ -98,6 +98,14 @@ class ListController extends AbstractBaseController
     public function executeAction(int $id, Request $request): RedirectResponse
     {
         $scheduledCommand = $this->findScheduledCommand($id, $request);
+
+        // a disabled command is not run: the flag would stay and run it as soon as somebody enables it
+        if ($scheduledCommand->isDisabled()) {
+            $this->addFlash('error', $this->translator->trans('flash.executeDisabled', ['%name%' => $scheduledCommand->getName()], 'DukecityCommandScheduler'));
+
+            return $this->redirectToReferer($request);
+        }
+
         $scheduledCommand->setExecuteImmediately(true);
         $this->getStore()->flush();
 

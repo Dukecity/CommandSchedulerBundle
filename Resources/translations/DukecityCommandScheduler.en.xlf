@@ -243,6 +243,14 @@
                 <source>detail.invalidSchedule</source>
                 <target>Invalid schedule</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.changedMeanwhile</source>
+                <target>The scheduled command was changed by someone else while you were editing it, your changes were not saved. Reload the page to see the current values.</target>
+            </trans-unit>
+            <trans-unit id="511">
+                <source>flash.executeDisabled</source>
+                <target>Command "%name%" is disabled, enable it to execute it.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

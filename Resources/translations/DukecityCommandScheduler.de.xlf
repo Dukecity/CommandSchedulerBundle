@@ -244,6 +244,14 @@
                 <source>detail.invalidSchedule</source>
                 <target>Ungültiger Zeitplan</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.changedMeanwhile</source>
+                <target>Der geplante Befehl wurde während der Bearbeitung von jemand anderem geändert, deine Änderungen wurden nicht gespeichert. Lade die Seite neu, um die aktuellen Werte zu sehen.</target>
+            </trans-unit>
+            <trans-unit id="511">
+                <source>flash.executeDisabled</source>
+                <target>Der Befehl "%name%" ist deaktiviert, aktiviere ihn, um ihn auszuführen.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

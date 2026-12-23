@@ -13,6 +13,9 @@
     {{ form_start( scheduledCommandForm) }}
     <div class="card-header">{{ 'list.title'|trans }}</div>
     <div class="card-body">
+        {% if scheduledCommandForm.vars.errors|length > 0 %}
+            <div class="alert alert-danger">{{ form_errors(scheduledCommandForm) }}</div>
+        {% endif %}
 
         <div class="row">
         <div class="col-lg-6 col-sm-12">

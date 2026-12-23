@@ -408,6 +408,34 @@ it). To rename a command, create a new one and remove the old one, or change it 
 Only `%s` (1st: hostname, 2nd: date) and `%%` are replaced, any other `%` is kept as it is. Previously the subject
 went through `sprintf()`, and e.g. `Cron 100%` made `scheduler:monitor` fail.
 
+## PID file lock of `scheduler:start`
+
+The forked scheduler holds an exclusive lock (`flock`) on its PID file. `scheduler:start` and `scheduler:stop` treat a
+PID file without lock as stale: start replaces it, stop removes it without sending a signal.
+
+A scheduler started with an older version holds no lock, so a new `scheduler:start` would not see it and start a
+second one. **Restart the scheduler when you upgrade**: `scheduler:stop` (it removes the file, the old scheduler
+notices within a second and stops), then `scheduler:start`. The PID file must be on a file system that supports
+`flock` (local disk, not NFS).
+
+## Edit form: changes made meanwhile are not overwritten
+
+The edit form of an existing command has a hidden field `fingerprint` (a hash of the edited values). If somebody else
+changed one of them while the form was open, saving shows an error instead of overwriting the change. Forms opened
+before the upgrade must be reloaded once. Custom templates for the form must render the form errors
+(`form_errors(form)`) to show the message.
+
+## "Execute immediately"
+
+- The list refuses "Execute" for a disabled command (the button is hidden); `scheduler:execute-immediately` already
+  skipped them.
+- The flag is reset when a run starts (`ScheduledCommandLocker::tryAcquire()`), not when it ends (`release()` no
+  longer touches it): a request made during the run runs the command once more.
+
+## API v2: `invalid_schedule`
+
+Commands have a new boolean field `invalid_schedule`.
+
 ## `/command-scheduler/detail/edit/{id}`
 
 An unknown or non-numeric id returns 404 instead of an empty "new" form.
