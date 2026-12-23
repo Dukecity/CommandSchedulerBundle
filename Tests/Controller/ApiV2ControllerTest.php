@@ -294,9 +294,26 @@ class ApiV2ControllerTest extends WebTestCase
         yield 'trailing newline' => ['en%0A'];
     }
 
-    public function testTranslateCronExpressionWithRegionalLocale(): void
+    /**
+     * "lang" in the response is the language of the description.
+     */
+    #[DataProvider('provideRegionalLocales')]
+    public function testTranslateCronExpressionWithRegionalLocale(string $lang, string $expectedLang, string $expectedDescription): void
     {
-        $this->assertSame('zh-TW', $this->get('/cron-expressions/translate?expression=@daily&lang=zh-TW')['data']['lang']);
+        $data = $this->get('/cron-expressions/translate?expression='.rawurlencode('* * * * *').'&lang='.$lang)['data'];
+
+        $this->assertSame(['expression' => '* * * * *', 'lang' => $expectedLang, 'description' => $expectedDescription], $data);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideRegionalLocales(): iterable
+    {
+        yield 'own translation' => ['zh-TW', 'zh-TW', '每分鐘'];
+        yield 'own translation, underscore' => ['zh_TW', 'zh-TW', '每分鐘'];
+        yield 'falls back to the language' => ['pt_BR', 'pt', 'Todos os minutos'];
+        yield 'falls back to the language, hyphen' => ['de-AT', 'de', 'Jede Minute'];
     }
 
     public function testOnlyGetIsAllowed(): void

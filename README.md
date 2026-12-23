@@ -213,7 +213,7 @@ Read only, `GET` under `/command-scheduler/api/v2` (protected by your `^/command
 | `/monitor` | the health check above |
 | `/console-commands` | the allowed console commands by namespace |
 | `/console-commands/details[?names=about,cache:clear]` | their arguments and options |
-| `/cron-expressions/translate?expression=0 * * * *[&lang=de]` | a description of a cron expression |
+| `/cron-expressions/translate?expression=0 * * * *[&lang=de]` | a description of a cron expression (`lang=pt_BR` falls back to `pt`, see `lang` in the response) |
 
 Resources are wrapped in `data`, fields are snake_case, dates ISO 8601. Errors are
 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`) with status 400, 404

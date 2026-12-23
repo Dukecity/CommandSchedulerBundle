@@ -187,7 +187,8 @@ URL (`https://hc-ping.com/***`): path and query usually carry a secret token.
 ### Translation API: `lang` must be a language code
 
 The cron translation of the API (`/command-scheduler/api/v2/cron-expressions/translate`) only accepts a language code
-with an optional region (`en`, `de`, `zh-TW`, `pt_BR`) as `lang`; anything else returns 400.
+with an optional region (`en`, `de`, `zh-TW`, `pt_BR`) as `lang`; anything else returns 400. A region without its own translation falls back to the language
+(`pt_BR` => `pt`), `lang` in the response is the language of the description; an unknown language returns 422.
 
 The `referer` redirect of `execute` and `unlock` is now relative (`Location: /path`) instead of absolute.
 
