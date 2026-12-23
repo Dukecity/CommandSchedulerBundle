@@ -4,10 +4,11 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\SchedulerLimits;
 use Dukecity\CommandSchedulerBundle\Command\StartSchedulerCommand;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\AbstractLogger;
+use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
@@ -19,8 +20,10 @@ use Symfony\Component\Console\Tester\CommandTester;
 /**
  * The loop of scheduler:start (blocking mode), with a mock clock instead of waiting for real minutes.
  */
-class SchedulerDaemonTest extends AbstractCommandTest
+class SchedulerDaemonTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     private MockClock $clock;
     private StartSchedulerCommand $command;
 
@@ -31,15 +34,18 @@ class SchedulerDaemonTest extends AbstractCommandTest
 
         $this->clock = new MockClock('2026-01-01 10:00:30');
         $this->command = new StartSchedulerCommand(
-            static::getContainer()->get(ScheduledCommandStore::class),
+            self::service(ScheduledCommandStore::class),
             '/does/not/matter.pid',
             $this->clock,
         );
 
-        $application = new Application(self::$kernel);
+        $application = new Application(self::bootedKernel());
         $application->addCommand($this->command);
     }
 
+    /**
+     * @param array<string, string> $options
+     */
     private function runScheduler(array $options): string
     {
         $tester = new CommandTester($this->command);
@@ -57,7 +63,7 @@ class SchedulerDaemonTest extends AbstractCommandTest
 
         // scheduler:execute ran: the due fixture command 1 was executed
         $this->em->clear();
-        $this->assertNotNull($this->em->find(ScheduledCommand::class, 1)->getLastReturnCode());
+        $this->assertNotNull(self::findCommand(1, $this->em)->getLastReturnCode());
     }
 
     public function testTimeLimit(): void
@@ -110,18 +116,19 @@ class SchedulerDaemonTest extends AbstractCommandTest
 
             public function log($level, \Stringable|string $message, array $context = []): void
             {
-                $this->records[] = [(string) $level, (string) $message, $context];
+                \assert(\is_string($level));
+                $this->records[] = [$level, (string) $message, $context];
             }
         };
 
         $this->command = new StartSchedulerCommand(
-            static::getContainer()->get(ScheduledCommandStore::class),
+            self::service(ScheduledCommandStore::class),
             '/does/not/matter.pid',
             $this->clock,
             $logger,
         );
 
-        $application = new Application(self::$kernel);
+        $application = new Application(self::bootedKernel());
         $application->addCommand($this->command);
         $application->addCommand(new class extends Command {
             public function __construct()
@@ -146,7 +153,9 @@ class SchedulerDaemonTest extends AbstractCommandTest
 
         $this->assertCount(2, $logger->records);
         $this->assertSame('error', $logger->records[0][0]);
-        $this->assertSame('database unreachable', $logger->records[0][2]['exception']->getMessage());
+        $exception = $logger->records[0][2]['exception'];
+        $this->assertInstanceOf(\RuntimeException::class, $exception);
+        $this->assertSame('database unreachable', $exception->getMessage());
     }
 
     /**
@@ -154,16 +163,17 @@ class SchedulerDaemonTest extends AbstractCommandTest
      */
     public function testClosedEntityManagerIsResetAfterARun(): void
     {
-        $container = static::getContainer();
-        $store = $container->get(ScheduledCommandStore::class);
+        $store = self::service(ScheduledCommandStore::class);
+        $managerName = self::getContainer()->getParameter('dukecity_command_scheduler.doctrine_manager');
+        $this->assertIsString($managerName);
 
         $this->command = new StartSchedulerCommand(
             $store,
             '/does/not/matter.pid',
             $this->clock,
             null,
-            $container->get('doctrine'),
-            $container->getParameter('dukecity_command_scheduler.doctrine_manager'),
+            self::service(ManagerRegistry::class, 'doctrine'),
+            $managerName,
         );
 
         $failingRun = new class($store) extends Command {
@@ -188,7 +198,7 @@ class SchedulerDaemonTest extends AbstractCommandTest
             }
         };
 
-        $application = new Application(self::$kernel);
+        $application = new Application(self::bootedKernel());
         $application->addCommand($this->command);
         $application->addCommand($failingRun);
 
@@ -205,7 +215,7 @@ class SchedulerDaemonTest extends AbstractCommandTest
     {
         $this->runScheduler(['--max-runs' => '1']);
 
-        $this->assertFalse(static::getContainer()->get(ScheduledCommandStore::class)->getEntityManager()->getConnection()->isConnected());
+        $this->assertFalse(self::service(ScheduledCommandStore::class)->getEntityManager()->getConnection()->isConnected());
     }
 
     /**
@@ -220,6 +230,9 @@ class SchedulerDaemonTest extends AbstractCommandTest
         yield 'memory limit 0' => [['--memory-limit' => '0M']];
     }
 
+    /**
+     * @param array<string, string> $options
+     */
     #[DataProvider('invalidOptionsProvider')]
     public function testInvalidOptions(array $options): void
     {

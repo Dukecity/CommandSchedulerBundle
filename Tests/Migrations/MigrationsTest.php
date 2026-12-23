@@ -74,7 +74,7 @@ class MigrationsTest extends TestCase
     private function schemaDifference(array $entities = [ScheduledCommand::class, ScheduledCommandExecution::class]): array
     {
         $config = ORMSetup::createAttributeMetadataConfig([self::ROOT.'Entity'], true);
-        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER, true));
+        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER));
         $config->enableNativeLazyObjects(true);
         $config->setUseSchemaEditorApi(true);
         $em = new EntityManager($this->connection, $config);
@@ -86,9 +86,9 @@ class MigrationsTest extends TestCase
         );
 
         try {
-            return array_values(new SchemaTool($em)->getUpdateSchemaSql(
+            return new SchemaTool($em)->getUpdateSchemaSql(
                 array_map(static fn (string $class) => $em->getClassMetadata($class), $entities)
-            ));
+            );
         } finally {
             $configuration->setSchemaAssetsFilter(static fn (): bool => true);
         }

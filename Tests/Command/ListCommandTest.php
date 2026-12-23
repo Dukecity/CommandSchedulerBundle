@@ -7,7 +7,7 @@ use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 /**
  * Class ListCommandTest.
  */
-class ListCommandTest extends AbstractCommandTest
+class ListCommandTest extends AbstractCommandTestCase
 {
     /**
      * Test scheduler:list.

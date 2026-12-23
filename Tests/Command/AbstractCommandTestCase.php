@@ -2,9 +2,9 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
-use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Application;
@@ -14,14 +14,13 @@ use Symfony\Component\Console\Tester\CommandTester;
 /**
  * Class AddCommandTest.
  */
-class AbstractCommandTest extends WebTestCase
+abstract class AbstractCommandTestCase extends WebTestCase
 {
+    use TypedTestHelpers;
+
     protected AbstractDatabaseTool $databaseTool;
-    protected EntityManager $em;
+    protected EntityManagerInterface $em;
     protected ?CommandTester $commandTester;
-    protected array $infos = [
-        'commands' => 5,
-    ];
 
     /**
      * {@inheritdoc}
@@ -30,20 +29,9 @@ class AbstractCommandTest extends WebTestCase
     {
         self::bootKernel();
 
-        $this->em = static::$kernel->getContainer()
-            ->get('doctrine')
-            ->getManager();
+        $this->em = self::entityManager();
 
-        $this->databaseTool = static::$kernel->getContainer()->get(DatabaseToolCollection::class)->get();
-    }
-
-    /**
-     *  Just to silence PhpUnit 10 Warning
-     *  beStrictAboutTestsThatDoNotTestAnything="false"  is not working.
-     */
-    public function testUseless(): void
-    {
-        self::assertTrue(true);
+        $this->databaseTool = self::databaseTool();
     }
 
     /**
@@ -51,6 +39,10 @@ class AbstractCommandTest extends WebTestCase
      * execution of a command.
      *
      * @see https://symfony.com/doc/current/console.html#testing-commands
+     *
+     * @param class-string<Command> $commandClass
+     * @param array<string, mixed>  $arguments
+     * @param list<string>          $inputs
      */
     protected function executeCommand(string $commandClass, array $arguments = [], array $inputs = [], int $expectedExitCode = 0): CommandTester
     {
@@ -60,10 +52,9 @@ class AbstractCommandTest extends WebTestCase
             throw new \InvalidArgumentException('Not a command class');
         }
 
-        $cmd = static::getContainer()->get($commandClass);
+        $cmd = self::service($commandClass);
         $cmd->setApplication(new Application('Test'));
 
-        /** @var Command $cmd */
         $commandTester = new CommandTester($cmd);
         $commandTester->setInputs($inputs);
         $result = $commandTester->execute($arguments, ['capture_stderr_separately' => true]);

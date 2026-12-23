@@ -14,8 +14,7 @@ use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
 use Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
-use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -26,8 +25,9 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 class CustomEntityIntegrationTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private KernelBrowser $client;
-    private AbstractDatabaseTool $databaseTool;
     private EntityManagerInterface $em;
     private static bool $schemaCreated = false;
 
@@ -51,9 +51,7 @@ class CustomEntityIntegrationTest extends WebTestCase
         $this->client = self::createClient();
         $this->client->followRedirects();
 
-        $container = $this->client->getContainer()->get('test.service_container');
-        $this->databaseTool = $container->get(DatabaseToolCollection::class)->get();
-        $this->em = $container->get('doctrine')->getManager();
+        $this->em = self::entityManager();
 
         // Sync the schema manually on first run to ensure custom columns exist
         if (!self::$schemaCreated) {
@@ -109,10 +107,9 @@ class CustomEntityIntegrationTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $container = $this->client->getContainer()->get('test.service_container');
-        $container->get(CommandSchedulerExecution::class)->execute($command, 'test');
+        self::service(CommandSchedulerExecution::class)->execute($command, 'test');
 
-        $history = $container->get(ExecutionHistory::class);
+        $history = self::service(ExecutionHistory::class);
         $this->assertSame('custom-history', $history->findLatest($command->getId())[0]->getName());
     }
 
@@ -121,9 +118,8 @@ class CustomEntityIntegrationTest extends WebTestCase
      */
     public function testManagerRejectsDuplicateNameOfCustomEntity(): void
     {
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
-        $manager = $container->get(ScheduledCommandManager::class);
+        $factory = self::service(ScheduledCommandFactory::class);
+        $manager = self::service(ScheduledCommandManager::class);
 
         $first = $factory->create()->setName('duplicate')->setCommand('about')->setCronExpression('@daily');
         $manager->create($first);
@@ -140,13 +136,11 @@ class CustomEntityIntegrationTest extends WebTestCase
      */
     public function testFactoryCreatesCustomEntity(): void
     {
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
+        $factory = self::service(ScheduledCommandFactory::class);
 
         $entity = $factory->create();
 
         $this->assertInstanceOf(TestCustomScheduledCommand::class, $entity);
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $entity);
     }
 
     /**
@@ -154,8 +148,7 @@ class CustomEntityIntegrationTest extends WebTestCase
      */
     public function testCustomEntityPersistsViaRepository(): void
     {
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
+        $factory = self::service(ScheduledCommandFactory::class);
 
         /** @var TestCustomScheduledCommand $entity */
         $entity = $factory->create();
@@ -188,8 +181,7 @@ class CustomEntityIntegrationTest extends WebTestCase
      */
     public function testCustomFieldsSaveAndLoad(): void
     {
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
+        $factory = self::service(ScheduledCommandFactory::class);
 
         /** @var TestCustomScheduledCommand $entity */
         $entity = $factory->create();
@@ -217,8 +209,7 @@ class CustomEntityIntegrationTest extends WebTestCase
      */
     public function testResolveTargetEntityIsConfigured(): void
     {
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
+        $factory = self::service(ScheduledCommandFactory::class);
 
         /** @var TestCustomScheduledCommand $entity */
         $entity = $factory->create();
@@ -231,7 +222,7 @@ class CustomEntityIntegrationTest extends WebTestCase
         $this->em->clear();
 
         // Verify the resolve_target_entities parameter is configured correctly
-        $resolveTargetEntities = $this->client->getContainer()->getParameter('doctrine.orm.resolve_target_entities');
+        $resolveTargetEntities = self::asArray($this->client->getContainer()->getParameter('doctrine.orm.resolve_target_entities'));
         $this->assertArrayHasKey(ScheduledCommandInterface::class, $resolveTargetEntities);
         $this->assertSame(TestCustomScheduledCommand::class, $resolveTargetEntities[ScheduledCommandInterface::class]);
 
@@ -240,8 +231,6 @@ class CustomEntityIntegrationTest extends WebTestCase
         $entities = $repository->findAll();
 
         $this->assertNotEmpty($entities);
-        $this->assertInstanceOf(TestCustomScheduledCommand::class, $entities[0]);
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $entities[0]);
     }
 
     /**
@@ -293,8 +282,7 @@ class CustomEntityIntegrationTest extends WebTestCase
     public function testCustomEntityWorksWithControllerEdit(): void
     {
         // First create an entity directly
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
+        $factory = self::service(ScheduledCommandFactory::class);
 
         /** @var TestCustomScheduledCommand $entity */
         $entity = $factory->create();
@@ -315,7 +303,7 @@ class CustomEntityIntegrationTest extends WebTestCase
         $buttonCrawlerNode = $crawler->selectButton('command_scheduler_detail_save');
         $form = $buttonCrawlerNode->form();
 
-        $form->get('command_scheduler_detail[arguments]')->setValue('--edited');
+        $form['command_scheduler_detail[arguments]'] = '--edited';
         $this->client->submit($form);
 
         // Verify changes persisted

@@ -8,7 +8,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -18,6 +18,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 class DetailControllerTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     protected AbstractDatabaseTool $databaseTool;
     private KernelBrowser $client;
 
@@ -29,7 +31,7 @@ class DetailControllerTest extends WebTestCase
         $this->client = self::createClient();
         $this->client->followRedirects();
 
-        $this->databaseTool = $this->client->getContainer()->get(DatabaseToolCollection::class)->get();
+        $this->databaseTool = self::databaseTool();
     }
 
     /**
@@ -38,7 +40,7 @@ class DetailControllerTest extends WebTestCase
     public function testInitNewScheduledCommand(): void
     {
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
-        $this->assertEquals(1, $crawler->filter('button[id="command_scheduler_detail_save"]')->count());
+        $this->assertCount(1, $crawler->filter('button[id="command_scheduler_detail_save"]'));
 
         // the form schedules commands: other sites must not frame it (clickjacking)
         self::assertResponseHeaderSame('X-Frame-Options', 'SAMEORIGIN');
@@ -53,8 +55,8 @@ class DetailControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
         $select = $crawler->filter('select[name="command_scheduler_detail[command]"]');
 
-        $this->assertSame(1, $select->filter('option[value="lint:twig"]')->count());
-        $this->assertSame(0, $select->filter('option[value="lint:yaml"]')->count());
+        $this->assertCount(1, $select->filter('option[value="lint:twig"]'));
+        $this->assertCount(0, $select->filter('option[value="lint:yaml"]'));
     }
 
     /**
@@ -67,7 +69,7 @@ class DetailControllerTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
 
-        $this->assertEquals(1, $crawler->filterXPath('//button[@id="command_scheduler_detail_save"]')->count());
+        $this->assertCount(1, $crawler->filterXPath('//button[@id="command_scheduler_detail_save"]'));
 
         $buttonCrawlerNode = $crawler->selectButton('Save');
         $form = $buttonCrawlerNode->form();
@@ -140,7 +142,7 @@ class DetailControllerTest extends WebTestCase
         $crawler = $this->client->submit($form);
 
         // the form is shown again with errors, nothing is saved
-        $this->assertEquals(1, $crawler->filter('button[id="command_scheduler_detail_save"]')->count());
+        $this->assertCount(1, $crawler->filter('button[id="command_scheduler_detail_save"]'));
         $this->assertNull($this->getStoredCommand('invalid'));
     }
 
@@ -158,13 +160,13 @@ class DetailControllerTest extends WebTestCase
         ]);
         $crawler = $this->client->submit($form);
 
-        $this->assertEquals(1, $crawler->filter('button[id="command_scheduler_detail_save"]')->count());
+        $this->assertCount(1, $crawler->filter('button[id="command_scheduler_detail_save"]'));
         $this->assertSame('@daily', $this->getStoredCommand('CommandTestOne')?->getCronExpression());
     }
 
     private function getStoredCommand(string $name): ?ScheduledCommandInterface
     {
-        $em = $this->client->getContainer()->get('doctrine')->getManager();
+        $em = self::entityManager();
         $em->clear();
 
         return $em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $name]);
@@ -188,7 +190,7 @@ class DetailControllerTest extends WebTestCase
         ]);
         $this->client->submit($form);
 
-        $em = $this->client->getContainer()->get('doctrine')->getManager();
+        $em = self::entityManager();
         $this->assertNull($em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'csrf']));
     }
 
@@ -204,12 +206,13 @@ class DetailControllerTest extends WebTestCase
         $buttonCrawlerNode = $crawler->selectButton('Save');
         $form = $buttonCrawlerNode->form();
 
-        $form->get('command_scheduler_detail[arguments]')->setValue('--help --quiet');
-        $form->get('command_scheduler_detail[cronExpression]')->setValue('* * * * *');
+        $form['command_scheduler_detail[arguments]'] = '--help --quiet';
+        $form['command_scheduler_detail[cronExpression]'] = '* * * * *';
         $crawler = $this->client->submit($form);
 
         $this->assertEquals(5, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
         $command = $this->getStoredCommand('CommandTestOne');
+        $this->assertNotNull($command);
         $this->assertSame('* * * * *', $command->getCronExpression());
         $this->assertSame('--help --quiet', $command->getArguments());
     }
@@ -244,14 +247,14 @@ class DetailControllerTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
         $form = $crawler->selectButton('Save')->form();
-        $form->get('command_scheduler_detail[tags]')->setValue('billing, nightly, <b>x</b>');
+        $form['command_scheduler_detail[tags]'] = 'billing, nightly, <b>x</b>';
         $crawler = $this->client->submit($form);
 
         $badges = $crawler->filter('td.tags')->first()->filter('span.badge');
         $this->assertSame(['billing', 'nightly', '<b>x</b>'], $badges->each(static fn ($node) => $node->text()));
 
-        $this->client->getContainer()->get('doctrine')->getManager()->clear();
-        $command = $this->client->getContainer()->get('doctrine')->getRepository(ScheduledCommand::class)->find(1);
+        self::entityManager()->clear();
+        $command = self::findCommand(1);
         $this->assertSame(['billing', 'nightly', '<b>x</b>'], $command->getTags());
 
         // editing again shows the stored tags
@@ -264,11 +267,7 @@ class DetailControllerTest extends WebTestCase
      */
     public function testFactoryServiceIsAvailable(): void
     {
-        $container = $this->client->getContainer()->get('test.service_container');
-        $factory = $container->get(ScheduledCommandFactory::class);
-
-        $this->assertInstanceOf(ScheduledCommandFactory::class, $factory);
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $factory->create());
+        $this->assertInstanceOf(ScheduledCommandFactory::class, self::getContainer()->get(ScheduledCommandFactory::class));
     }
 
     /**
@@ -296,12 +295,9 @@ class DetailControllerTest extends WebTestCase
         $this->assertEquals(1, $crawler->filterXPath('//form[contains(@action, "/command-scheduler/action/toggle/")]')->count());
 
         // Verify the entity was created and is of correct type
-        $container = $this->client->getContainer()->get('test.service_container');
-        $em = $container->get('doctrine')->getManager();
-        $entity = $em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'factory-test']);
+        $em = self::entityManager();
+        $entity = self::findCommandByName('factory-test', $em);
 
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $entity);
-        $this->assertInstanceOf(ScheduledCommand::class, $entity);
         $this->assertSame('factory-test', $entity->getName());
         $this->assertSame('about', $entity->getCommand());
     }
@@ -314,25 +310,21 @@ class DetailControllerTest extends WebTestCase
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
 
         // First, verify entity is loaded via interface
-        $container = $this->client->getContainer()->get('test.service_container');
-        $em = $container->get('doctrine')->getManager();
-        $entity = $em->getRepository(ScheduledCommand::class)->find(1);
-
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $entity);
+        $em = self::entityManager();
+        $entity = self::findCommand(1, $em);
 
         // Edit the command
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
         $buttonCrawlerNode = $crawler->selectButton('Save');
         $form = $buttonCrawlerNode->form();
 
-        $form->get('command_scheduler_detail[arguments]')->setValue('--updated');
+        $form['command_scheduler_detail[arguments]'] = '--updated';
         $this->client->submit($form);
 
         // Verify the change was persisted
         $em->clear();
-        $updatedEntity = $em->getRepository(ScheduledCommand::class)->find(1);
+        $updatedEntity = self::findCommand(1, $em);
 
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $updatedEntity);
         $this->assertSame('--updated', $updatedEntity->getArguments());
     }
 

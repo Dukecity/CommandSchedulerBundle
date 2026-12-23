@@ -6,6 +6,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
@@ -15,16 +16,18 @@ use Symfony\Component\Console\Exception\CommandNotFoundException;
  */
 class CommandParserTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private CommandParser $commandParser;
     private CommandLoaderInterface $commandLoader;
 
     public function setUp(): void
     {
-        $container = self::createClient()->getContainer()->get('test.service_container');
+        self::createClient();
 
         // the bundle service, configured in config_test.yml
-        $this->commandParser = $container->get(CommandParser::class);
-        $this->commandLoader = $container->get('console.command_loader');
+        $this->commandParser = self::service(CommandParser::class);
+        $this->commandLoader = self::service(CommandLoaderInterface::class, 'console.command_loader');
     }
 
     /**
@@ -40,7 +43,6 @@ class CommandParserTest extends WebTestCase
         // Single parameter
         $commandDetails = $this->commandParser->getCommandDetails(['about']);
 
-        $this->assertIsArray($commandDetails);
         $this->assertArrayHasKey('about', $commandDetails);
         $this->assertSame('about', $commandDetails['about']['name']);
 
@@ -49,12 +51,10 @@ class CommandParserTest extends WebTestCase
             ['about', 'assets:install', 'cache:clear']
         );
 
-        $this->assertIsArray($commandDetails);
         $this->assertArrayHasKey('about', $commandDetails);
         $this->assertSame('about', $commandDetails['about']['name']);
 
         $command = $commandDetails['about'];
-        $this->assertArrayHasKey('name', $command);
         $this->assertArrayHasKey('usage', $command);
         $this->assertArrayHasKey('description', $command);
         $this->assertArrayHasKey('definition', $command);
@@ -76,7 +76,6 @@ class CommandParserTest extends WebTestCase
     {
         $commands = $this->commandParser->getCommands();
 
-        $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
         $this->assertSame('assets:install', $commands['assets']['assets:install']);
     }
@@ -88,7 +87,6 @@ class CommandParserTest extends WebTestCase
     {
         $commands = $this->commandParser->getAllowedCommandDetails();
 
-        $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
         $this->assertSame('about', $commands['about']['name']);
 

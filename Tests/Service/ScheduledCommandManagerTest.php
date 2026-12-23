@@ -9,13 +9,17 @@ use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 class ScheduledCommandManagerTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private ScheduledCommandManager $manager;
     private ScheduledCommandStore $store;
     private ScheduledCommandFactory $factory;
@@ -25,11 +29,10 @@ class ScheduledCommandManagerTest extends KernelTestCase
     protected function setUp(): void
     {
         self::bootKernel();
-        $container = self::getContainer();
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
 
-        $this->store = $container->get(ScheduledCommandStore::class);
-        $this->factory = $container->get(ScheduledCommandFactory::class);
+        $this->store = self::service(ScheduledCommandStore::class);
+        $this->factory = self::service(ScheduledCommandFactory::class);
 
         // the real store and validator, a dispatcher that records the events
         $dispatcher = new class($this->dispatched) extends EventDispatcher implements EventDispatcherInterface {
@@ -46,7 +49,7 @@ class ScheduledCommandManagerTest extends KernelTestCase
                 return $event;
             }
         };
-        $this->manager = new ScheduledCommandManager($this->store, $container->get('validator'), $dispatcher);
+        $this->manager = new ScheduledCommandManager($this->store, self::service(ValidatorInterface::class, 'validator'), $dispatcher);
     }
 
     private function newCommand(string $name = 'managed'): ScheduledCommandInterface

@@ -5,13 +5,16 @@ namespace App\Tests\Command;
 use Doctrine\Persistence\Mapping\MappingException;
 use Dukecity\CommandSchedulerBundle\Command\DisableCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
-use Dukecity\CommandSchedulerBundle\Tests\Command\AbstractCommandTest;
+use Dukecity\CommandSchedulerBundle\Tests\Command\AbstractCommandTestCase;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 
 /**
  * Class DisableCommandTest.
  */
-class DisableCommandTest extends AbstractCommandTest
+class DisableCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     /**
      * Test scheduler:disable --all.
      */
@@ -66,7 +69,7 @@ class DisableCommandTest extends AbstractCommandTest
         } catch (MappingException $e) {
             echo 'Error with Mapping '.$e->getMessage();
         }
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestFive']);
+        $two = self::findCommandByName('CommandTestFive', $this->em);
 
         $this->assertTrue($two->isDisabled());
     }

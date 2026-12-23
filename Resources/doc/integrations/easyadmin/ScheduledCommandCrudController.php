@@ -169,6 +169,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         ];
     }
 
+    /** @param AdminContext<ScheduledCommand> $context */
     #[AdminRoute('/{entityId}/execute', name: 'execute', options: ['methods' => ['POST']])]
     public function executeCommand(AdminContext $context): RedirectResponse
     {
@@ -181,6 +182,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         return $this->redirectToIndex();
     }
 
+    /** @param AdminContext<ScheduledCommand> $context */
     #[AdminRoute('/{entityId}/unlock', name: 'unlock', options: ['methods' => ['POST']])]
     public function unlockCommand(AdminContext $context): RedirectResponse
     {
@@ -193,6 +195,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         return $this->redirectToIndex();
     }
 
+    /** @param AdminContext<ScheduledCommand> $context */
     #[AdminRoute('/{entityId}/toggle', name: 'toggle', options: ['methods' => ['POST']])]
     public function toggleCommand(AdminContext $context): RedirectResponse
     {
@@ -218,6 +221,9 @@ class ScheduledCommandCrudController extends AbstractCrudController
             ->generateUrl();
     }
 
+    /**
+     * @param AdminContext<ScheduledCommand> $context
+     */
     private function getCommandWithValidToken(AdminContext $context): ScheduledCommandInterface
     {
         $request = $context->getRequest();

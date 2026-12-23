@@ -7,12 +7,14 @@ use App\Tests\App\AppKernelEasyAdmin;
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 
 /**
@@ -20,6 +22,8 @@ use Symfony\Component\Security\Core\User\InMemoryUser;
  */
 class EasyAdminIntegrationTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private KernelBrowser $client;
     private EntityManagerInterface $em;
 
@@ -31,21 +35,20 @@ class EasyAdminIntegrationTest extends WebTestCase
     protected function setUp(): void
     {
         $this->client = self::createClient();
-        $container = $this->client->getContainer();
 
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
-        $this->em = $container->get('doctrine')->getManager();
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        $this->em = self::entityManager();
 
         // EasyAdmin 5 builds its dashboard/route map while loading the routes (normally during cache:warmup);
         // load them before generating admin URLs outside a request
-        $container->get('router')->getRouteCollection();
+        self::service(RouterInterface::class, 'router')->getRouteCollection();
 
         $this->client->loginUser(new InMemoryUser('admin', 'admin', ['ROLE_ADMIN']));
     }
 
     private function indexUrl(): string
     {
-        return $this->client->getContainer()->get(AdminUrlGenerator::class)
+        return self::service(AdminUrlGenerator::class)
             ->setController(ScheduledCommandCrudController::class)
             ->setAction(Action::INDEX)
             ->generateUrl();
@@ -82,7 +85,7 @@ class EasyAdminIntegrationTest extends WebTestCase
     {
         $this->em->clear();
 
-        return $this->em->find(ScheduledCommand::class, $id);
+        return self::findCommand($id, $this->em);
     }
 
     public function testIndexListsCommandsWithPostActions(): void
@@ -142,7 +145,7 @@ class EasyAdminIntegrationTest extends WebTestCase
     public function testInvalidCsrfTokenIsRejected(): void
     {
         $url = (string) $this->actionForm($this->index(), 'execute', 1)->attr('action');
-        $url = preg_replace('/_token=[^&]+/', '_token=invalid', $url);
+        $url = (string) preg_replace('/_token=[^&]+/', '_token=invalid', $url);
 
         $this->client->request('POST', $url);
 
@@ -153,7 +156,7 @@ class EasyAdminIntegrationTest extends WebTestCase
     public function testMissingCsrfTokenIsRejected(): void
     {
         $url = (string) $this->actionForm($this->index(), 'execute', 1)->attr('action');
-        $url = preg_replace('/[?&]_token=[^&]+/', '', $url);
+        $url = (string) preg_replace('/[?&]_token=[^&]+/', '', $url);
 
         $this->client->request('POST', $url);
 
@@ -199,7 +202,7 @@ class EasyAdminIntegrationTest extends WebTestCase
 
     private function editForm(int $id): \Symfony\Component\DomCrawler\Form
     {
-        $editUrl = $this->client->getContainer()->get(AdminUrlGenerator::class)
+        $editUrl = self::service(AdminUrlGenerator::class)
             ->setController(ScheduledCommandCrudController::class)
             ->setAction(Action::EDIT)
             ->setEntityId($id)
@@ -236,7 +239,7 @@ class EasyAdminIntegrationTest extends WebTestCase
         $this->assertStringContainsString('billing', $this->index()->filter('table')->text());
 
         $form = $this->editForm(1);
-        $this->assertSame('billing', $form['ScheduledCommand[tags][0]']->getValue());
+        $this->assertSame('billing', $form->getValues()['ScheduledCommand[tags][0]']);
         $form['ScheduledCommand[tags][0]'] = ' weekly ';
         $form['ScheduledCommand[tags][1]'] = '';
         $this->client->submit($form);

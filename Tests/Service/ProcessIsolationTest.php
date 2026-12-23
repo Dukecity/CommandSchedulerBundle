@@ -11,8 +11,11 @@ use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 
 /**
@@ -20,17 +23,18 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException;
  */
 class ProcessIsolationTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private ScheduledCommandStore $store;
     private ExecutionEventRecorder $recorder;
 
     protected function setUp(): void
     {
         self::bootKernel();
-        $container = self::getContainer();
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([]);
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([]);
 
-        $this->store = $container->get(ScheduledCommandStore::class);
-        $this->recorder = $container->get(ExecutionEventRecorder::class);
+        $this->store = self::service(ScheduledCommandStore::class);
+        $this->recorder = self::service(ExecutionEventRecorder::class);
     }
 
     /**
@@ -100,17 +104,15 @@ class ProcessIsolationTest extends KernelTestCase
 
     private function executor(?int $timeout = null, ?CommandPolicy $policy = null): CommandSchedulerExecution
     {
-        $container = self::getContainer();
-
         return new CommandSchedulerExecution(
-            self::$kernel,
+            self::bootedKernel(),
             '',
             null,
-            $container->get('event_dispatcher'),
-            $container->get('doctrine'),
+            self::service(EventDispatcherInterface::class, 'event_dispatcher'),
+            self::service(ManagerRegistry::class, 'doctrine'),
             'default',
             $this->store,
-            $container->get(ScheduledCommandLocker::class),
+            self::service(ScheduledCommandLocker::class),
             $policy ?? new CommandPolicy(),
             new ProcessCommandRunner(__DIR__.'/../App/process-console', $timeout),
         );

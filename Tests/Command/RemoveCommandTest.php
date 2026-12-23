@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\RemoveCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Application;
@@ -15,8 +16,10 @@ use Symfony\Component\HttpKernel\KernelInterface;
 /**
  * Class RemoveCommandTest.
  */
-class RemoveCommandTest extends AbstractCommandTest
+class RemoveCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     /**
      * Test scheduler:remove with given command name.
      */
@@ -38,8 +41,7 @@ class RemoveCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('successfully', $output);
 
         // Not in DB anymore
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
-        $this->assertNull($two);
+        $this->assertNull($this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']));
 
         // Fails now
         $output = $this->executeCommand(RemoveCommand::class, ['name' => 'CommandTestTwo'], [], 1)->getDisplay();
@@ -48,13 +50,14 @@ class RemoveCommandTest extends AbstractCommandTest
 
     /**
      * @param array<string, mixed> $input
+     * @param list<string>         $expectedSuggestions
      *
      * @throws \Exception
      */
     #[DataProvider('provideCompletionSuggestions')]
     public function testComplete(array $input, array $expectedSuggestions): void
     {
-        $cmd = static::getContainer()->get(RemoveCommand::class);
+        $cmd = self::service(RemoveCommand::class);
         $cmd->setApplication(new Application('Test'));
         $tester = new CommandCompletionTester($cmd);
 

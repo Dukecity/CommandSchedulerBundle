@@ -13,16 +13,21 @@ use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\AbstractLogger;
+use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
 class CommandSchedulerExecutionTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private EntityManagerInterface $em;
     private CommandSchedulerExecution $execution;
     private ExecutionEventRecorder $recorder;
@@ -30,25 +35,24 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     protected function setUp(): void
     {
         self::bootKernel();
-        $container = self::getContainer();
 
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
 
-        $this->em = $container->get('doctrine')->getManager();
-        $this->execution = $container->get(CommandSchedulerExecution::class);
-        $this->recorder = $container->get(ExecutionEventRecorder::class);
+        $this->em = self::entityManager();
+        $this->execution = self::service(CommandSchedulerExecution::class);
+        $this->recorder = self::service(ExecutionEventRecorder::class);
     }
 
     private function reload(int $id): ScheduledCommand
     {
         $this->em->clear();
 
-        return $this->em->find(ScheduledCommand::class, $id);
+        return self::findCommand($id, $this->em);
     }
 
     private function execute(int $id): int
     {
-        return $this->execution->execute($this->em->find(ScheduledCommand::class, $id), 'test')->getReturnCode();
+        return $this->execution->execute(self::findCommand($id, $this->em), 'test')->getReturnCode();
     }
 
     public function testSuccessfulExecutionUnlocksAndStoresReturnCode(): void
@@ -87,7 +91,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
      */
     public function testCommandLockedInTheMeantimeIsSkipped(): void
     {
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $this->assertFalse($command->isLocked());
 
         $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 1');
@@ -98,7 +102,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
     public function testUnknownCommandFailsAndIsUnlocked(): void
     {
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $command->setCommand('app:does-not-exist');
         $this->em->flush();
 
@@ -133,7 +137,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     #[DataProvider('notAllowedCommandProvider')]
     public function testNotAllowedCommandIsNotExecuted(string $commandName): void
     {
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $command->setCommand($commandName);
         $command->setArguments('');
         $this->em->flush();
@@ -154,11 +158,11 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
     public function testInvalidArgumentsFailAndAreUnlocked(): void
     {
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $command->setArguments('--this-option-does-not-exist');
         $this->em->flush();
 
-        $result = $this->execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+        $result = $this->execution->execute(self::findCommand(1, $this->em), 'test');
 
         $this->assertSame(ExecutionStatus::Error, $result->status);
         $this->assertFalse($result->hasRun());
@@ -170,7 +174,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
     public function testExecuteReturnsTheExecutionResult(): void
     {
-        $result = $this->execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+        $result = $this->execution->execute(self::findCommand(1, $this->em), 'test');
 
         $this->assertSame(ExecutionStatus::Succeeded, $result->status);
         $this->assertTrue($result->isSuccessful());
@@ -186,7 +190,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     public function testExecuteReportsALockedCommand(): void
     {
         // fixture 2 is locked
-        $result = $this->execution->execute($this->em->find(ScheduledCommand::class, 2), 'test');
+        $result = $this->execution->execute(self::findCommand(2, $this->em), 'test');
 
         $this->assertSame(ExecutionStatus::Locked, $result->status);
         $this->assertFalse($result->hasRun());
@@ -198,7 +202,6 @@ class CommandSchedulerExecutionTest extends KernelTestCase
      */
     public function testEmptyLogPathWritesNoLogFile(): void
     {
-        $container = self::getContainer();
         $logger = new class extends AbstractLogger {
             /** @var list<string> */
             public array $messages = [];
@@ -209,18 +212,18 @@ class CommandSchedulerExecutionTest extends KernelTestCase
             }
         };
         $execution = new CommandSchedulerExecution(
-            self::$kernel,
+            self::bootedKernel(),
             '',
             $logger,
-            $container->get('event_dispatcher'),
-            $container->get('doctrine'),
+            self::service(EventDispatcherInterface::class, 'event_dispatcher'),
+            self::service(ManagerRegistry::class, 'doctrine'),
             'default',
-            $container->get(ScheduledCommandStore::class),
-            $container->get(ScheduledCommandLocker::class),
+            self::service(ScheduledCommandStore::class),
+            self::service(ScheduledCommandLocker::class),
         );
 
         // fixture 1 has the log file "one.log"
-        $result = $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+        $result = $execution->execute(self::findCommand(1, $this->em), 'test');
 
         $this->assertTrue($result->isSuccessful());
         $postEvent = end($this->recorder->events);
@@ -243,10 +246,10 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $this->assertSame(0, $result);
 
-        $em = self::getContainer()->get('doctrine')->getManager();
+        $em = self::entityManager();
         $this->assertTrue($em->isOpen());
         $em->clear();
-        $command = $em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $em);
         $this->assertSame(0, $command->getLastReturnCode());
         $this->assertFalse($command->isLocked());
     }
@@ -259,7 +262,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     #[DataProvider('editedWhileRunningProvider')]
     public function testCommandEditedWhileRunningIsUnlocked(string $commandName, int $expectedReturnCode): void
     {
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $command->setCommand($commandName);
         $this->em->flush();
 
@@ -290,12 +293,12 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
     private function logDir(): string
     {
-        return (string) self::getContainer()->getParameter('dukecity_command_scheduler.log_path');
+        return self::parameter('dukecity_command_scheduler.log_path');
     }
 
     private function setLogFile(int $id, ?string $logFile, ?string $arguments = null): void
     {
-        $command = $this->em->find(ScheduledCommand::class, $id);
+        $command = self::findCommand($id, $this->em);
         $command->setLogFile($logFile);
         if (null !== $arguments) {
             $command->setArguments($arguments);
@@ -376,10 +379,10 @@ class CommandSchedulerExecutionTest extends KernelTestCase
      */
     public function testDefaultLogDirectoryIsSeparatedFromApplicationLogs(): void
     {
-        $kernelLogsDir = (string) self::getContainer()->getParameter('kernel.logs_dir');
+        $kernelLogsDir = self::parameter('kernel.logs_dir');
         $this->assertSame($kernelLogsDir.'/command-scheduler', $this->logDir());
 
-        $appLog = $kernelLogsDir.'/'.self::getContainer()->getParameter('kernel.environment').'.log';
+        $appLog = $kernelLogsDir.'/'.self::parameter('kernel.environment').'.log';
         $before = is_file($appLog) ? (string) file_get_contents($appLog) : '';
         $this->setLogFile(1, basename($appLog));
 
@@ -417,7 +420,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $victim = \dirname(__DIR__, 2).'/build/error-dump-victim';
         $fs->dumpFile($victim.'/keep.txt', 'keep');
 
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $command->setCommand($commandName);
         $command->setArguments(escapeshellarg($victim).' --force');
         $this->em->flush();

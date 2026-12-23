@@ -3,20 +3,22 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\HistoryCommand;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 
-class HistoryCommandTest extends AbstractCommandTest
+class HistoryCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     private function runScheduledCommands(int ...$ids): void
     {
-        $execution = static::getContainer()->get(CommandSchedulerExecution::class);
+        $execution = self::service(CommandSchedulerExecution::class);
         foreach ($ids as $id) {
-            $execution->execute($this->em->find(ScheduledCommand::class, $id), 'test');
+            $execution->execute(self::findCommand($id, $this->em), 'test');
         }
     }
 
@@ -71,7 +73,7 @@ class HistoryCommandTest extends AbstractCommandTest
 
     public function testDisabledHistory(): void
     {
-        $command = new HistoryCommand(static::getContainer()->get(ScheduledCommandStore::class));
+        $command = new HistoryCommand(self::service(ScheduledCommandStore::class));
         $command->setApplication(new Application('Test'));
         $tester = new CommandTester($command);
 

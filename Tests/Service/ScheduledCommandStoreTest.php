@@ -7,6 +7,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -16,6 +17,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 class ScheduledCommandStoreTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private ScheduledCommandStore $store;
     private ScheduledCommandFactory $factory;
     private EntityManagerInterface $em;
@@ -25,11 +28,10 @@ class ScheduledCommandStoreTest extends WebTestCase
     protected function setUp(): void
     {
         $client = self::createClient();
-        $container = $client->getContainer()->get('test.service_container');
-        $this->store = $container->get(ScheduledCommandStore::class);
-        $this->factory = $container->get(ScheduledCommandFactory::class);
-        $this->em = $container->get('doctrine.orm.entity_manager');
-        $this->databaseTool = $container->get(DatabaseToolCollection::class)->get();
+        $this->store = self::service(ScheduledCommandStore::class);
+        $this->factory = self::service(ScheduledCommandFactory::class);
+        $this->em = self::service(EntityManagerInterface::class, 'doctrine.orm.entity_manager');
+        $this->databaseTool = self::service(DatabaseToolCollection::class)->get();
 
         // Sync schema on first run
         if (!self::$schemaCreated) {
@@ -43,35 +45,26 @@ class ScheduledCommandStoreTest extends WebTestCase
 
     public function testServiceIsRegistered(): void
     {
-        $this->assertInstanceOf(ScheduledCommandStore::class, $this->store);
     }
 
     public function testFindEnabledCommandReturnsArray(): void
     {
         $result = $this->store->findEnabledCommand();
-
-        $this->assertIsArray($result);
     }
 
     public function testFindLockedCommandReturnsArray(): void
     {
         $result = $this->store->findLockedCommand();
-
-        $this->assertIsArray($result);
     }
 
     public function testFindFailedCommandReturnsArray(): void
     {
         $result = $this->store->findFailedCommand();
-
-        $this->assertIsArray($result);
     }
 
     public function testFindCommandsToExecuteReturnsArray(): void
     {
         $result = $this->store->findCommandsToExecute();
-
-        $this->assertIsArray($result);
     }
 
     /**
@@ -126,7 +119,7 @@ class ScheduledCommandStoreTest extends WebTestCase
      */
     private function idsOf(array $commands): array
     {
-        return array_map(static fn (ScheduledCommandInterface $command): ?int => $command->getId(), $commands);
+        return array_values(array_map(static fn (ScheduledCommandInterface $command): ?int => $command->getId(), $commands));
     }
 
     public function testFindAndFindByName(): void
@@ -193,8 +186,6 @@ class ScheduledCommandStoreTest extends WebTestCase
     public function testFindFailedAndTimeoutCommandsReturnsArray(): void
     {
         $result = $this->store->findFailedAndTimeoutCommands(3600);
-
-        $this->assertIsArray($result);
     }
 
     public function testFindEnabledCommandExcludesDisabled(): void

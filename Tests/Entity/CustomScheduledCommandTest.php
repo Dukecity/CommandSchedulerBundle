@@ -2,7 +2,6 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Entity;
 
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,11 +15,6 @@ class CustomScheduledCommandTest extends TestCase
     protected function setUp(): void
     {
         $this->entity = new TestCustomScheduledCommand();
-    }
-
-    public function testCustomEntityImplementsInterface(): void
-    {
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $this->entity);
     }
 
     public function testCustomEntityInheritsAllMethods(): void

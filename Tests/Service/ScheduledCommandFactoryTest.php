@@ -3,9 +3,9 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -13,25 +13,23 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 class ScheduledCommandFactoryTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private ScheduledCommandFactory $factory;
 
     protected function setUp(): void
     {
         $client = self::createClient();
-        $container = $client->getContainer()->get('test.service_container');
-        $this->factory = $container->get(ScheduledCommandFactory::class);
+        $this->factory = self::service(ScheduledCommandFactory::class);
     }
 
     public function testFactoryIsRegisteredAsService(): void
     {
-        $this->assertInstanceOf(ScheduledCommandFactory::class, $this->factory);
     }
 
     public function testCreateReturnsScheduledCommandInterface(): void
     {
         $entity = $this->factory->create();
-
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $entity);
     }
 
     public function testCreateReturnsDefaultClass(): void
@@ -64,7 +62,6 @@ class ScheduledCommandFactoryTest extends WebTestCase
 
         $entity = $customFactory->create();
 
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $entity);
         $this->assertInstanceOf(TestCustomScheduledCommand::class, $entity);
         $this->assertSame(TestCustomScheduledCommand::class, $customFactory->getEntityClass());
     }

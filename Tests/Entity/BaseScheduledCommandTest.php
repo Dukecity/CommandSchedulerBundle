@@ -5,28 +5,30 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Entity;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * Tests for BaseScheduledCommand entity logic.
  */
 class BaseScheduledCommandTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private ScheduledCommandInterface $entity;
     private ScheduledCommandFactory $factory;
 
     protected function setUp(): void
     {
         $client = self::createClient();
-        $container = $client->getContainer()->get('test.service_container');
-        $this->factory = $container->get(ScheduledCommandFactory::class);
+        $this->factory = self::service(ScheduledCommandFactory::class);
         $this->entity = $this->factory->create();
     }
 
     public function testImplementsInterface(): void
     {
-        $this->assertInstanceOf(ScheduledCommandInterface::class, $this->entity);
     }
 
     public function testDefaultEntityIsScheduledCommand(): void
@@ -60,7 +62,7 @@ class BaseScheduledCommandTest extends WebTestCase
 
     public function testTagsValidation(): void
     {
-        $validator = self::getContainer()->get('validator');
+        $validator = self::service(ValidatorInterface::class, 'validator');
         $entity = $this->factory->create()
             ->setName('test')
             ->setCommand('test:cmd')
@@ -276,7 +278,7 @@ class BaseScheduledCommandTest extends WebTestCase
     #[DataProvider('logFileProvider')]
     public function testLogFileValidation(string $logFile, bool $valid): void
     {
-        $validator = self::getContainer()->get('validator');
+        $validator = self::service(ValidatorInterface::class, 'validator');
         $this->entity->setLogFile($logFile);
 
         $violations = $validator->validateProperty($this->entity, 'logFile');

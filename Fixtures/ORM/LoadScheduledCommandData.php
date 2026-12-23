@@ -7,8 +7,6 @@ use Doctrine\Persistence\ObjectManager;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 
 /**
- * Class LoadScheduledCommandData.
- *
  * @author  Julien Guyon <julienguyon@hotmail.com>
  */
 class LoadScheduledCommandData implements FixtureInterface
@@ -51,32 +49,30 @@ class LoadScheduledCommandData implements FixtureInterface
         ?int $lastReturnCode = null,
         array $tags = [],
     ): bool {
-        $this->manager->getConnection()->beginTransaction();
-        try {
-            $scheduledCommand = new ScheduledCommand();
-            $scheduledCommand
+        if (null === $this->manager) {
+            throw new \LogicException('Call load() first.');
+        }
+
+        // errors are not swallowed: a fixture that cannot be stored fails the test that loads it
+        $scheduledCommand = new ScheduledCommand()
             ->setName($name)
             ->setCommand($command)
             ->setArguments($arguments)
             ->setCronExpression($cronExpression)
             ->setLogFile($logFile)
             ->setPriority($priority)
-            ->setLastExecution($lastExecution)
             ->setLocked($locked)
             ->setDisabled($disabled)
             ->setLastReturnCode($lastReturnCode)
             ->setExecuteImmediately($executeNow)
             ->setTags($tags);
 
-            $this->manager->persist($scheduledCommand);
-            $this->manager->flush();
-            $this->manager->getConnection()->commit();
-        } catch (\Exception $e) {
-            // var_dump($e->getMessage());
-            $this->manager->getConnection()->rollBack();
-
-            return false;
+        if (null !== $lastExecution) {
+            $scheduledCommand->setLastExecution($lastExecution);
         }
+
+        $this->manager->persist($scheduledCommand);
+        $this->manager->flush();
 
         return true;
     }

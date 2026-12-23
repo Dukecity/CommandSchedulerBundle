@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Process\Process;
 
-class StartStopSchedulerCommandTest extends AbstractCommandTest
+class StartStopSchedulerCommandTest extends AbstractCommandTestCase
 {
     private string $pidFile;
 
@@ -143,7 +143,9 @@ class StartStopSchedulerCommandTest extends AbstractCommandTest
 
     public function testPidFileIsNotInTheTempDirByDefault(): void
     {
-        $this->assertStringStartsNotWith(sys_get_temp_dir(), $this->pidFile);
+        $tempDir = sys_get_temp_dir();
+        $this->assertNotSame('', $tempDir);
+        $this->assertStringStartsNotWith($tempDir, $this->pidFile);
     }
 
     /**

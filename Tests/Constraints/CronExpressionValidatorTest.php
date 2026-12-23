@@ -5,11 +5,10 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Constraints;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\CronExpression;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\CronExpressionValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Validator\Test\ConstraintValidatorTestCase;
 
 /**
- * Class CronExpressionValidatorTest.
+ * @extends ConstraintValidatorTestCase<CronExpressionValidator>
  */
 class CronExpressionValidatorTest extends ConstraintValidatorTestCase
 {
@@ -42,17 +41,11 @@ class CronExpressionValidatorTest extends ConstraintValidatorTestCase
     #[DataProvider('getInvalidValues')]
     public function testInvalidValues(string $value): void
     {
-        $constraint = new CronExpression(['message' => 'myMessage']);
+        $constraint = new CronExpression();
 
         $this->validator->validate($value, $constraint);
 
-        if (Kernel::MAJOR_VERSION < 8) {
-            $message = 'myMessage';
-        } else {
-            $message = 'The string "{{ string }}" is not a valid cron expression.';
-        }
-
-        $this->buildViolation($message)
+        $this->buildViolation($constraint->message)
             ->setParameter('{{ string }}', $value)
             ->assertRaised();
     }

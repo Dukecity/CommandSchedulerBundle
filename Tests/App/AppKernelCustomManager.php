@@ -17,6 +17,9 @@ class AppKernelCustomManager extends Kernel
         parent::__construct('test_custom_manager', true);
     }
 
+    /**
+     * @return list<\Symfony\Component\HttpKernel\Bundle\BundleInterface>
+     */
     public function registerBundles(): array
     {
         return [

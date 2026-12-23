@@ -22,6 +22,8 @@ class AppKernel extends Kernel
 
     /**
      * Register Bundles for test-configuration.
+     *
+     * @return list<\Symfony\Component\HttpKernel\Bundle\BundleInterface>
      */
     public function registerBundles(): array
     {
