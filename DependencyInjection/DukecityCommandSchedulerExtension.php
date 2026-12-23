@@ -10,6 +10,10 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\FailureNotificationSubscriber;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackMessage;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackMessageHandler;
+use Dukecity\CommandSchedulerBundle\PingBack\PingBackSender;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\DueCommands;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
@@ -105,6 +109,10 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
             $this->configureExecutionHistory($container, $history['keep'], $history['output_length']);
         }
 
+        if (true === $config['ping_back_async']) {
+            $this->configurePingBackAsync($container);
+        }
+
         $failureNotification = $config['failure_notification'];
         if (is_array($failureNotification) && true === $failureNotification['enabled']) {
             $this->configureFailureNotification($container, $failureNotification, $config['monitor_mail']);
@@ -114,6 +122,22 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
         if (is_array($symfonyScheduler) && true === $symfonyScheduler['enabled'] && is_string($symfonyScheduler['name'])) {
             $this->configureSymfonyScheduler($container, $symfonyScheduler['name']);
         }
+    }
+
+    /**
+     * Option "ping_back_async": PingBackSubscriber dispatches PingBackMessage on the default message bus.
+     */
+    private function configurePingBackAsync(ContainerBuilder $container): void
+    {
+        if (!interface_exists(MessageBusInterface::class)) {
+            throw new \LogicException('The option "dukecity_command_scheduler.ping_back_async" requires symfony/messenger: composer require symfony/messenger.');
+        }
+
+        $container->getDefinition(PingBackSubscriber::class)->replaceArgument(3, new Reference('messenger.default_bus'));
+
+        $container->register(PingBackMessageHandler::class, PingBackMessageHandler::class)
+            ->setArguments([new Reference(PingBackSender::class)])
+            ->addTag('messenger.message_handler', ['handles' => PingBackMessage::class]);
     }
 
     /**

@@ -356,6 +356,30 @@ the counter, so the next failure gets all retries again. A disabled command is n
 its own: in the execution history, for the monitor and the ping backs (each failed attempt calls
 `ping_back_failed_url`).
 
+#### Ping backs
+
+Each scheduled command can have a ping back URL (called with POST after a successful run) and a ping back failed URL
+(after a failed run), e.g. for a heartbeat service like healthchecks.io. Requests to private networks are blocked
+unless `ping_back_allow_private_network` is enabled; the URLs are never logged in full.
+
+By default the request is sent by the scheduler right after the run, before the next command (10 seconds at most).
+With `ping_back_async` it is dispatched as a Messenger message instead, so a slow endpoint never delays the
+scheduler, and a failed request is retried by the retry strategy of the transport:
+
+```yaml
+dukecity_command_scheduler:
+    ping_back_async: true          # requires symfony/messenger
+framework:
+    messenger:
+        transports:
+            async: '%env(MESSENGER_TRANSPORT_DSN)%'
+        routing:
+            Dukecity\CommandSchedulerBundle\PingBack\PingBackMessage: async
+```
+
+Run a worker (`php bin/console messenger:consume async`). An unrouted message is handled right away, like without the
+option. The message holds the URL (with its token) until it is handled: use a transport you trust.
+
 #### Execution history
 
 `lastReturnCode` only tells how the last run ended. With `execution_history` every run is stored in the table

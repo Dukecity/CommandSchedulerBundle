@@ -29,6 +29,13 @@ framework:
     property_info:
         with_constructor_extractor: true
 
+    # ping_back_async: the ping backs wait in memory (Tests\EventSubscriber\PingBackAsyncTest)
+    messenger:
+        transports:
+            ping_back: 'in-memory://'
+        routing:
+            Dukecity\CommandSchedulerBundle\PingBack\PingBackMessage: ping_back
+
 
 doctrine:
     dbal:
@@ -56,6 +63,7 @@ dukecity_command_scheduler:
     excluded_commands:
         - lint:yaml
     symfony_scheduler: true
+    ping_back_async: true
     failure_notification:
         enabled: true
         recipients: [ops@example.com]
