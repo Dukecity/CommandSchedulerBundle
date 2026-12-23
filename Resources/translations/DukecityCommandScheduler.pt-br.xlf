@@ -6,17 +6,17 @@
             <!-- Bundle -->
             <trans-unit id="1">
                 <source>name</source>
-                <target>Symfony's scheduler</target>
+                <target>Agendador do Symfony</target>
             </trans-unit>
 
             <trans-unit id="2">
                 <source>dateFormat</source>
-                <target>Y-m-d H:i</target>
+                <target>d/m/Y H:i</target>
             </trans-unit>
 
             <trans-unit id="3">
                 <source>list.title</source>
-                <target>Agendar comandos</target>
+                <target>Comandos agendados</target>
             </trans-unit>
 
             <trans-unit id="4">
@@ -47,11 +47,11 @@
             </trans-unit>
             <trans-unit id="104">
                 <source>confirm.delete</source>
-                <target>Deletar permanentemente esta tarefa ?</target>
+                <target>Excluir permanentemente esta tarefa?</target>
             </trans-unit>
             <trans-unit id="105">
                 <source>confirm.execute</source>
-                <target>Forçar uma execução para esta tarefa ?</target>
+                <target>Forçar uma execução desta tarefa?</target>
             </trans-unit>
             <trans-unit id="106">
                 <source>action.unlock</source>
@@ -59,11 +59,7 @@
             </trans-unit>
             <trans-unit id="107">
                 <source>confirm.unlock</source>
-                <target>Esta tarefa pode estar em execução. Tem certeza que deseja desbloqueá-la ?</target>
-            </trans-unit>
-            <trans-unit id="108">
-                <source>action.search</source>
-                <target>Procurar</target>
+                <target>Esta tarefa pode estar em execução. Tem certeza de que deseja desbloqueá-la?</target>
             </trans-unit>
             <trans-unit id="109">
                 <source>action.list</source>
@@ -75,7 +71,7 @@
             </trans-unit>
             <trans-unit id="111">
                 <source>confirm.disable</source>
-                <target>A tarefa pode estar em execução. Tem certeza de que deseja desativá-lo?</target>
+                <target>A tarefa pode estar em execução. Tem certeza de que deseja desativá-la?</target>
             </trans-unit>
             <trans-unit id="112">
                 <source>action.disable</source>
@@ -85,7 +81,7 @@
             <!-- Detail  -->
             <trans-unit id="201">
                 <source>detail.title</source>
-                <target>Agendar comando</target>
+                <target>Comando agendado</target>
             </trans-unit>
 
             <trans-unit id="202">
@@ -114,11 +110,11 @@
             </trans-unit>
             <trans-unit id="208">
                 <source>detail.executeImmediately</source>
-                <target>Execute agora</target>
+                <target>Executar agora</target>
             </trans-unit>
             <trans-unit id="209">
                 <source>detail.disabled</source>
-                <target>Desabilitar</target>
+                <target>Desabilitado</target>
             </trans-unit>
             <trans-unit id="210">
                 <source>action.save</source>
@@ -142,15 +138,15 @@
             </trans-unit>
             <trans-unit id="216">
                 <source>detail.pingBackUrl</source>
-                <target>PingBackUrl</target>
+                <target>URL de ping back (sucesso)</target>
             </trans-unit>
             <trans-unit id="217">
                  <source>detail.pingBackFailedUrl</source>
-                 <target>PingBackFailedUrl</target>
+                 <target>URL de ping back (falha)</target>
             </trans-unit>
             <trans-unit id="218">
                  <source>detail.notes</source>
-                 <target>notes</target>
+                 <target>Notas</target>
             </trans-unit>
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
@@ -176,7 +172,7 @@
             </trans-unit>
             <trans-unit id="301">
                 <source>flash.deleted</source>
-                <target>Agendamento deletado com sucesso.</target>
+                <target>Agendamento excluído com sucesso.</target>
             </trans-unit>
             <trans-unit id="302">
                 <source>flash.execute</source>
@@ -188,17 +184,13 @@
             </trans-unit>
 
             <!-- admin label -->
-            <trans-unit id="400">
-                <source>label.null</source>
-                <target>Null</target>
-            </trans-unit>
             <trans-unit id="401">
                 <source>label.true</source>
-                <target>True</target>
+                <target>Sim</target>
             </trans-unit>
             <trans-unit id="402">
                 <source>label.false</source>
-                <target>False</target>
+                <target>Não</target>
             </trans-unit>
             <trans-unit id="500">
                 <source>action.history</source>
@@ -267,6 +259,30 @@
             <trans-unit id="516">
                 <source>detail.catchUp.help</source>
                 <target>Executar uma vez o quanto antes após execuções perdidas porque o agendador estava parado ou o comando ainda estava em execução. Desmarcado: são ignoradas, o comando é executado no próximo agendamento.</target>
+            </trans-unit>
+            <trans-unit id="517">
+                <source>action.enable</source>
+                <target>Habilitar tarefa</target>
+            </trans-unit>
+            <trans-unit id="518">
+                <source>list.status.enabled</source>
+                <target>A tarefa está habilitada</target>
+            </trans-unit>
+            <trans-unit id="519">
+                <source>list.status.disabled</source>
+                <target>A tarefa está desabilitada</target>
+            </trans-unit>
+            <trans-unit id="520">
+                <source>detail.namespace</source>
+                <target>Namespace</target>
+            </trans-unit>
+            <trans-unit id="521">
+                <source>detail.nextRun</source>
+                <target>Próxima execução</target>
+            </trans-unit>
+            <trans-unit id="522">
+                <source>detail.logFile.help</source>
+                <target>Salvo no diretório de logs do agendador; ".log" é adicionado se estiver faltando.</target>
             </trans-unit>
         </body>
     </file>

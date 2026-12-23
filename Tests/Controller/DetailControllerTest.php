@@ -441,4 +441,23 @@ class DetailControllerTest extends WebTestCase
         self::entityManager()->clear();
         $this->assertNull(self::findCommand(1)->getTimeout());
     }
+
+    /**
+     * The violations of the bundle constraints are translated (validators.*.xlf).
+     */
+    public function testValidationMessagesAreTranslated(): void
+    {
+        $this->databaseTool->loadFixtures([]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit', server: ['HTTP_ACCEPT_LANGUAGE' => 'de']);
+        $form = $crawler->selectButton('Speichern')->form();
+        $form->setValues([
+            'command_scheduler_detail[name]' => 'invalid-de',
+            'command_scheduler_detail[command]' => 'about',
+            'command_scheduler_detail[cronExpression]' => 'not a cron',
+        ]);
+        $crawler = $this->client->submit($form, serverParameters: ['HTTP_ACCEPT_LANGUAGE' => 'de']);
+
+        $this->assertStringContainsString('Der Wert "not a cron" ist kein gültiger Cron-Ausdruck.', $crawler->text());
+    }
 }

@@ -26,7 +26,7 @@
             <tr>
                 <th data-searchable="false" data-orderable="false">&nbsp;</th>
                 <th data-searchable="true" data-orderable="true">{{ "detail.name"|trans }}</th>
-                <th data-visible="false" data-searchable="true" data-orderable="true">{{ "detail.command"|trans }}</th>
+                <th data-visible="false" data-searchable="true" data-orderable="true">{{ "detail.namespace"|trans }}</th>
                 <th data-searchable="true" data-orderable="true">{{ "detail.command"|trans }}</th>
                 <th data-searchable="true" data-orderable="true">{{ "detail.tags"|trans }}</th>
                 <th data-searchable="false" data-orderable="false">{{ "detail.cronExpression"|trans }}</th>
@@ -50,18 +50,18 @@
                         <input type="hidden" name="_token" value="{{ csrfToken }}">
                         <button type="submit" class="btn btn-link p-0 border-0 align-baseline">
                         {% if command.disabled == true %}
-                            <i class="bi bi-power text-danger" title="Activate command"></i>
+                            <i class="bi bi-power text-danger" title="{{ "action.enable"|trans }}"></i>
                         {% else %}
-                            <i class="bi bi-power text-success" title="Deactivate command"></i>
+                            <i class="bi bi-power text-success" title="{{ "action.disable"|trans }}"></i>
                         {% endif %}
                         </button>
                     </form>
                 </td>
                 <td data-search="{{ command.name }}" data-order="{{ command.name }}">
                     <span {% if command.disabled == false %}
-                            class="badge bg-success dukecity-badge" title="Command is active"
+                            class="badge bg-success dukecity-badge" title="{{ "list.status.enabled"|trans }}"
                             {% else %}
-                            class="badge bg-danger dukecity-badge" title="Command is disabled"
+                            class="badge bg-danger dukecity-badge" title="{{ "list.status.disabled"|trans }}"
                             {% endif %}>
                     {{ command.name }}
                     </span>
@@ -85,7 +85,7 @@
                     {{ command.logFile }}
                 </td>
                 <td>
-                    <span class="dukecity-badge badge bg-{% if command.lastReturnCode == 0 %}success{% else %}danger{% endif %}" title="Last Return Code: {{ command.lastReturnCode }}">
+                    <span class="dukecity-badge badge bg-{% if command.lastReturnCode == 0 %}success{% else %}danger{% endif %}" title="{{ "detail.lastReturnCode"|trans }}: {{ command.lastReturnCode }}">
                     {{ command.lastExecution is empty ? "" : command.lastExecution|date( "dateFormat"|trans ) }}
                     </span>
                 </td>
@@ -101,7 +101,7 @@
                     {{ command.priority }}
                 </td>
                 <td class="text-right">
-                    {{ command.locked }}
+                    {{ (command.locked ? "label.true" : "label.false")|trans }}
                 </td>
                 <td class="text-right">
                     {{ command.notes }}

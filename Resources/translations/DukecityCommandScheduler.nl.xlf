@@ -6,12 +6,12 @@
             <!-- Bundle -->
             <trans-unit id="1">
                 <source>name</source>
-                <target>Symfony's planner</target>
+                <target>Symfony-planner</target>
             </trans-unit>
 
             <trans-unit id="2">
                 <source>dateFormat</source>
-                <target>Y-m-d H:i</target>
+                <target>d-m-Y H:i</target>
             </trans-unit>
 
             <trans-unit id="3">
@@ -51,7 +51,7 @@
             </trans-unit>
             <trans-unit id="105">
                 <source>confirm.execute</source>
-                <target>Een executie forceren voor deze taak?</target>
+                <target>Een uitvoering van deze taak forceren?</target>
             </trans-unit>
             <trans-unit id="106">
                 <source>action.unlock</source>
@@ -59,11 +59,7 @@
             </trans-unit>
             <trans-unit id="107">
                 <source>confirm.unlock</source>
-                <target>De taak kan aan de gang zijn. Weet u zeker dat u het wilt ontgrendelen?</target>
-            </trans-unit>
-            <trans-unit id="108">
-                <source>action.search</source>
-                <target>Zoeken</target>
+                <target>De taak wordt mogelijk uitgevoerd. Weet u zeker dat u de taak wilt ontgrendelen?</target>
             </trans-unit>
             <trans-unit id="109">
                 <source>action.list</source>
@@ -75,11 +71,11 @@
             </trans-unit>
             <trans-unit id="111">
                 <source>confirm.disable</source>
-                <target>Mogelijk wordt de taak uitgevoerd. Weet u zeker dat u dit wilt uitschakelen?</target>
+                <target>De taak wordt mogelijk uitgevoerd. Weet u zeker dat u de taak wilt uitschakelen?</target>
             </trans-unit>
             <trans-unit id="112">
                 <source>action.disable</source>
-                <target>Schakel taak uit</target>
+                <target>Taak uitschakelen</target>
             </trans-unit>
 
             <!-- Detail  -->
@@ -113,7 +109,7 @@
             </trans-unit>
             <trans-unit id="208">
                 <source>detail.executeImmediately</source>
-                <target>Voer nu uit</target>
+                <target>Nu uitvoeren</target>
             </trans-unit>
             <trans-unit id="209">
                 <source>detail.disabled</source>
@@ -125,11 +121,11 @@
             </trans-unit>
             <trans-unit id="211">
                 <source>detail.lastExecution</source>
-                <target>Laatste reeks</target>
+                <target>Laatste uitvoering</target>
             </trans-unit>
             <trans-unit id="212">
                 <source>detail.lastReturnCode</source>
-                <target>Laatste retournummer</target>
+                <target>Laatste returncode</target>
             </trans-unit>
             <trans-unit id="213">
                 <source>detail.actions</source>
@@ -141,19 +137,19 @@
             </trans-unit>
             <trans-unit id="216">
                 <source>detail.pingBackUrl</source>
-                <target>PingBackUrl</target>
+                <target>Ping-back-URL (geslaagd)</target>
             </trans-unit>
             <trans-unit id="217">
                  <source>detail.pingBackFailedUrl</source>
-                 <target>PingBackFailedUrl</target>
+                 <target>Ping-back-URL (mislukt)</target>
             </trans-unit>
             <trans-unit id="218">
                  <source>detail.notes</source>
-                 <target>notes</target>
+                 <target>Notities</target>
             </trans-unit>
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
-                  <target>Dit is een van de weinige problemen die de Cronjob heeft veroorzaakt</target>
+                  <target>Voer de taak één keer uit om te controleren of de cronjob correct werkt</target>
             </trans-unit>
             <trans-unit id="222">
                  <source>detail.tags</source>
@@ -187,17 +183,13 @@
             </trans-unit>
 
             <!-- admin label -->
-            <trans-unit id="400">
-                <source>label.null</source>
-                <target>Niet van kracht</target>
-            </trans-unit>
             <trans-unit id="401">
                 <source>label.true</source>
-                <target>Juist</target>
+                <target>Ja</target>
             </trans-unit>
             <trans-unit id="402">
                 <source>label.false</source>
-                <target>Onjuist</target>
+                <target>Nee</target>
             </trans-unit>
             <trans-unit id="500">
                 <source>action.history</source>
@@ -266,6 +258,30 @@
             <trans-unit id="516">
                 <source>detail.catchUp.help</source>
                 <target>Na uitvoeringen die gemist zijn omdat de scheduler niet draaide of het commando nog liep, zo snel mogelijk één keer uitvoeren. Uitgevinkt: overslaan, het commando draait op het volgende geplande tijdstip.</target>
+            </trans-unit>
+            <trans-unit id="517">
+                <source>action.enable</source>
+                <target>Taak inschakelen</target>
+            </trans-unit>
+            <trans-unit id="518">
+                <source>list.status.enabled</source>
+                <target>Taak is ingeschakeld</target>
+            </trans-unit>
+            <trans-unit id="519">
+                <source>list.status.disabled</source>
+                <target>Taak is uitgeschakeld</target>
+            </trans-unit>
+            <trans-unit id="520">
+                <source>detail.namespace</source>
+                <target>Namespace</target>
+            </trans-unit>
+            <trans-unit id="521">
+                <source>detail.nextRun</source>
+                <target>Volgende uitvoering</target>
+            </trans-unit>
+            <trans-unit id="522">
+                <source>detail.logFile.help</source>
+                <target>Wordt opgeslagen in de logmap van de scheduler, ".log" wordt toegevoegd als het ontbreekt.</target>
             </trans-unit>
         </body>
     </file>

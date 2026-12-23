@@ -1,5 +1,6 @@
 ### New in Version 7:
 
+- Translations: the validation messages of the bundle constraints are translated (the unused key `commandScheduler.validation.cron` was removed); missing and wrong translations fixed (nl, es, pt-br, de, fr); the remaining English texts of the list (titles, "Locked" column) and the log file help are translated; a test keeps the files complete
 - Fix: unknown ids larger than the INTEGER column (e.g. `/command-scheduler/detail/edit/2147483648`) return 404 instead of a database error on PostgreSQL
 - Fix: the migrations of the bundle are not transactional on MySQL (implicit commit of DDL, deprecated by doctrine/migrations)
 - Dev: CI runs the tests against MySQL 8.4 and PostgreSQL 17 as well (`TEST_DATABASE_URL`)
