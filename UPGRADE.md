@@ -198,23 +198,29 @@ the next run is the first cron match after the last execution or, if the command
 - `getNextRunDate()` (list, `/command-scheduler/api/list` `DH_NEXT_EXECUTION`, `scheduler:list`, `scheduler:monitor`)
   returns the current time for overdue commands (a missed run is caught up on the next `scheduler:execute`)
   instead of the next cron match after now.
-- `ScheduledCommandStore` has an optional last argument `?Psr\Clock\ClockInterface $clock`
+- `DueCommands`, `SchedulerMonitor` and `ScheduledCommandLocker` take an optional `Psr\Clock\ClockInterface`
   (the bundle wires the `clock` service).
 
 ## `ScheduledCommandStore` replaces `ScheduledCommandQueryService` and `ScheduledCommandRepository` (BC break)
 
 `Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore` reads and writes scheduled commands with the configured
-entity class and entity manager: the methods of the former `ScheduledCommandQueryService` plus `find()`,
-`findByName()`, `findAll()`, `save()`, `remove()`, `flush()` and `clear()`. Inject `ScheduledCommandStore` instead of:
+entity class and entity manager: `find()`, `findByName()`, `findAll()` (enabled first, then by priority),
+`findEnabledCommand()`, `findLockedCommand()`, `findFailedCommand()`, `findForUpdate()`, `save()`, `remove()`,
+`flush()` and `clear()`. It only stores; the rules live elsewhere:
 
-- `ScheduledCommandQueryService` (removed, same method names).
-- `Repository\ScheduledCommandRepository` (removed): the bundle entity uses Doctrine's default repository.
-  `findEnabledCommand()`, `findLockedCommand()`, `findFailedCommand()`, `findCommandsToExecute()`,
-  `findFailedAndTimeoutCommands()`, `getNotLockedCommand()` and the ordered `findAll()` are on the store;
-  `findAllSortedByNextRuntime()` has no replacement (sort by `getNextRunDate()`).
+| Former method (`ScheduledCommandQueryService` / repository) | Now |
+|---|---|
+| `findEnabledCommand()`, `findLockedCommand()`, `findFailedCommand()` | `ScheduledCommandStore`, same names |
+| `findCommandsToExecute()` | `DueCommands::find()` |
+| `findFailedAndTimeoutCommands($lockTimeout)` | `SchedulerMonitor::check()` (also reports invalid schedules) |
+| `getNotLockedCommand()` | `ScheduledCommandLocker::acquire()` (uses `ScheduledCommandStore::findForUpdate()`) |
+| `findAllSortedByNextRuntime()` | no replacement (sort by `getNextRunDate()`) |
 
-Locking moved to `ScheduledCommandLocker` (`acquire()`, `release()`, `unlock()`); the lock timeout rule is
-`Schedule\LockTimeout::isExpired()`.
+- `ScheduledCommandQueryService` and `Repository\ScheduledCommandRepository` were removed: the bundle entity uses
+  Doctrine's default repository.
+- Locking moved to `ScheduledCommandLocker` (`acquire()`, `release()`, `unlock()`); the lock timeout rule is
+  `Schedule\LockTimeout::isExpired()`, the due rule `Schedule\CronSchedule::isDue()`.
+- `ExecuteCommand::__construct(CommandSchedulerExecution, DueCommands, string $env)` (was `ScheduledCommandStore`).
 
 ## Scheduled commands are validated on every write path
 
@@ -505,7 +511,7 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   - `ListController::__construct(ScheduledCommandStore, ScheduledCommandLocker, TranslatorInterface)`
   - `DetailController::__construct(ScheduledCommandStore, ScheduledCommandFactory, ScheduledCommandManager, TranslatorInterface)`
   - `ApiController::__construct(ScheduledCommandStore, CommandParser, LoggerInterface, int|false $lockTimeout = false, bool $monitorDetails = false)`
-- `MonitorCommand`, `UnlockCommand` and `ScheduledCommandStore::findFailedAndTimeoutCommands()`
+- `MonitorCommand`, `UnlockCommand` and `SchedulerMonitor`
   take `int|false` as lock timeout (`false`: no timeout).
 - `ScheduledCommandType`: `$scheduledCommandClass` is required.
 - `DependencyInjection\Compiler\ScheduledCommandMappingPass` was removed: the bundle registers its entity mapping only

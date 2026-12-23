@@ -11,6 +11,7 @@ use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 class SchedulerMonitorTest extends KernelTestCase
@@ -20,7 +21,6 @@ class SchedulerMonitorTest extends KernelTestCase
     private EntityManagerInterface $em;
     private ScheduledCommandStore $store;
 
-    /** @var list<object> */
     /** @var list<object> */
     private array $events = [];
     private EventDispatcher $dispatcher;
@@ -113,5 +113,24 @@ class SchedulerMonitorTest extends KernelTestCase
         $report = new SchedulerMonitor($this->store, $this->dispatcher)->check();
 
         $this->assertEqualsCanonicalizing([1, 4], array_map(static fn ($command) => $command->getId(), $report->failedCommands));
+    }
+
+    /**
+     * The lock timeout and the time of the report come from the clock.
+     */
+    public function testLockTimeoutUsesTheClock(): void
+    {
+        self::findCommand(2, $this->em)->setLastExecution(new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $this->em->flush();
+
+        $clock = new MockClock('2026-01-01 10:04:59');
+        $monitor = new SchedulerMonitor($this->store, $this->dispatcher, 300, $clock);
+
+        $report = $monitor->check();
+        $this->assertSame([4], array_map(static fn ($command) => $command->getId(), $report->failedCommands), 'locked for less than 300 s');
+        $this->assertEquals($clock->now(), $report->checkedAt);
+
+        $clock->sleep(2);
+        $this->assertEqualsCanonicalizing([2, 4], array_map(static fn ($command) => $command->getId(), $monitor->check()->failedCommands));
     }
 }

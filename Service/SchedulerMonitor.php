@@ -2,9 +2,14 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
+use Dukecity\CommandSchedulerBundle\Schedule\LockTimeout;
+use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * The health check of the scheduled commands, shared by scheduler:monitor and the /monitor endpoint.
@@ -18,6 +23,7 @@ final class SchedulerMonitor
         private readonly ScheduledCommandStore $store,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly int|false $lockTimeout = false,
+        private readonly ClockInterface $clock = new NativeClock(),
     ) {
     }
 
@@ -26,13 +32,48 @@ final class SchedulerMonitor
      */
     public function check(): MonitorReport
     {
+        $now = $this->clock->now();
+
         $commands = [];
-        foreach ([...$this->store->findFailedAndTimeoutCommands($this->lockTimeout), ...$this->store->findInvalidScheduleCommands()] as $command) {
+        foreach ([...$this->store->findFailedCommand(), ...$this->timedOut($now), ...$this->invalidSchedules()] as $command) {
             // a command can be both failed and invalid: report it once
             $commands[spl_object_id($command)] = $command;
         }
 
-        return new MonitorReport(array_values($commands), $this->store->now());
+        return new MonitorReport(array_values($commands), $now);
+    }
+
+    /**
+     * Locked (running or crashed) commands whose lock is older than "lock_timeout" (see LockTimeout).
+     *
+     * @return list<ScheduledCommandInterface>
+     */
+    private function timedOut(\DateTimeImmutable $now): array
+    {
+        if (false === $this->lockTimeout) {
+            return [];
+        }
+
+        $lockTimeout = $this->lockTimeout;
+
+        return array_values(array_filter(
+            $this->store->findLockedCommand(),
+            static fn (ScheduledCommandInterface $command): bool => LockTimeout::isExpired($command, $lockTimeout, $now)
+        ));
+    }
+
+    /**
+     * Enabled commands whose cron expression is invalid or never matches a date (see CronSchedule::isValid()):
+     * scheduler:execute skips them, they would never run.
+     *
+     * @return list<ScheduledCommandInterface>
+     */
+    private function invalidSchedules(): array
+    {
+        return array_values(array_filter(
+            $this->store->findAll(false),
+            static fn (ScheduledCommandInterface $command): bool => !CronSchedule::isValid($command->getCronExpression())
+        ));
     }
 
     /**
