@@ -4,3 +4,4 @@
 /Tests export-ignore
 /.php-cs-fixer.dist.php export-ignore
 /phpunit.xml.dist export-ignore
+/bin export-ignore

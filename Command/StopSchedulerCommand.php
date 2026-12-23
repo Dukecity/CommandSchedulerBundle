@@ -64,6 +64,14 @@ HELP
             return Command::SUCCESS;
         }
 
+        if (!$this->isPidFileLocked($pidFile)) {
+            // crash, kill -9, reboot: the PID may belong to an unrelated process by now, never signal it
+            unlink($pidFile);
+            $output->writeln(sprintf('<comment>%s</comment>', 'Command scheduler is not running, stale PID file removed.'));
+
+            return Command::SUCCESS;
+        }
+
         if (!posix_kill($pid, SIGINT)) {
             if (!unlink($pidFile)) {
                 throw new \RuntimeException('Unable to stop scheduler.');

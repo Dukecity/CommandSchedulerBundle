@@ -323,6 +323,28 @@ Every route now names its HTTP methods; other methods get `405 Method Not Allowe
 Before, the list, the monitor and API v1 answered any method. If a health check or script calls
 `/command-scheduler/monitor` or the API with `POST`, switch it to `GET`.
 
+## GUI assets: no jQuery and select2 (BC break for template overrides)
+
+The GUI no longer ships jQuery 3.7.1, select2, Popper and the unused Bootstrap files (grid, reboot, unminified CSS,
+source maps). The command select of the edit form gets its search field from `js/command-select.js`
+(`<select data-command-filter>`). Bootstrap is updated to 5.3.9, Bootstrap Icons to 1.13.2. Run
+`assets:install` again.
+
+If you override the bundle templates and use `$`, `jQuery` or `.select2()` in them, load jQuery yourself or switch to
+plain JavaScript. The layout has a new block `javascript_files` for script tags.
+
+## GUI without inline JavaScript and styles (Content-Security-Policy)
+
+The templates no longer contain inline scripts, `onsubmit` handlers or `style` attributes, so the GUI works with a
+Content-Security-Policy without `'unsafe-inline'` (see the README). The list page script moved to `js/list.js`, the
+confirm dialogs of the list actions are `data-confirm` attributes handled by `js/confirm.js` (loaded by the layout),
+the inline styles became classes in `css/custom.css`. Run `assets:install` again.
+
+Template overrides: the `javascript` block of the layout still works but is rendered as an inline script, which
+needs `'unsafe-inline'` or a nonce; put your code in a file and load it in the `javascript_files` block instead.
+An override of `List/index.html.twig` that kept the old `onsubmit="return confirm(...)"` attributes keeps working
+only with `'unsafe-inline'`; use `data-confirm="..."`.
+
 ## API v2, API v1 deprecated
 
 New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. The v1 endpoints keep
@@ -407,6 +429,34 @@ it). To rename a command, create a new one and remove the old one, or change it 
 
 Only `%s` (1st: hostname, 2nd: date) and `%%` are replaced, any other `%` is kept as it is. Previously the subject
 went through `sprintf()`, and e.g. `Cron 100%` made `scheduler:monitor` fail.
+
+## PID file lock of `scheduler:start`
+
+The forked scheduler holds an exclusive lock (`flock`) on its PID file. `scheduler:start` and `scheduler:stop` treat a
+PID file without lock as stale: start replaces it, stop removes it without sending a signal.
+
+A scheduler started with an older version holds no lock, so a new `scheduler:start` would not see it and start a
+second one. **Restart the scheduler when you upgrade**: `scheduler:stop` (it removes the file, the old scheduler
+notices within a second and stops), then `scheduler:start`. The PID file must be on a file system that supports
+`flock` (local disk, not NFS).
+
+## Edit form: changes made meanwhile are not overwritten
+
+The edit form of an existing command has a hidden field `fingerprint` (a hash of the edited values). If somebody else
+changed one of them while the form was open, saving shows an error instead of overwriting the change. Forms opened
+before the upgrade must be reloaded once. Custom templates for the form must render the form errors
+(`form_errors(form)`) to show the message.
+
+## "Execute immediately"
+
+- The list refuses "Execute" for a disabled command (the button is hidden); `scheduler:execute-immediately` already
+  skipped them.
+- The flag is reset when a run starts (`ScheduledCommandLocker::tryAcquire()`), not when it ends (`release()` no
+  longer touches it): a request made during the run runs the command once more.
+
+## API v2: `invalid_schedule`
+
+Commands have a new boolean field `invalid_schedule`.
 
 ## `/command-scheduler/detail/edit/{id}`
 

@@ -151,6 +151,28 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * A disabled command is not run: the flag would stay and run it as soon as somebody enables it.
+     */
+    public function testExecuteOfADisabledCommandIsRefused(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        // fixture 3 is disabled: no execute button
+        $crawler = $this->client->request('GET', '/command-scheduler/list');
+        $this->assertCount(0, $crawler->filter('form[action="/command-scheduler/action/execute/3"]'));
+        $this->assertCount(1, $crawler->filter('form[action="/command-scheduler/action/execute/1"]'));
+
+        // a crafted request (or a page opened before the command was disabled)
+        $token = $crawler->filter('form[action="/command-scheduler/action/execute/1"] input[name="_token"]')->attr('value');
+        $this->client->request('POST', '/command-scheduler/action/execute/3', ['_token' => $token]);
+
+        $this->assertStringContainsString('Command &quot;CommandTestThree&quot; is disabled', (string) $this->client->getResponse()->getContent());
+        $em = self::entityManager();
+        $em->clear();
+        $this->assertFalse(self::findCommand(3, $em)->isExecuteImmediately());
+    }
+
+    /**
      * Test unlock button on list.
      */
     public function testUnlock(): void
@@ -280,8 +302,8 @@ class ListControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', '/command-scheduler/list');
 
         $forms = $crawler->filter('form[action^="/command-scheduler/action/"]');
-        // 5 commands x (toggle, remove, execute) + unlock for the locked command 2
-        $this->assertCount(16, $forms);
+        // 5 commands x (toggle, remove, execute) - execute of the disabled command 3 + unlock for the locked command 2
+        $this->assertCount(15, $forms);
 
         $tokens = [];
         $forms->each(function (Crawler $form) use (&$tokens): void {
@@ -299,23 +321,16 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
-     * The confirm dialogs show the confirmation questions (not the button labels).
+     * The confirm dialogs (js/confirm.js) show the confirmation questions (not the button labels).
      */
     public function testConfirmDialogs(): void
     {
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
         $crawler = $this->client->request('GET', '/command-scheduler/list');
 
-        // the message shown by confirm(): decode the JS string literal (Twig's js escaping uses \uXXXX)
-        $message = static function (string $action, int $id) use ($crawler): ?string {
-            $onsubmit = $crawler->filter(sprintf('form[action="/command-scheduler/action/%s/%d"]', $action, $id))->attr('onsubmit');
-            if (null === $onsubmit) {
-                return null;
-            }
-            self::assertSame(1, preg_match("/^return confirm\\('([^']*)'\\)$/", $onsubmit, $m), $onsubmit);
-
-            return self::asString(json_decode('"'.$m[1].'"', false, 512, JSON_THROW_ON_ERROR));
-        };
+        $message = static fn (string $action, int $id): ?string => $crawler
+            ->filter(sprintf('form[action="/command-scheduler/action/%s/%d"]', $action, $id))
+            ->attr('data-confirm');
 
         $this->assertSame('Permanently delete this task ?', $message('remove', 1));
         $this->assertSame('Force an execution for this task ?', $message('execute', 1));
@@ -326,18 +341,52 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
-     * Translations containing quotes must not break the inline JavaScript of the confirm dialogs.
+     * Translations containing quotes end up unchanged in the confirm question (an attribute, no JavaScript string).
      */
-    public function testConfirmDialogsAreJavaScriptEscaped(): void
+    public function testConfirmDialogsKeepQuotes(): void
     {
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
         // French: "Le traitement est peut-être en cours d'exécution. ..."
         $crawler = $this->client->request('GET', '/command-scheduler/list', [], [], ['HTTP_ACCEPT_LANGUAGE' => 'fr']);
 
-        $onsubmit = (string) $crawler->filter('form[action="/command-scheduler/action/unlock/2"]')->attr('onsubmit');
+        $confirm = (string) $crawler->filter('form[action="/command-scheduler/action/unlock/2"]')->attr('data-confirm');
 
-        $this->assertMatchesRegularExpression("/^return confirm\\('[^']*'\\)$/", $onsubmit, 'exactly one JS string literal');
-        $this->assertStringContainsString('d\\u0027ex', $onsubmit, 'apostrophe is escaped');
+        $this->assertStringContainsString("en cours d'exécution", $confirm);
+        $this->assertStringContainsString('d&#039;exécution', (string) $this->client->getResponse()->getContent(), 'apostrophe is HTML escaped');
+    }
+
+    /**
+     * No inline script, event handler or style attribute: the GUI works with a Content-Security-Policy without
+     * 'unsafe-inline' for script-src and style-src.
+     */
+    #[DataProvider('guiPages')]
+    public function testPagesWorkWithoutUnsafeInline(string $uri): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        self::service(CommandSchedulerExecution::class)->execute(self::findCommand(1, $this->em), 'test');
+
+        $crawler = $this->client->request('GET', $uri);
+
+        $this->assertResponseIsSuccessful();
+        $this->assertGreaterThan(0, $crawler->filter('script[src]')->count());
+        $this->assertCount(0, $crawler->filter('script:not([src])'), 'inline script');
+        $this->assertCount(0, $crawler->filter('style'), 'inline style element');
+        $this->assertCount(0, $crawler->filter('[style]'), 'style attribute');
+        $document = $crawler->getNode(0)?->ownerDocument;
+        $this->assertInstanceOf(\DOMDocument::class, $document);
+        $this->assertCount(0, new \DOMXPath($document)->query('//@*[starts-with(name(), "on")]') ?: [], 'event handler attribute');
+        $this->assertStringNotContainsString('javascript:', (string) $this->client->getResponse()->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function guiPages(): iterable
+    {
+        yield 'list' => ['/command-scheduler/list'];
+        yield 'new' => ['/command-scheduler/detail/edit'];
+        yield 'edit' => ['/command-scheduler/detail/edit/1'];
+        yield 'history' => ['/command-scheduler/history/1'];
     }
 
     public function testHistoryPage(): void

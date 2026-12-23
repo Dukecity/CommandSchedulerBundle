@@ -74,6 +74,17 @@ php bin/console doctrine:schema:update --force
 php bin/console assets:install --symlink --relative public
 ```
 
+The GUI uses Bootstrap, Bootstrap Icons and DataTables (no jQuery), shipped in `Resources/public`. Their versions,
+licenses and sources are listed in `Resources/vendor-assets.json`; `php bin/update-vendor-assets.php` (in a clone of
+the repository) downloads them again after a version change, `--check` compares the files with the manifest.
+
+The GUI has no inline scripts, event handlers or style attributes and loads everything from your host, so it works
+with a strict Content-Security-Policy, e.g. for `/command-scheduler` (Bootstrap uses `data:` images for form controls):
+
+```
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'
+```
+
 #### Secure your route
 The bundle has no access control of its own: everybody who reaches `/command-scheduler` can schedule and run
 console commands. Add this line to your security config (`access_control`).

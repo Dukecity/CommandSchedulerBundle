@@ -137,8 +137,61 @@ class StartStopSchedulerCommandTest extends AbstractCommandTestCase
 
         $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
 
-        $this->assertStringContainsString('Unable to kill command scheduler process.', $output);
+        $this->assertStringContainsString('stale PID file removed', $output);
         $this->assertFileDoesNotExist($this->pidFile);
+    }
+
+    /**
+     * After a crash, kill -9, reboot or container restart the PID of the stale file can belong to an unrelated
+     * process of the same user: scheduler:stop must not send it a signal.
+     */
+    public function testStopNeverSignalsTheProcessOfAStalePidFile(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        $unrelated = new Process(['sleep', '30']);
+        $unrelated->start();
+
+        try {
+            file_put_contents($this->pidFile, (string) $unrelated->getPid());
+
+            $output = $this->executeCommand(StopSchedulerCommand::class)->getDisplay();
+
+            $this->assertStringContainsString('Command scheduler is not running, stale PID file removed.', $output);
+            $this->assertFileDoesNotExist($this->pidFile);
+            usleep(200_000);
+            $this->assertTrue($unrelated->isRunning(), 'The unrelated process got a signal.');
+        } finally {
+            $unrelated->stop(0);
+        }
+    }
+
+    /**
+     * A stale PID file whose PID belongs to a running, unrelated process must not block scheduler:start.
+     */
+    public function testStartReplacesAStalePidFile(): void
+    {
+        if (!extension_loaded('pcntl')) {
+            self::markTestSkipped('The pcntl extension is required.');
+        }
+
+        $this->loadScheduledCommandFixtures();
+
+        // the PHPUnit process is alive, but holds no lock on the file
+        file_put_contents($this->pidFile, (string) getmypid());
+
+        $start = $this->createConsoleProcess('scheduler:start');
+        $start->mustRun();
+
+        $this->assertStringStartsWith('Command scheduler started in non-blocking mode...', $start->getOutput());
+        $pid = (int) file_get_contents($this->pidFile);
+        $this->assertNotSame(getmypid(), $pid);
+        $this->assertTrue(posix_kill($pid, 0), 'Scheduler process is not running.');
+
+        // the new scheduler holds the lock: it is stopped with a signal
+        $this->assertStringStartsWith('Command scheduler is stopped.', $this->executeCommand(StopSchedulerCommand::class)->getDisplay());
     }
 
     public function testPidFileIsNotInTheTempDirByDefault(): void
@@ -207,8 +260,11 @@ class StartStopSchedulerCommandTest extends AbstractCommandTestCase
             self::markTestSkipped('The pcntl extension is required.');
         }
 
-        // the PHPUnit process itself is "the running scheduler"
+        // the PHPUnit process itself is "the running scheduler": it holds the lock of the PID file
         file_put_contents($this->pidFile, (string) getmypid());
+        $lock = fopen($this->pidFile, 'r+');
+        $this->assertIsResource($lock);
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
 
         try {
             $start = $this->createConsoleProcess('scheduler:start');
@@ -218,6 +274,7 @@ class StartStopSchedulerCommandTest extends AbstractCommandTestCase
             $this->assertStringContainsString('already running', $start->getErrorOutput().$start->getOutput());
             $this->assertSame((string) getmypid(), file_get_contents($this->pidFile));
         } finally {
+            fclose($lock);
             unlink($this->pidFile);
         }
     }

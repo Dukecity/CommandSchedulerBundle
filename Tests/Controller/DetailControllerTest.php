@@ -35,6 +35,23 @@ class DetailControllerTest extends WebTestCase
     }
 
     /**
+     * The command select gets a search field from command-select.js (no jQuery / select2).
+     */
+    public function testCommandSelectIsFilterable(): void
+    {
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit');
+
+        $select = $crawler->filter('select#command_scheduler_detail_command');
+        $this->assertSame('', $select->attr('data-command-filter'));
+        $this->assertSame('Filter commands', $select->attr('data-filter-placeholder'));
+        $this->assertGreaterThan(0, $select->filter('optgroup')->count());
+
+        $scripts = $crawler->filter('script[src]')->each(static fn ($script): string => (string) $script->attr('src'));
+        $this->assertContains('/bundles/dukecitycommandscheduler/js/command-select.js', $scripts);
+        $this->assertStringNotContainsString('jquery', strtolower(implode(' ', $scripts)));
+    }
+
+    /**
      * Test "Create a new command" button.
      */
     public function testInitNewScheduledCommand(): void
@@ -95,6 +112,9 @@ class DetailControllerTest extends WebTestCase
         // the CSRF token is random, only check that it is present
         $this->assertNotEmpty($values['command_scheduler_detail[_token]'] ?? null);
         unset($values['command_scheduler_detail[_token]']);
+        // detects changes by others, see testChangesMadeWhileTheFormWasOpenAreNotOverwritten()
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $values['command_scheduler_detail[fingerprint]'] ?? '');
+        unset($values['command_scheduler_detail[fingerprint]']);
 
         $this->assertEquals($fixtureSet, $values);
     }
@@ -215,6 +235,48 @@ class DetailControllerTest extends WebTestCase
         $this->assertNotNull($command);
         $this->assertSame('* * * * *', $command->getCronExpression());
         $this->assertSame('--help --quiet', $command->getArguments());
+    }
+
+    /**
+     * The form was opened, then somebody else disabled the command (list, scheduler:disable): saving the stale form
+     * must not enable it again.
+     */
+    public function testChangesMadeWhileTheFormWasOpenAreNotOverwritten(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $form = $crawler->selectButton('Save')->form();
+
+        self::entityManager()->getConnection()->executeStatement('UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = 1');
+
+        $form['command_scheduler_detail[notes]'] = 'edited';
+        $crawler = $this->client->submit($form);
+
+        $this->assertStringContainsString('changed by someone else', $crawler->filter('.alert-danger')->text());
+        $command = $this->getStoredCommand('CommandTestOne');
+        $this->assertNotNull($command);
+        $this->assertTrue($command->isDisabled(), 'the change of the other user is kept');
+        $this->assertNotSame('edited', $command->getNotes());
+    }
+
+    /**
+     * An execution changes the entity version (last execution, return code, lock), not the edited values: the form
+     * can still be saved.
+     */
+    public function testAnExecutionWhileTheFormWasOpenIsNoConflict(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $form = $crawler->selectButton('Save')->form();
+
+        self::entityManager()->getConnection()->executeStatement("UPDATE scheduled_command SET last_return_code = 0, last_execution = '2026-01-01 10:00:00', version = version + 2 WHERE id = 1");
+
+        $form['command_scheduler_detail[notes]'] = 'edited';
+        $this->client->submit($form);
+
+        $this->assertSame('edited', $this->getStoredCommand('CommandTestOne')?->getNotes());
     }
 
     /**

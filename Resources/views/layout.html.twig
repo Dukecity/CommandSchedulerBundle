@@ -7,7 +7,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Command Scheduler {% block title %}{% endblock title %}</title>
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('bundles/dukecitycommandscheduler/css/select2.min.css') }}" rel="stylesheet">
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/datatables.min.css') }}" rel="stylesheet">
     <link href="{{ asset('bundles/dukecitycommandscheduler/css/custom.css') }}" rel="stylesheet">
@@ -15,7 +14,7 @@
 <body id="dukecity">
 {% include '@DukecityCommandScheduler/Navbar/navbar.html.twig' %}
 <div class="">
-    <div class="container-fluid" style="margin-top:30px; max-width: 100%; margin-bottom: 50px;">
+    <div class="container-fluid dukecity-content">
         <div class="row">
             <div class="col-md-12">
 
@@ -39,14 +38,14 @@
     </div>
 </div><!-- /container -->
 
-<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/jquery-3.7.1.slim.min.js') }}"></script>
-<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/select2.min.js') }}"></script>
 <script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/datatables.min.js') }}"></script>
-
-<script type="text/javascript">
-
-    {% block javascript %}{% endblock javascript %}
-
-</script>
+<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/confirm.js') }}"></script>
+{% block javascript_files %}{% endblock javascript_files %}
+{#- The bundle's own templates have no inline script, so a Content-Security-Policy without 'unsafe-inline' works.
+    The block is only kept for template overrides; prefer a file in javascript_files. -#}
+{%- set inlineJavascript %}{% block javascript %}{% endblock javascript %}{% endset %}
+{% if inlineJavascript|trim is not empty %}
+<script type="text/javascript">{{ inlineJavascript }}</script>
+{% endif %}
 </body>
 </html>

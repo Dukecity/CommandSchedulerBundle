@@ -74,7 +74,7 @@ class ApiV2ControllerTest extends WebTestCase
         $one = $data[(int) array_search('CommandTestOne', array_column($data, 'name'), true)];
         $this->assertSame([
             'id', 'name', 'command', 'arguments', 'cron_expression', 'priority', 'enabled', 'locked',
-            'execute_immediately', 'last_execution', 'last_return_code', 'next_execution', 'log_file', 'tags', 'notes',
+            'execute_immediately', 'last_execution', 'last_return_code', 'next_execution', 'invalid_schedule', 'log_file', 'tags', 'notes',
         ], array_keys($one));
         $this->assertSame('debug:container', $one['command']);
         $this->assertSame('--help', $one['arguments']);
@@ -102,6 +102,21 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertSame(2, $data['id']);
         $this->assertSame('CommandTestTwo', $data['name']);
         $this->assertTrue($data['locked']);
+        $this->assertFalse($data['invalid_schedule']);
+    }
+
+    /**
+     * next_execution is null for disabled, locked and invalid commands alike: invalid_schedule tells them apart.
+     */
+    public function testInvalidSchedule(): void
+    {
+        self::findCommand(1, $this->em)->setCronExpression('0 0 30 2 *');
+        $this->em->flush();
+
+        $data = $this->get('/commands/1')['data'];
+
+        $this->assertTrue($data['invalid_schedule']);
+        $this->assertNull($data['next_execution']);
     }
 
     public function testUnknownCommand(): void

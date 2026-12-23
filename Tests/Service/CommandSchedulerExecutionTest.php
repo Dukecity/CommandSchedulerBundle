@@ -67,6 +67,24 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     }
 
     /**
+     * "Execute immediately" requested while the command runs (GUI, scheduler:execute-immediately) used to be reset
+     * when the run ended: the request was lost. It is kept and runs the command once more.
+     */
+    public function testExecuteImmediatelyRequestedDuringTheRunIsKept(): void
+    {
+        $connection = $this->em->getConnection();
+        $this->recorder->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+            $connection->executeStatement('UPDATE scheduled_command SET execute_immediately = 1, version = version + 1 WHERE id = 1');
+        });
+
+        $this->execute(1);
+
+        $command = $this->reload(1);
+        $this->assertTrue($command->isExecuteImmediately());
+        $this->assertFalse($command->isLocked());
+    }
+
+    /**
      * A command locked by another process must neither run nor be unlocked.
      */
     public function testLockedCommandIsSkippedAndKeepsItsLock(): void

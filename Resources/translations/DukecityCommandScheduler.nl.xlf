@@ -239,6 +239,18 @@
                 <source>detail.invalidSchedule</source>
                 <target>Ongeldig schema</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.changedMeanwhile</source>
+                <target>De geplande opdracht is door iemand anders gewijzigd terwijl u hem bewerkte; uw wijzigingen zijn niet opgeslagen. Laad de pagina opnieuw om de huidige waarden te zien.</target>
+            </trans-unit>
+            <trans-unit id="511">
+                <source>flash.executeDisabled</source>
+                <target>De opdracht "%name%" is uitgeschakeld, schakel hem in om hem uit te voeren.</target>
+            </trans-unit>
+            <trans-unit id="512">
+                <source>detail.command.filter</source>
+                <target>Commando's filteren</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
