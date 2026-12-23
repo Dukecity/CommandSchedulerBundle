@@ -84,6 +84,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 
 #### Fixes
 
+- Edit form: use the Bootstrap 5 form theme, so every field is styled (the ping back URLs and notes had no styling, the check boxes were misaligned) and validation errors are shown next to their field; the left card is titled "Settings"; Cancel and Save on one line; `float-end` instead of the Bootstrap 4 `float-right` on the list page
 - Return 404 instead of 500 for unknown scheduled command ids in list actions
 - Unknown ids larger than the INTEGER column (e.g. `/command-scheduler/detail/edit/2147483648`) return 404 instead of a database error on PostgreSQL
 - The migrations of the bundle are not transactional on MySQL (implicit commit of DDL, deprecated by doctrine/migrations)
