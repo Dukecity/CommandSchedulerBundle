@@ -21,8 +21,10 @@ class ExitCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $output->writeln('exiting with '.$input->getArgument('code'));
+        $code = $input->getArgument('code');
+        \assert(\is_string($code));
+        $output->writeln('exiting with '.$code);
 
-        exit((int) $input->getArgument('code'));
+        exit((int) $code);
     }
 }

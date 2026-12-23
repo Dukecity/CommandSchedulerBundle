@@ -17,8 +17,8 @@ use Symfony\Component\Yaml\Yaml;
 class DukecityCommandSchedulerExtensionTest extends TestCase
 {
     /**
-     * @param array $config
-     * @param array $expected
+     * @param array<string, array<string, mixed>> $config
+     * @param array<string, array<string, mixed>> $expected
      */
     #[DataProvider('provideConfiguration')]
     public function testConfiguration(string $rootNode, array $config, array $expected): void
@@ -30,14 +30,14 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $ext->load($config, $builder);
 
         foreach ($expected[$rootNode] as $key => $value) {
-            $this->assertEquals($value, $builder->getParameter($rootNode.'.'.$key));
+            $this->assertEquals($value, $builder->getParameter($rootNode.'.'.(string) $key));
         }
     }
 
     /**
      * Check if config files are correct.
      *
-     * @return array
+     * @return list<array{string, array<string, array<string, mixed>>, array<string, array<string, mixed>>}>
      */
     public static function provideConfiguration(): array
     {
@@ -45,8 +45,8 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
         $dir = __DIR__.'/configuration_set/';
 
-        $configFiles = glob($dir.'config_*.yml');
-        $resultFiles = glob($dir.'result_*.yml');
+        $configFiles = glob($dir.'config_*.yml') ?: [];
+        $resultFiles = glob($dir.'result_*.yml') ?: [];
 
         sort($configFiles);
         sort($resultFiles);
@@ -54,8 +54,10 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $tests = [];
 
         foreach ($configFiles as $k => $file) {
-            $config = Yaml::parse(file_get_contents($file));
-            $expected = Yaml::parse(file_get_contents($resultFiles[$k]));
+            /** @var array<string, array<string, mixed>> $config */
+            $config = Yaml::parseFile($file);
+            /** @var array<string, array<string, mixed>> $expected */
+            $expected = Yaml::parseFile($resultFiles[$k]);
             $tests[] = [$rootNode, $config, $expected];
         }
 
@@ -97,7 +99,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
     /**
      * @param list<array<string, mixed>> $configs
      *
-     * @return list<array<string, mixed>> the prepended doctrine_migrations configuration
+     * @return list<array<mixed>> the prepended doctrine_migrations configuration
      */
     private static function prependMigrations(array $configs, bool $migrationsBundle = true): array
     {
@@ -122,7 +124,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         }
         $extension->prepend($builder);
 
-        return $migrationsBundle ? $builder->getExtensionConfig('doctrine_migrations') : [];
+        return $migrationsBundle ? array_map(self::toArray(...), $builder->getExtensionConfig('doctrine_migrations')) : [];
     }
 
     public function testMigrationsAreNotRegisteredByDefault(): void
@@ -132,7 +134,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
 
     public function testMigrationsAreRegistered(): void
     {
-        $paths = self::prependMigrations([['register_migrations' => true]])[0]['migrations_paths'];
+        $paths = self::toArray(self::prependMigrations([['register_migrations' => true]])[0]['migrations_paths']);
 
         $this->assertSame([DukecityCommandSchedulerExtension::MIGRATIONS_NAMESPACE], array_keys($paths));
         $this->assertDirectoryExists($paths[DukecityCommandSchedulerExtension::MIGRATIONS_NAMESPACE]);
@@ -144,7 +146,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
     #[DataProvider('provideHistoryConfig')]
     public function testHistoryMigrationsOnlyWithExecutionHistory(mixed $historyConfig, bool $expected): void
     {
-        $paths = self::prependMigrations([['register_migrations' => true], ['execution_history' => $historyConfig]])[0]['migrations_paths'];
+        $paths = self::toArray(self::prependMigrations([['register_migrations' => true], ['execution_history' => $historyConfig]])[0]['migrations_paths']);
 
         $this->assertSame($expected, isset($paths[DukecityCommandSchedulerExtension::HISTORY_MIGRATIONS_NAMESPACE]));
         if ($expected) {
@@ -152,6 +154,9 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{mixed, bool}>
+     */
     public static function provideHistoryConfig(): iterable
     {
         yield 'true' => [true, true];
@@ -231,6 +236,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $ext->load([['scheduled_command_class' => $customClass, 'doctrine_manager' => 'default']], $builder);
 
         $resolveTargetEntities = $builder->getParameter('doctrine.orm.resolve_target_entities');
+        $this->assertIsArray($resolveTargetEntities);
         $this->assertSame(
             $customClass,
             $resolveTargetEntities[ScheduledCommandInterface::class]
@@ -340,5 +346,15 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
 
         (new DukecityCommandSchedulerExtension())->load([['lock_timeout' => $value]], new ContainerBuilder());
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private static function toArray(mixed $value): array
+    {
+        self::assertIsArray($value);
+
+        return $value;
     }
 }

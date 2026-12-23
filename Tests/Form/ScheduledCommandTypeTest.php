@@ -6,6 +6,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Form\Type\ScheduledCommandType;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Form\FormFactoryInterface;
 
@@ -14,23 +15,22 @@ use Symfony\Component\Form\FormFactoryInterface;
  */
 class ScheduledCommandTypeTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private FormFactoryInterface $formFactory;
     private ScheduledCommandFactory $entityFactory;
 
     protected function setUp(): void
     {
         $client = self::createClient();
-        $container = $client->getContainer()->get('test.service_container');
-        $this->formFactory = $container->get('form.factory');
-        $this->entityFactory = $container->get(ScheduledCommandFactory::class);
+        $this->formFactory = self::service(FormFactoryInterface::class, 'form.factory');
+        $this->entityFactory = self::service(ScheduledCommandFactory::class);
     }
 
     public function testFormTypeIsRegistered(): void
     {
         $entity = $this->entityFactory->create();
         $form = $this->formFactory->create(ScheduledCommandType::class, $entity);
-
-        $this->assertNotNull($form);
     }
 
     public function testFormHasCorrectFields(): void

@@ -23,9 +23,10 @@ if (is_dir(__DIR__.'/../build')) {
         RecursiveIteratorIterator::CHILD_FIRST
     );
 
+    /** @var SplFileInfo $fileinfo */
     foreach ($files as $fileinfo) {
         $todo = ($fileinfo->isDir() ? 'rmdir' : 'unlink');
-        @$todo($fileinfo->getRealPath());
+        @$todo((string) $fileinfo->getRealPath());
     }
 } else {
     // Creating the build dir, to output some potential datas, and the code coverage if wanted

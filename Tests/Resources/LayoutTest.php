@@ -2,6 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Resources;
 
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -14,17 +15,17 @@ use Twig\Environment;
  */
 class LayoutTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private function render(string $template): string
     {
         self::bootKernel();
-        $container = self::getContainer();
 
         $request = Request::create('/command-scheduler/list');
         $request->setSession(new Session(new MockArraySessionStorage()));
-        $container->get(RequestStack::class)->push($request);
+        self::service(RequestStack::class)->push($request);
 
-        $twig = $container->get('twig');
-        \assert($twig instanceof Environment);
+        $twig = self::service(Environment::class, 'twig');
 
         return $twig->createTemplate($template)->render();
     }

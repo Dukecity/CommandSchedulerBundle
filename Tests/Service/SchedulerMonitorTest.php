@@ -3,21 +3,24 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 class SchedulerMonitorTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private EntityManagerInterface $em;
     private ScheduledCommandStore $store;
 
+    /** @var list<object> */
     /** @var list<object> */
     private array $events = [];
     private EventDispatcher $dispatcher;
@@ -25,11 +28,10 @@ class SchedulerMonitorTest extends KernelTestCase
     protected function setUp(): void
     {
         self::bootKernel();
-        $container = self::getContainer();
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
 
-        $this->em = $container->get('doctrine')->getManager();
-        $this->store = $container->get(ScheduledCommandStore::class);
+        $this->em = self::entityManager();
+        $this->store = self::service(ScheduledCommandStore::class);
 
         $this->dispatcher = new EventDispatcher();
         foreach ([SchedulerCommandFailedEvent::class, SchedulerCommandMonitorOkEvent::class] as $eventClass) {
@@ -44,7 +46,7 @@ class SchedulerMonitorTest extends KernelTestCase
      */
     public function testReportListsFailedAndTimedOutCommands(): void
     {
-        $two = $this->em->find(ScheduledCommand::class, 2);
+        $two = self::findCommand(2, $this->em);
         $two->setLastExecution(new \DateTimeImmutable('-1 hour'));
         $this->em->flush();
 
@@ -77,7 +79,7 @@ class SchedulerMonitorTest extends KernelTestCase
 
     public function testHealthyReport(): void
     {
-        $this->em->find(ScheduledCommand::class, 4)->setLastReturnCode(0);
+        self::findCommand(4, $this->em)->setLastReturnCode(0);
         $this->em->flush();
         $monitor = new SchedulerMonitor($this->store, $this->dispatcher);
 
@@ -87,9 +89,17 @@ class SchedulerMonitorTest extends KernelTestCase
 
         // option "send_ok"
         $this->assertFalse($monitor->notify($report));
-        $this->assertSame([], $this->events);
+        $this->assertCount(0, $this->events);
         $this->assertTrue($monitor->notify($report, true));
-        $this->assertInstanceOf(SchedulerCommandMonitorOkEvent::class, $this->events[0]);
+        $this->assertInstanceOf(SchedulerCommandMonitorOkEvent::class, $this->firstEvent());
+    }
+
+    /**
+     * The first dispatched event (a method: phpstan keeps the narrowed type of the property otherwise).
+     */
+    private function firstEvent(): ?object
+    {
+        return $this->events[0] ?? null;
     }
 
     /**

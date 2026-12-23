@@ -3,11 +3,12 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\MonitorCommand;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
+use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -15,8 +16,10 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 /**
  * Class MonitorCommandTest.
  */
-class MonitorCommandTest extends AbstractCommandTest
+class MonitorCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     /**
      * Test scheduler:execute without option.
      */
@@ -40,8 +43,8 @@ class MonitorCommandTest extends AbstractCommandTest
         // DataFixtures create 4 records
         $this->loadScheduledCommandFixtures();
 
-        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
-        $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
+        $two = self::findCommand(2, $this->em);
+        $four = self::findCommand(4, $this->em);
         $two->setLocked(false);
         $four->setLastReturnCode(0);
         /* @noinspection PhpUnhandledExceptionInspection */
@@ -58,7 +61,8 @@ class MonitorCommandTest extends AbstractCommandTest
     /**
      * Build the monitor command with explicit options (the test config has send_ok disabled).
      *
-     * @param list<object> $events dispatched events are collected here
+     * @param list<object> $events   dispatched events are collected here
+     * @param list<string> $receiver
      */
     private function createMonitorCommand(bool $sendOk, array &$events, array $receiver = ['monitor@example.com']): CommandTester
     {
@@ -70,8 +74,8 @@ class MonitorCommandTest extends AbstractCommandTest
         }
 
         $command = new MonitorCommand(
-            new SchedulerMonitor(static::getContainer()->get(ScheduledCommandStore::class), $dispatcher, 300),
-            static::getContainer()->get('time.datetime_formatter'),
+            new SchedulerMonitor(self::service(ScheduledCommandStore::class), $dispatcher, 300),
+            self::service(DateTimeFormatter::class, 'time.datetime_formatter'),
             $receiver,
             'cronjob monitoring %s, %s',
             $sendOk,
@@ -83,8 +87,8 @@ class MonitorCommandTest extends AbstractCommandTest
 
     private function fixAllCommands(): void
     {
-        $this->em->getRepository(ScheduledCommand::class)->find(2)->setLocked(false);
-        $this->em->getRepository(ScheduledCommand::class)->find(4)->setLastReturnCode(0);
+        self::findCommand(2, $this->em)->setLocked(false);
+        self::findCommand(4, $this->em)->setLastReturnCode(0);
         $this->em->flush();
     }
 

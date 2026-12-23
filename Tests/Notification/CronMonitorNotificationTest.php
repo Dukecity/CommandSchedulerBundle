@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Notification;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\Recipient\Recipient;
 
@@ -39,7 +40,7 @@ class CronMonitorNotificationTest extends TestCase
         $this->assertTrue($notification->isOk());
         $this->assertSame(Notification::IMPORTANCE_LOW, $notification->getImportance());
         $this->assertStringContainsString('No errors found', $notification->getContent());
-        $this->assertStringContainsString('No errors found', $notification->asChatMessage(new Recipient('a@example.com'))->getSubject());
+        $this->assertStringContainsString('No errors found', (string) $notification->asChatMessage(new Recipient('a@example.com'))?->getSubject());
     }
 
     public function testFailedNotification(): void
@@ -79,7 +80,7 @@ class CronMonitorNotificationTest extends TestCase
             (new ScheduledCommand())->setName('second')->setCronExpression('0 0 30 2 *'),
         ], 'monitoring %s, %s');
 
-        $message = $notification->asChatMessage(new Recipient('a@example.com'))->getSubject();
+        $message = $notification->asChatMessage(new Recipient('a@example.com'))?->getSubject();
 
         $this->assertSame('[CronMonitoring] The following commands need to be checked: first (failed), second (invalid schedule)', $message);
     }
@@ -92,9 +93,10 @@ class CronMonitorNotificationTest extends TestCase
 
         $notification = new CronMonitorNotification([(new ScheduledCommand())->setName('broken')], 'monitoring %s, %s');
 
-        $email = $notification->asEmailMessage(new Recipient('admin@example.com'))->getMessage();
+        $email = $notification->asEmailMessage(new Recipient('admin@example.com'))?->getMessage();
 
-        $this->assertStringStartsWith('monitoring ', $email->getSubject());
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertStringStartsWith('monitoring ', (string) $email->getSubject());
         $this->assertSame('admin@example.com', $email->getTo()[0]->getAddress());
     }
 }

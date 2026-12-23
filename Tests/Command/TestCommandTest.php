@@ -7,7 +7,7 @@ use Dukecity\CommandSchedulerBundle\Command\TestCommand;
 /**
  * Class TestCommandTest.
  */
-class TestCommandTest extends AbstractCommandTest
+class TestCommandTest extends AbstractCommandTestCase
 {
     public function testExecute(): void
     {

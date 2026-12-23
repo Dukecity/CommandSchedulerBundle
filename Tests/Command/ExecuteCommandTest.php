@@ -6,19 +6,21 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use App\Tests\App\ExecutionEventRecorder;
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Component\Console\Command\Command;
 
 /**
  * Class ExecuteCommandTest.
  */
-class ExecuteCommandTest extends AbstractCommandTest
+class ExecuteCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     /**
      * Test scheduler:execute without option.
      */
-    public function testExecute()
+    public function testExecute(): void
     {
         // DataFixtures create 4 records
         $this->loadScheduledCommandFixtures();
@@ -39,7 +41,7 @@ class ExecuteCommandTest extends AbstractCommandTest
     /**
      * Test scheduler:execute without option.
      */
-    public function testExecuteWithNoOutput()
+    public function testExecuteWithNoOutput(): void
     {
         // DataFixtures create 4 records
         $this->loadScheduledCommandFixtures();
@@ -55,7 +57,7 @@ class ExecuteCommandTest extends AbstractCommandTest
     /**
      * Test scheduler:execute with --dump option.
      */
-    public function testExecuteWithDump()
+    public function testExecuteWithDump(): void
     {
         // DataFixtures create 4 records
         $this->loadScheduledCommandFixtures();
@@ -77,7 +79,7 @@ class ExecuteCommandTest extends AbstractCommandTest
 
         // when the first command starts, another scheduler locks "CommandTestFour" (id 4)
         $connection = $this->em->getConnection();
-        static::getContainer()->get(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+        self::service(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
             $connection->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 4');
         });
 
@@ -88,7 +90,7 @@ class ExecuteCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('CommandTestOne: debug:container', $output);
 
         $this->em->clear();
-        $this->assertTrue($this->em->find(ScheduledCommand::class, 4)->isLocked(), 'lock of the other process is kept');
+        $this->assertTrue(self::findCommand(4, $this->em)->isLocked(), 'lock of the other process is kept');
     }
 
     /**
@@ -102,7 +104,7 @@ class ExecuteCommandTest extends AbstractCommandTest
 
         // when the first command starts, "CommandTestFour" (id 4) is disabled in the GUI
         $connection = $this->em->getConnection();
-        static::getContainer()->get(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+        self::service(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
             $connection->executeStatement('UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = 4');
         });
 
@@ -112,7 +114,7 @@ class ExecuteCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('CommandTestOne: debug:container', $output);
 
         $this->em->clear();
-        $command = $this->em->find(ScheduledCommand::class, 4);
+        $command = self::findCommand(4, $this->em);
         $this->assertSame(-1, $command->getLastReturnCode(), 'not run');
         $this->assertFalse($command->isLocked());
     }
@@ -126,11 +128,11 @@ class ExecuteCommandTest extends AbstractCommandTest
         $this->loadScheduledCommandFixtures();
         $this->disableNotAllowedFixture();
 
-        $this->em->find(ScheduledCommand::class, 4)->setExecuteImmediately(false)->setCronExpression('0 0 * * *')->setLastExecution(new \DateTimeImmutable('-2 days'));
+        self::findCommand(4, $this->em)->setExecuteImmediately(false)->setCronExpression('0 0 * * *')->setLastExecution(new \DateTimeImmutable('-2 days'));
         $this->em->flush();
 
         $connection = $this->em->getConnection();
-        static::getContainer()->get(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
+        self::service(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
             $connection->executeStatement(
                 'UPDATE scheduled_command SET last_execution = :now, last_return_code = 0, version = version + 1 WHERE id = 4',
                 ['now' => new \DateTimeImmutable()->format('Y-m-d H:i:s')]
@@ -153,7 +155,7 @@ class ExecuteCommandTest extends AbstractCommandTest
 
         $this->executeCommand(ExecuteCommand::class);
 
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $command->setCommand('app:does-not-exist')->setExecuteImmediately(true);
         $this->em->flush();
 
@@ -166,7 +168,7 @@ class ExecuteCommandTest extends AbstractCommandTest
      */
     private function disableNotAllowedFixture(): void
     {
-        $this->em->find(ScheduledCommand::class, 5)->setDisabled(true);
+        self::findCommand(5, $this->em)->setDisabled(true);
         $this->em->flush();
     }
 

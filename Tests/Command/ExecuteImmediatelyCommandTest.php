@@ -4,10 +4,13 @@ namespace App\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\ExecuteImmediatelyCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
-use Dukecity\CommandSchedulerBundle\Tests\Command\AbstractCommandTest;
+use Dukecity\CommandSchedulerBundle\Tests\Command\AbstractCommandTestCase;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 
-class ExecuteImmediatelyCommandTest extends AbstractCommandTest
+class ExecuteImmediatelyCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     public function testSingleName(): void
     {
         $this->loadScheduledCommandFixtures();
@@ -80,6 +83,6 @@ class ExecuteImmediatelyCommandTest extends AbstractCommandTest
 
     private function find(string $name): ScheduledCommand
     {
-        return $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $name]);
+        return self::findCommandByName($name, $this->em);
     }
 }

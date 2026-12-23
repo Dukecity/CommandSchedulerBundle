@@ -8,22 +8,24 @@ use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\UnlockResult;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 class ScheduledCommandLockerTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private ScheduledCommandStore $store;
     private ScheduledCommandLocker $locker;
 
     protected function setUp(): void
     {
         self::bootKernel();
-        $container = self::getContainer();
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
 
-        $this->store = $container->get(ScheduledCommandStore::class);
-        $this->locker = $container->get(ScheduledCommandLocker::class);
+        $this->store = self::service(ScheduledCommandStore::class);
+        $this->locker = self::service(ScheduledCommandLocker::class);
     }
 
     private function reload(string $name): ScheduledCommandInterface

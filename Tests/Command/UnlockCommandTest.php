@@ -4,13 +4,15 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Doctrine\Persistence\Mapping\MappingException;
 use Dukecity\CommandSchedulerBundle\Command\UnlockCommand;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 
 /**
  * Class UnlockCommandTest.
  */
-class UnlockCommandTest extends AbstractCommandTest
+class UnlockCommandTest extends AbstractCommandTestCase
 {
+    use TypedTestHelpers;
+
     /**
      * Test scheduler:unlock without --all option.
      */
@@ -31,7 +33,7 @@ class UnlockCommandTest extends AbstractCommandTest
         } catch (MappingException $e) {
             echo 'Error with Mapping '.$e->getMessage();
         }
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $two = self::findCommandByName('CommandTestTwo', $this->em);
 
         $this->assertFalse($two->isLocked());
     }
@@ -54,7 +56,7 @@ class UnlockCommandTest extends AbstractCommandTest
         } catch (MappingException $e) {
             echo 'Error with Mapping '.$e->getMessage();
         }
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $two = self::findCommandByName('CommandTestTwo', $this->em);
 
         $this->assertFalse($two->isLocked());
     }
@@ -83,7 +85,7 @@ class UnlockCommandTest extends AbstractCommandTest
         } catch (MappingException $e) {
             echo 'Error with Mapping '.$e->getMessage();
         }
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $two = self::findCommandByName('CommandTestTwo', $this->em);
 
         $this->assertTrue($two->isLocked());
     }
@@ -127,7 +129,7 @@ class UnlockCommandTest extends AbstractCommandTest
         // DataFixtures create 4 records
         $this->loadScheduledCommandFixtures();
 
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $two = self::findCommandByName('CommandTestTwo', $this->em);
         $two->setLastExecution(new \DateTimeImmutable('-10 minutes'));
         $this->em->flush();
 
@@ -135,7 +137,7 @@ class UnlockCommandTest extends AbstractCommandTest
 
         $this->assertStringNotContainsString('Skipping', $output);
         $this->em->clear();
-        $two = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => 'CommandTestTwo']);
+        $two = self::findCommandByName('CommandTestTwo', $this->em);
         $this->assertFalse($two->isLocked());
     }
 }

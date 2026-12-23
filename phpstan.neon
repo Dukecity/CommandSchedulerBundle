@@ -1,3 +1,7 @@
+includes:
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+
 parameters:
     editorUrl: 'phpstorm://open?file=%%file%%&line=%%line%%'
 
@@ -10,26 +14,32 @@ parameters:
         - Event
         - Exception
         - EventSubscriber
+        - Fixtures
         - Form
         - Migrations
         - Notification
         - Resources/config
+        - Resources/doc/integrations
         - Schedule
         - Service
         - Validator
         - Twig
-        #- Tests
+        - Tests
 
     #https://phpstan.org/config-reference
     excludePaths:
         - %currentWorkingDirectory%/.github/*
-        - %currentWorkingDirectory%/build/*.php
-        - %currentWorkingDirectory%/vendor/*.php
-        - %currentWorkingDirectory%/Resources
-        - %currentWorkingDirectory%/Tests/App/AppKernel.php
+        - %currentWorkingDirectory%/build/*
+        - %currentWorkingDirectory%/vendor/*
 
-
-
-#includes:
-    #- vendor/phpstan/phpstan-phpunit/extension.neon
-    #- vendor/phpstan/phpstan-phpunit/rules.neon
+    ignoreErrors:
+        # Tests read decoded JSON (mixed) in assertions: a wrong key or type fails the test anyway.
+        # Everything else in Tests is checked like the bundle code.
+        -
+            message: '#^Cannot access offset .+ on mixed\.$#'
+            identifier: offsetAccess.nonOffsetAccessible
+            path: Tests/*
+        -
+            message: '#^Parameter \#\d+ \$\w+ of method PHPUnit\\Framework\\Assert::\w+\(\) expects .+, mixed given\.$#'
+            identifier: argument.type
+            path: Tests/*

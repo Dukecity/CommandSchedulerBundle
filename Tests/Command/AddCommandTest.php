@@ -9,10 +9,12 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Class AddCommandTest.
+ * @phpstan-type ValidCommandInput array{name: string, cmd: string, arguments: string, cronExpression: string, priority?: int, logFile?: string, executeImmediately?: bool, disabled?: bool}
+ * @phpstan-type CommandInput array{name?: string, cmd?: string, arguments?: string, cronExpression?: string, priority?: int|string, logFile?: string, executeImmediately?: bool, disabled?: bool|string, xxxx?: string}
  */
-class AddCommandTest extends AbstractCommandTest
+class AddCommandTest extends AbstractCommandTestCase
 {
+    /** @var CommandInput */
     private array $testCommand = [];
 
     public function setUp(): void
@@ -44,8 +46,8 @@ class AddCommandTest extends AbstractCommandTest
         $this->assertStringContainsString('successfully', $output);
 
         // Check if in DB
-        $cmd_check = $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $this->testCommand['name']]);
-        self::assertSame($this->testCommand['priority'], $cmd_check->getPriority());
+        $cmd_check = self::findCommandByName('myCommand', $this->em);
+        self::assertSame(10, $cmd_check->getPriority());
         // $this->assertInstanceOf($cmd_check, ScheduledCommand);
 
         // Fails now
@@ -63,9 +65,11 @@ class AddCommandTest extends AbstractCommandTest
 
     /**
      * Test scheduler:add with given command name.
+     *
+     * @param ValidCommandInput $command
      */
     #[DataProvider('getValidValues')]
-    public function testAdd(array $command = []): void
+    public function testAdd(array $command): void
     {
         // DataFixtures create 4 records
         $this->loadScheduledCommandFixtures();
@@ -88,7 +92,9 @@ class AddCommandTest extends AbstractCommandTest
         self::assertSame($command['disabled'] ?? false, $cmd_check->isDisabled());
     }
 
-    /** @noinspection PhpArrayShapeAttributeCanBeAddedInspection */
+    /**
+     * @return array<string, array{command: ValidCommandInput}>
+     */
     public static function getValidValues(): array
     {
         return [
@@ -123,6 +129,8 @@ class AddCommandTest extends AbstractCommandTest
 
     /**
      * scheduler:add validates like the GUI (it used to store anything, e.g. dangerous commands or an empty name).
+     *
+     * @param ValidCommandInput $command
      */
     #[DataProvider('getRejectedValues')]
     public function testAddRejectsInvalidValues(array $command, string $expectedMessage): void
@@ -132,12 +140,12 @@ class AddCommandTest extends AbstractCommandTest
         $output = $this->executeCommand(AddCommand::class, $command, [], 1)->getDisplay();
 
         $this->assertStringContainsString('Could not add the command', $output);
-        $this->assertStringContainsString($expectedMessage, preg_replace('/\s+/', ' ', $output));
+        $this->assertStringContainsString($expectedMessage, (string) preg_replace('/\s+/', ' ', $output));
         $this->assertNull($this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $command['name']]));
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>, string}>
+     * @return iterable<string, array{ValidCommandInput, string}>
      */
     public static function getRejectedValues(): iterable
     {
@@ -160,6 +168,9 @@ class AddCommandTest extends AbstractCommandTest
         $this->executeCommand(AddCommand::class, $command)->getDisplay();
     }
 
+    /**
+     * @param CommandInput $command
+     */
     #[DataProvider('getInvalidRuntimeValues')]
     public function testInvalidRuntimeValues(array $command = []): void
     {
@@ -167,6 +178,9 @@ class AddCommandTest extends AbstractCommandTest
         $this->executeCommand(AddCommand::class, $command)->getDisplay();
     }
 
+    /**
+     * @return array<string, array{command: CommandInput}>
+     */
     public static function getInvalidRuntimeValues(): array
     {
         return [
@@ -181,6 +195,9 @@ class AddCommandTest extends AbstractCommandTest
         ];
     }
 
+    /**
+     * @param CommandInput $command
+     */
     #[DataProvider('getInvalidValues')]
     public function testInvalidValues(array $command = []): void
     {
@@ -194,6 +211,9 @@ class AddCommandTest extends AbstractCommandTest
         $this->assertStringNotContainsString('successfully', $output);
     }
 
+    /**
+     * @return array<string, array{command: CommandInput}>
+     */
     public static function getInvalidValues(): array
     {
         return [

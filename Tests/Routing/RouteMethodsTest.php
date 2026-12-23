@@ -3,7 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Routing;
 
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Routing\RouterInterface;
@@ -14,6 +14,8 @@ use Symfony\Component\Routing\RouterInterface;
  */
 class RouteMethodsTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private const array FORM_ROUTES = [
         'dukecity_command_scheduler_detail_edit',
         'dukecity_command_scheduler_detail_new',
@@ -29,8 +31,7 @@ class RouteMethodsTest extends WebTestCase
     public function testEveryRouteHasExplicitMethods(): void
     {
         self::bootKernel();
-        $router = self::getContainer()->get(RouterInterface::class);
-        \assert($router instanceof RouterInterface);
+        $router = self::service(RouterInterface::class);
 
         $routes = 0;
         foreach ($router->getRouteCollection()->all() as $name => $route) {
@@ -71,7 +72,7 @@ class RouteMethodsTest extends WebTestCase
     public function testReadOnlyRoutesRejectOtherMethods(string $uri): void
     {
         $client = self::createClient();
-        $client->getContainer()->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::databaseTool()->loadFixtures([LoadScheduledCommandData::class]);
 
         foreach (['POST', 'PUT', 'PATCH', 'DELETE'] as $method) {
             $client->request($method, $uri);
@@ -86,7 +87,7 @@ class RouteMethodsTest extends WebTestCase
     public function testEditFormRejectsOtherMethods(): void
     {
         $client = self::createClient();
-        $client->getContainer()->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::databaseTool()->loadFixtures([LoadScheduledCommandData::class]);
 
         foreach (['/command-scheduler/detail/edit', '/command-scheduler/detail/edit/1'] as $uri) {
             foreach (['PUT', 'PATCH', 'DELETE'] as $method) {

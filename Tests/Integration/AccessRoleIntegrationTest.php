@@ -5,7 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Integration;
 use App\Tests\App\AppKernelEasyAdmin;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\AccessRoleSubscriber;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -19,6 +19,8 @@ use Symfony\Component\Security\Core\User\InMemoryUser;
  */
 class AccessRoleIntegrationTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private KernelBrowser $client;
 
     protected static function getKernelClass(): string
@@ -29,7 +31,7 @@ class AccessRoleIntegrationTest extends WebTestCase
     protected function setUp(): void
     {
         $this->client = self::createClient();
-        $this->client->getContainer()->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::databaseTool()->loadFixtures([LoadScheduledCommandData::class]);
     }
 
     /**
@@ -104,8 +106,8 @@ class AccessRoleIntegrationTest extends WebTestCase
      */
     public function testRoleWithoutSecurityFails(): void
     {
-        $controller = $this->client->getContainer()->get('test.service_container')->get(\Dukecity\CommandSchedulerBundle\Controller\ListController::class);
-        $event = new ControllerEvent(self::$kernel, [$controller, 'indexAction'], new Request(), HttpKernelInterface::MAIN_REQUEST);
+        $controller = self::service(\Dukecity\CommandSchedulerBundle\Controller\ListController::class);
+        $event = new ControllerEvent(self::bootedKernel(), [$controller, 'indexAction'], new Request(), HttpKernelInterface::MAIN_REQUEST);
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('requires symfony/security-bundle');

@@ -20,7 +20,10 @@ class VendorAssetsTest extends TestCase
      */
     private static function manifest(): array
     {
-        return json_decode((string) file_get_contents(self::ROOT.'Resources/vendor-assets.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array{vendor: array<string, array{package: string, version: string, license: string, source: string, sha256: string}>, own: list<string>} $manifest validated by testVendorAssetsAreUnchanged() and testEveryPublicFileIsListed() */
+        $manifest = json_decode((string) file_get_contents(self::ROOT.'Resources/vendor-assets.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        return $manifest;
     }
 
     /**

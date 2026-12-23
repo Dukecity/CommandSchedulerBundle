@@ -3,9 +3,9 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Integration;
 
 use App\Tests\App\AppKernelCustomManager;
+use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
-use Doctrine\Persistence\ManagerRegistry;
 use Dukecity\CommandSchedulerBundle\Command\AddCommand;
 use Dukecity\CommandSchedulerBundle\Command\DisableCommand;
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
@@ -18,7 +18,9 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -34,6 +36,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 class CustomEntityManagerIntegrationTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     private const MANAGER = 'scheduler';
 
     private KernelBrowser $client;
@@ -49,30 +53,37 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
         $this->client = self::createClient();
         $this->client->followRedirects();
 
-        $container = $this->client->getContainer()->get('test.service_container');
-
-        /** @var ManagerRegistry $doctrine */
-        $doctrine = $container->get('doctrine');
-        $this->em = $doctrine->getManager(self::MANAGER);
+        $this->em = self::entityManager(self::MANAGER);
 
         new SchemaTool($this->em)->updateSchema($this->em->getMetadataFactory()->getAllMetadata());
 
-        $container->get(DatabaseToolCollection::class)
+        self::service(DatabaseToolCollection::class)
             ->get(self::MANAGER)
             ->loadFixtures([LoadScheduledCommandData::class]);
     }
 
-    private function findCommand(string $name): ?ScheduledCommand
+    private function findStored(string $name): ?ScheduledCommand
     {
         $this->em->clear();
 
         return $this->em->getRepository(ScheduledCommand::class)->findOneBy(['name' => $name]);
     }
 
+    private function stored(string $name): ScheduledCommand
+    {
+        $this->em->clear();
+
+        return self::findCommandByName($name, $this->em);
+    }
+
+    /**
+     * @param class-string<Command> $commandClass
+     * @param array<string, mixed>  $arguments
+     */
     private function executeCommand(string $commandClass, array $arguments = [], int $expectedExitCode = Command::SUCCESS): CommandTester
     {
-        $cmd = $this->client->getContainer()->get('test.service_container')->get($commandClass);
-        $cmd->setApplication(new Application(self::$kernel));
+        $cmd = self::service($commandClass);
+        $cmd->setApplication(new Application(self::bootedKernel()));
 
         $tester = new CommandTester($cmd);
         $result = $tester->execute($arguments, ['capture_stderr_separately' => true]);
@@ -92,16 +103,17 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
 
     public function testEntityIsMappedOnConfiguredManagerOnly(): void
     {
-        /** @var ManagerRegistry $doctrine */
-        $doctrine = $this->client->getContainer()->get('doctrine');
+        $doctrine = self::service(ManagerRegistry::class, 'doctrine');
 
         $this->assertSame($this->em, $doctrine->getManagerForClass(ScheduledCommand::class));
         $this->assertTrue(
             $doctrine->getManager('default')->getMetadataFactory()->isTransient(ScheduledCommand::class),
             'The scheduler entity must not be mapped on the default entity manager'
         );
+        $connection = $doctrine->getConnection('default');
+        $this->assertInstanceOf(Connection::class, $connection);
         $this->assertFalse(
-            $doctrine->getConnection('default')->createSchemaManager()->tablesExist(['scheduled_command']),
+            $connection->createSchemaManager()->tablesExist(['scheduled_command']),
             'The default connection must not contain the scheduler table'
         );
         $this->assertCount(5, $this->em->getRepository(ScheduledCommand::class)->findAll());
@@ -119,13 +131,12 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
 
         $this->assertContains(ScheduledCommand::class, $mappedClasses);
         $this->assertNotContains(ScheduledCommandExecution::class, $mappedClasses);
-        $this->assertFalse($this->client->getContainer()->get('test.service_container')->has(ExecutionHistory::class));
+        $this->assertFalse(self::getContainer()->has(ExecutionHistory::class));
     }
 
     public function testQueryServiceUsesConfiguredManager(): void
     {
-        $queryService = $this->client->getContainer()->get('test.service_container')
-            ->get(ScheduledCommandStore::class);
+        $queryService = self::service(ScheduledCommandStore::class);
 
         $this->assertCount(1, $queryService->findLockedCommand());
         $this->assertNotEmpty($queryService->findEnabledCommand());
@@ -137,19 +148,19 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
         $crawler = $this->client->request('GET', '/command-scheduler/list');
 
         $this->assertResponseIsSuccessful();
-        $this->assertSame(5, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]')->count());
+        $this->assertCount(5, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]'));
     }
 
     public function testListControllerToggle(): void
     {
-        $id = $this->findCommand('CommandTestOne')->getId();
+        $id = $this->stored('CommandTestOne')->getId();
 
         $crawler = $this->client->request('GET', '/command-scheduler/list');
         $form = $crawler->filter(sprintf('form[action="/command-scheduler/action/toggle/%d"]', $id))->form();
         $this->client->submit($form);
 
         $this->assertResponseIsSuccessful();
-        $this->assertTrue($this->findCommand('CommandTestOne')->isDisabled());
+        $this->assertTrue($this->stored('CommandTestOne')->isDisabled());
     }
 
     public function testDetailControllerCreatesCommand(): void
@@ -168,32 +179,32 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
         ]);
         $crawler = $this->client->submit($form);
 
-        $this->assertSame(6, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]')->count());
-        $this->assertNotNull($this->findCommand('custom-manager-create'));
+        $this->assertCount(6, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]'));
+        $this->assertNotNull($this->findStored('custom-manager-create'));
     }
 
     public function testDetailControllerEditsCommand(): void
     {
-        $id = $this->findCommand('CommandTestOne')->getId();
+        $id = $this->stored('CommandTestOne')->getId();
 
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/'.$id);
         $this->assertResponseIsSuccessful();
 
         $form = $crawler->selectButton('command_scheduler_detail_save')->form();
-        $form->get('command_scheduler_detail[arguments]')->setValue('--edited');
+        $form['command_scheduler_detail[arguments]'] = '--edited';
         $this->client->submit($form);
 
-        $this->assertSame('--edited', $this->findCommand('CommandTestOne')->getArguments());
+        $this->assertSame('--edited', $this->stored('CommandTestOne')->getArguments());
     }
 
     public function testApiListAndMonitor(): void
     {
         $this->client->request('GET', '/command-scheduler/api/list');
         $this->assertResponseIsSuccessful();
-        $this->assertCount(5, json_decode($this->client->getResponse()->getContent(), true));
+        $this->assertCount(5, self::json($this->client->getResponse()));
 
         $this->client->request('GET', '/command-scheduler/monitor');
-        $failed = json_decode($this->client->getResponse()->getContent(), true);
+        $failed = self::json($this->client->getResponse());
         $this->assertArrayHasKey('CommandTestFour', $failed);
     }
 
@@ -205,10 +216,10 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
             'arguments' => '',
             'cronExpression' => '@daily',
         ]);
-        $this->assertNotNull($this->findCommand('custom-manager-add'));
+        $this->assertNotNull($this->findStored('custom-manager-add'));
 
         $this->executeCommand(RemoveCommand::class, ['name' => 'custom-manager-add']);
-        $this->assertNull($this->findCommand('custom-manager-add'));
+        $this->assertNull($this->findStored('custom-manager-add'));
     }
 
     public function testListCommand(): void
@@ -223,14 +234,14 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
     {
         $this->executeCommand(DisableCommand::class, ['name' => 'CommandTestOne']);
 
-        $this->assertTrue($this->findCommand('CommandTestOne')->isDisabled());
+        $this->assertTrue($this->stored('CommandTestOne')->isDisabled());
     }
 
     public function testUnlockCommand(): void
     {
         $this->executeCommand(UnlockCommand::class, ['name' => 'CommandTestTwo']);
 
-        $this->assertFalse($this->findCommand('CommandTestTwo')->isLocked());
+        $this->assertFalse($this->stored('CommandTestTwo')->isLocked());
     }
 
     public function testExecuteCommandStoresResultInConfiguredManager(): void
@@ -240,7 +251,7 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
 
         $this->assertStringContainsString('CommandTestOne', $tester->getDisplay());
 
-        $command = $this->findCommand('CommandTestOne');
+        $command = $this->stored('CommandTestOne');
         $this->assertSame(0, $command->getLastReturnCode());
         $this->assertFalse($command->isLocked());
     }

@@ -4,7 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
@@ -14,15 +14,20 @@ use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Psr\Log\AbstractLogger;
+use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * The test kernel enables "execution_history" with keep: 3.
  */
 class ExecutionHistoryTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     private EntityManagerInterface $em;
     private CommandSchedulerExecution $execution;
     private ExecutionHistory $history;
@@ -30,18 +35,17 @@ class ExecutionHistoryTest extends KernelTestCase
     protected function setUp(): void
     {
         self::bootKernel();
-        $container = self::getContainer();
 
-        $container->get(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
+        self::service(DatabaseToolCollection::class)->get()->loadFixtures([LoadScheduledCommandData::class]);
 
-        $this->em = $container->get('doctrine')->getManager();
-        $this->execution = $container->get(CommandSchedulerExecution::class);
-        $this->history = $container->get(ExecutionHistory::class);
+        $this->em = self::entityManager();
+        $this->execution = self::service(CommandSchedulerExecution::class);
+        $this->history = self::service(ExecutionHistory::class);
     }
 
     private function execute(int $id): void
     {
-        $this->execution->execute($this->em->find(ScheduledCommand::class, $id), 'test');
+        $this->execution->execute(self::findCommand($id, $this->em), 'test');
     }
 
     public function testSuccessfulExecutionIsRecorded(): void
@@ -114,8 +118,8 @@ class ExecutionHistoryTest extends KernelTestCase
         $this->execute(1);
         $this->execute(3);
 
-        $store = self::getContainer()->get(ScheduledCommandStore::class);
-        $store->remove($store->find(1));
+        $store = self::service(ScheduledCommandStore::class);
+        $store->remove(self::findCommand(1));
 
         $this->assertSame([], $this->history->findLatest(1));
         $this->assertCount(1, $this->history->findLatest(3));
@@ -126,11 +130,10 @@ class ExecutionHistoryTest extends KernelTestCase
      */
     public function testFailingHistoryDoesNotLeaveTheCommandLocked(): void
     {
-        $container = self::getContainer();
-        $store = $container->get(ScheduledCommandStore::class);
+        $store = self::service(ScheduledCommandStore::class);
 
         $failingHistory = new class($store) extends ExecutionHistory {
-            public function record($scheduledCommand, $result, $profile): ScheduledCommandExecution
+            public function record(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile): ScheduledCommandExecution
             {
                 throw new \RuntimeException('no such table: scheduled_command_execution');
             }
@@ -142,29 +145,30 @@ class ExecutionHistoryTest extends KernelTestCase
 
             public function log($level, string|\Stringable $message, array $context = []): void
             {
+                \assert(\is_string($level));
                 $this->messages[] = $level.': '.$message;
             }
         };
 
         $execution = new CommandSchedulerExecution(
-            self::$kernel,
+            self::bootedKernel(),
             '',
             $logger,
-            $container->get('event_dispatcher'),
-            $container->get('doctrine'),
+            self::service(EventDispatcherInterface::class, 'event_dispatcher'),
+            self::service(ManagerRegistry::class, 'doctrine'),
             'default',
             $store,
-            $container->get(ScheduledCommandLocker::class),
-            $container->get(CommandPolicy::class),
+            self::service(ScheduledCommandLocker::class),
+            self::service(CommandPolicy::class),
             null,
             $failingHistory,
         );
 
-        $result = $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+        $result = $execution->execute(self::findCommand(1, $this->em), 'test');
 
         $this->assertTrue($result->isSuccessful());
         $this->em->clear();
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $this->assertFalse($command->isLocked());
         $this->assertSame(0, $command->getLastReturnCode());
         $this->assertContains('error: ScheduledCommand execution could not be stored in the execution history', $logger->messages);
@@ -172,7 +176,7 @@ class ExecutionHistoryTest extends KernelTestCase
 
     public function testLongMessagesAreTruncated(): void
     {
-        $command = $this->em->find(ScheduledCommand::class, 1);
+        $command = self::findCommand(1, $this->em);
         $now = new \DateTimeImmutable('2026-01-01 10:00:00.250000');
 
         $execution = ScheduledCommandExecution::fromResult(
@@ -191,6 +195,6 @@ class ExecutionHistoryTest extends KernelTestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new ExecutionHistory(self::getContainer()->get(ScheduledCommandStore::class), 0);
+        new ExecutionHistory(self::service(ScheduledCommandStore::class), 0);
     }
 }

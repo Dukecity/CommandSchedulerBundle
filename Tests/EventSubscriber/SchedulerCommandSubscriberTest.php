@@ -10,11 +10,15 @@ use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscribe
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Psr\Log\AbstractLogger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 class SchedulerCommandSubscriberTest extends KernelTestCase
 {
+    use TypedTestHelpers;
+
     public function testLogsTheLifeCycle(): void
     {
         $logger = new class extends AbstractLogger {
@@ -46,10 +50,10 @@ class SchedulerCommandSubscriberTest extends KernelTestCase
      */
     public function testSubscribersAreRegistered(): void
     {
-        $dispatcher = self::getContainer()->get('event_dispatcher');
+        $dispatcher = self::service(EventDispatcherInterface::class, 'event_dispatcher');
 
         $listenerClasses = static fn (string $event): array => array_map(
-            static fn ($listener): string => is_array($listener) ? $listener[0]::class : get_debug_type($listener),
+            static fn ($listener): string => is_array($listener) && \is_object($listener[0]) ? $listener[0]::class : get_debug_type($listener),
             $dispatcher->getListeners($event)
         );
 

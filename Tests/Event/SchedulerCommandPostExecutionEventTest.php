@@ -25,7 +25,7 @@ class SchedulerCommandPostExecutionEventTest extends TestCase
         $this->assertSame(1, $event->getResult());
         $this->assertSame($log, $event->getLog());
         $this->assertSame($profile, $event->getProfile());
-        $this->assertSame(5, $event->getRuntime()->s);
+        $this->assertSame(5, $event->getRuntime()?->s);
         $this->assertSame($exception, $event->getException());
     }
 

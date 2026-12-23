@@ -2,11 +2,11 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
-use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -18,9 +18,11 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 class ListControllerTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     protected AbstractDatabaseTool $databaseTool;
     private KernelBrowser $client;
-    private EntityManager $em;
+    private EntityManagerInterface $em;
 
     /**
      * {@inheritdoc}
@@ -30,12 +32,15 @@ class ListControllerTest extends WebTestCase
         $this->client = self::createClient();
         $this->client->followRedirects();
 
-        $this->em = static::$kernel->getContainer()->get('doctrine')->getManager();
-        $this->databaseTool = $this->client->getContainer()->get(DatabaseToolCollection::class)->get();
+        $this->em = self::entityManager();
+        $this->databaseTool = self::databaseTool();
     }
 
     /**
      * Submit the action form (toggle, remove, execute, unlock) of the list page.
+     */
+    /**
+     * @param array<string, string> $query
      */
     private function submitAction(string $action, int $id, array $query = []): Crawler
     {
@@ -56,8 +61,8 @@ class ListControllerTest extends WebTestCase
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
 
         $crawler = $this->client->request('GET', '/command-scheduler/list');
-        $this->assertEquals(5, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]')->count());
-        $this->assertEquals(5, $crawler->filter('form[action^="/command-scheduler/action/toggle/"][method="post"] input[name="_token"]')->count());
+        $this->assertCount(5, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]'));
+        $this->assertCount(5, $crawler->filter('form[action^="/command-scheduler/action/toggle/"][method="post"] input[name="_token"]'));
     }
 
     /**
@@ -82,7 +87,7 @@ class ListControllerTest extends WebTestCase
 
         $crawler = $this->client->request('GET', '/command-scheduler/list');
 
-        $this->assertSame(1, $crawler->filter('thead th:contains("Tags")')->count());
+        $this->assertCount(1, $crawler->filter('thead th:contains("Tags")'));
         $first = $crawler->filter('td.tags')->first();
         $this->assertSame(['billing', 'nightly'], $first->filter('span.badge')->each(static fn ($node) => $node->text()));
         $this->assertSame(['billing', 'nightly'], json_decode((string) $first->attr('data-tags'), true, 512, JSON_THROW_ON_ERROR));
@@ -96,7 +101,7 @@ class ListControllerTest extends WebTestCase
         $this->databaseTool->loadFixtures([]);
 
         $crawler = $this->client->request('GET', '/command-scheduler/list');
-        $this->assertSame(0, $crawler->filter('#duketown-cronjobs-tag-filter')->count());
+        $this->assertCount(0, $crawler->filter('#duketown-cronjobs-tag-filter'));
     }
 
     /**
@@ -109,7 +114,7 @@ class ListControllerTest extends WebTestCase
 
         $crawler = $this->submitAction('remove', 1);
 
-        $this->assertEquals(4, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]')->count());
+        $this->assertCount(4, $crawler->filter('form[action^="/command-scheduler/action/toggle/"]'));
     }
 
     /**
@@ -128,7 +133,7 @@ class ListControllerTest extends WebTestCase
 
         // toggle on
         $crawler = $this->submitAction('toggle', 1);
-        $this->assertEquals(0, $crawler->filter('form[action="/command-scheduler/action/toggle/1"] i[class="bi bi-power text-danger"]')->count());
+        $this->assertCount(0, $crawler->filter('form[action="/command-scheduler/action/toggle/1"] i[class="bi bi-power text-danger"]'));
     }
 
     /**
@@ -142,7 +147,7 @@ class ListControllerTest extends WebTestCase
         // call execute now button
         $this->submitAction('execute', 1);
 
-        $this->assertStringContainsString('Command &quot;CommandTestOne&quot; will be executed during the next', $this->client->getResponse()->getContent());
+        $this->assertStringContainsString('Command &quot;CommandTestOne&quot; will be executed during the next', (string) $this->client->getResponse()->getContent());
     }
 
     /**
@@ -162,9 +167,9 @@ class ListControllerTest extends WebTestCase
         $this->client->request('POST', '/command-scheduler/action/execute/3', ['_token' => $token]);
 
         $this->assertStringContainsString('Command &quot;CommandTestThree&quot; is disabled', (string) $this->client->getResponse()->getContent());
-        $em = $this->client->getContainer()->get('doctrine')->getManager();
+        $em = self::entityManager();
         $em->clear();
-        $this->assertFalse($em->find(ScheduledCommand::class, 3)->isExecuteImmediately());
+        $this->assertFalse(self::findCommand(3, $em)->isExecuteImmediately());
     }
 
     /**
@@ -177,10 +182,10 @@ class ListControllerTest extends WebTestCase
 
         // One command is locked in fixture (2)
         $crawler = $this->client->request('GET', '/command-scheduler/list');
-        $this->assertEquals(1, $crawler->filter('form[action="/command-scheduler/action/unlock/2"]')->count());
+        $this->assertCount(1, $crawler->filter('form[action="/command-scheduler/action/unlock/2"]'));
 
         $crawler = $this->submitAction('unlock', 2);
-        $this->assertEquals(0, $crawler->filter('form[action="/command-scheduler/action/unlock/2"]')->count());
+        $this->assertCount(0, $crawler->filter('form[action="/command-scheduler/action/unlock/2"]'));
     }
 
     /**
@@ -214,8 +219,7 @@ class ListControllerTest extends WebTestCase
         }
 
         $this->em->clear();
-        $command = $this->em->getRepository(ScheduledCommand::class)->find(1);
-        $this->assertNotNull($command);
+        $command = self::findCommand(1, $this->em);
         $this->assertFalse($command->isDisabled());
     }
 
@@ -359,8 +363,7 @@ class ListControllerTest extends WebTestCase
     public function testPagesWorkWithoutUnsafeInline(string $uri): void
     {
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
-        $execution = $this->client->getContainer()->get('test.service_container')->get(CommandSchedulerExecution::class);
-        $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+        self::service(CommandSchedulerExecution::class)->execute(self::findCommand(1, $this->em), 'test');
 
         $crawler = $this->client->request('GET', $uri);
 
@@ -369,8 +372,9 @@ class ListControllerTest extends WebTestCase
         $this->assertCount(0, $crawler->filter('script:not([src])'), 'inline script');
         $this->assertCount(0, $crawler->filter('style'), 'inline style element');
         $this->assertCount(0, $crawler->filter('[style]'), 'style attribute');
-        $xpath = new \DOMXPath($crawler->getNode(0)->ownerDocument);
-        $this->assertSame(0, $xpath->query('//@*[starts-with(name(), "on")]')->length, 'event handler attribute');
+        $document = $crawler->getNode(0)?->ownerDocument;
+        $this->assertInstanceOf(\DOMDocument::class, $document);
+        $this->assertCount(0, new \DOMXPath($document)->query('//@*[starts-with(name(), "on")]') ?: [], 'event handler attribute');
         $this->assertStringNotContainsString('javascript:', (string) $this->client->getResponse()->getContent());
     }
 
@@ -388,8 +392,8 @@ class ListControllerTest extends WebTestCase
     public function testHistoryPage(): void
     {
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
-        $execution = $this->client->getContainer()->get('test.service_container')->get(CommandSchedulerExecution::class);
-        $execution->execute($this->em->find(ScheduledCommand::class, 1), 'test');
+        $execution = self::service(CommandSchedulerExecution::class);
+        $execution->execute(self::findCommand(1, $this->em), 'test');
 
         $crawler = $this->client->request('GET', '/command-scheduler/list');
         $this->assertCount(5, $crawler->filter('a[href^="/command-scheduler/history/"]'));

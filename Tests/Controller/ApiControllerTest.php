@@ -2,29 +2,31 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
-use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Exception\ORMException;
 use Doctrine\ORM\OptimisticLockException;
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
-use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
+use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 class ApiControllerTest extends WebTestCase
 {
+    use TypedTestHelpers;
+
     protected AbstractDatabaseTool $databaseTool;
     private KernelBrowser $client;
-    private EntityManager $em;
+    private EntityManagerInterface $em;
 
     /**
      * {@inheritdoc}
@@ -34,11 +36,9 @@ class ApiControllerTest extends WebTestCase
         $this->client = self::createClient();
         $this->client->followRedirects();
 
-        $this->em = static::$kernel->getContainer()
-            ->get('doctrine')
-            ->getManager();
+        $this->em = self::entityManager();
 
-        $this->databaseTool = $this->client->getContainer()->get(DatabaseToolCollection::class)->get();
+        $this->databaseTool = self::databaseTool();
     }
 
     /**
@@ -51,7 +51,7 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $jsonResponse = $this->client->getResponse()->getContent();
-        $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($jsonResponse);
 
         $this->assertGreaterThanOrEqual(1, count($jsonArray));
         $this->assertArrayHasKey('about', $jsonArray);
@@ -69,9 +69,8 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $jsonResponse = $this->client->getResponse()->getContent();
-        $commands = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $commands = self::json($jsonResponse);
 
-        $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
         $this->assertSame('about', $commands['about']['name']);
 
@@ -89,9 +88,8 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $jsonResponse = $this->client->getResponse()->getContent();
-        $commands = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $commands = self::json($jsonResponse);
 
-        $this->assertIsArray($commands);
         $this->assertArrayHasKey('about', $commands);
         $this->assertSame('about', $commands['about']['name']);
 
@@ -112,7 +110,7 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $jsonResponse = $this->client->getResponse()->getContent();
-        $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($jsonResponse);
         $this->assertCount(5, $jsonArray);
         $this->assertSame('CommandTestOne', $jsonArray['CommandTestOne']['NAME']);
         $this->assertSame(['billing', 'nightly'], $jsonArray['CommandTestOne']['TAGS']);
@@ -132,7 +130,7 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
 
         // by default only the number of failed commands is returned, nothing about the commands themselves
-        $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($this->client->getResponse());
         $this->assertSame(['FAILED' => 2], $jsonArray);
     }
 
@@ -148,7 +146,7 @@ class ApiControllerTest extends WebTestCase
 
         // We expect 2 commands
         $jsonResponse = (string) $response->getContent();
-        $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($jsonResponse);
         $this->assertCount(2, $jsonArray);
 
         // arguments and log files are not exposed by the monitor endpoint
@@ -169,14 +167,14 @@ class ApiControllerTest extends WebTestCase
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
 
         // only keep the failed command (4): unlock command 2
-        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
+        $two = self::findCommand(2, $this->em);
         $two->setLocked(false);
         $this->em->flush();
 
         $this->client->request('GET', '/command-scheduler/monitor');
         self::assertResponseStatusCodeSame(Response::HTTP_EXPECTATION_FAILED);
 
-        $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($this->client->getResponse());
         $this->assertSame(['FAILED' => 1], $jsonArray);
     }
 
@@ -189,9 +187,9 @@ class ApiControllerTest extends WebTestCase
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
         // command 2 is locked: it started a few seconds ago. Command 4 failed: make it successful
-        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
+        $two = self::findCommand(2, $this->em);
         $two->setLastExecution(new \DateTimeImmutable('-5 seconds'));
-        $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
+        $four = self::findCommand(4, $this->em);
         $four->setLastReturnCode(0);
         $this->em->flush();
 
@@ -205,9 +203,9 @@ class ApiControllerTest extends WebTestCase
     {
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
-        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
+        $two = self::findCommand(2, $this->em);
         $two->setLastExecution(new \DateTimeImmutable('-10 minutes'));
-        $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
+        $four = self::findCommand(4, $this->em);
         $four->setLastReturnCode(0);
         $this->em->flush();
 
@@ -219,13 +217,11 @@ class ApiControllerTest extends WebTestCase
      */
     private function monitor(int|false $lockTimeout = 300, bool $monitorDetails = false): JsonResponse
     {
-        $container = self::getContainer();
-
         return new ApiController(
-            $container->get(ScheduledCommandStore::class),
-            $container->get(CommandParser::class),
+            self::service(ScheduledCommandStore::class),
+            self::service(CommandParser::class),
             new NullLogger(),
-            new SchedulerMonitor($container->get(ScheduledCommandStore::class), $container->get('event_dispatcher'), $lockTimeout),
+            new SchedulerMonitor(self::service(ScheduledCommandStore::class), self::service(EventDispatcherInterface::class, 'event_dispatcher'), $lockTimeout),
             $monitorDetails,
         )->monitorAction();
     }
@@ -238,8 +234,8 @@ class ApiControllerTest extends WebTestCase
         // DataFixtures create 4 records
         $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
 
-        $two = $this->em->getRepository(ScheduledCommand::class)->find(2);
-        $four = $this->em->getRepository(ScheduledCommand::class)->find(4);
+        $two = self::findCommand(2, $this->em);
+        $four = self::findCommand(4, $this->em);
         $two->setLocked(false);
         $four->setLastReturnCode(0);
 
@@ -253,7 +249,7 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $jsonResponse = $this->client->getResponse()->getContent();
-        $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($jsonResponse);
         $this->assertCount(0, $jsonArray);
     }
 
@@ -266,7 +262,7 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $jsonResponse = $this->client->getResponse()->getContent();
-        $jsonArray = json_decode($jsonResponse, true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($jsonResponse);
 
         $this->assertSame(0, $jsonArray['status']);
         $this->assertSame('Every minute', $jsonArray['message']);
@@ -280,7 +276,7 @@ class ApiControllerTest extends WebTestCase
         $this->client->request('GET', '/command-scheduler/api/console_commands_details/about,scheduler:execute');
         self::assertResponseIsSuccessful();
 
-        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $commands = self::json($this->client->getResponse());
         $this->assertArrayHasKey('about', $commands);
         $this->assertArrayNotHasKey('scheduler:execute', $commands);
 
@@ -289,7 +285,7 @@ class ApiControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(417);
 
         $this->client->request('GET', '/command-scheduler/api/console_commands_details');
-        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $commands = self::json($this->client->getResponse());
         $this->assertArrayNotHasKey('scheduler:execute', $commands);
     }
 
@@ -300,14 +296,14 @@ class ApiControllerTest extends WebTestCase
     {
         $this->client->request('GET', '/command-scheduler/api/console_commands');
         self::assertResponseIsSuccessful();
-        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $commands = self::json($this->client->getResponse());
         $this->assertArrayHasKey('lint', $commands);
         $this->assertArrayNotHasKey('lint:yaml', $commands['lint']);
         $this->assertArrayHasKey('lint:twig', $commands['lint']);
 
         $this->client->request('GET', '/command-scheduler/api/console_commands_details/about,lint:yaml');
         self::assertResponseIsSuccessful();
-        $commands = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $commands = self::json($this->client->getResponse());
         $this->assertArrayHasKey('about', $commands);
         $this->assertArrayNotHasKey('lint:yaml', $commands);
 
@@ -321,7 +317,7 @@ class ApiControllerTest extends WebTestCase
             $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/* * * * */'.$lang);
             self::assertResponseIsSuccessful($lang);
 
-            $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            $jsonArray = self::json($this->client->getResponse());
             $this->assertSame(0, $jsonArray['status'], $lang);
         }
     }
@@ -355,7 +351,7 @@ class ApiControllerTest extends WebTestCase
     #[DataProvider('maliciousLangProvider')]
     public function testTranslateCronExpressionControllerFallsBackToEnglish(string $lang): void
     {
-        $response = $this->client->getContainer()->get(ApiController::class)->translateCronExpression('* * * * *', rawurldecode($lang));
+        $response = self::service(ApiController::class)->translateCronExpression('* * * * *', rawurldecode($lang));
 
         $jsonArray = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(0, $jsonArray['status']);
@@ -367,7 +363,7 @@ class ApiControllerTest extends WebTestCase
         $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/not-a-cron/en');
         self::assertResponseIsSuccessful();
 
-        $jsonArray = json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $jsonArray = self::json($this->client->getResponse());
 
         $this->assertSame(-1, $jsonArray['status']);
         $this->assertSame('Not a valid Cron-Expression', $jsonArray['message']);

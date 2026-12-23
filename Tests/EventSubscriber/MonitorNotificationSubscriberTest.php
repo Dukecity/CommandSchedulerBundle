@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Notifier\Notification\Notification;
 use Symfony\Component\Notifier\NotifierInterface;
+use Symfony\Component\Notifier\Recipient\EmailRecipientInterface;
 use Symfony\Component\Notifier\Recipient\RecipientInterface;
 
 class MonitorNotificationSubscriberTest extends TestCase
@@ -38,6 +39,7 @@ class MonitorNotificationSubscriberTest extends TestCase
         $this->assertInstanceOf(CronMonitorNotification::class, $notification);
         $this->assertTrue($notification->isOk());
         $this->assertStringStartsWith('ok '.gethostname().', ', $notification->getSubject());
+        $this->assertInstanceOf(EmailRecipientInterface::class, $recipients[0]);
         $this->assertSame('monitor@example.com', $recipients[0]->getEmail());
     }
 
