@@ -47,6 +47,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 
 #### Changes
 
+- List UI: the tooltip of the cron expression is shown in the language of the user again (#168); `cron_translate` falls back from the region (`pt_BR`) to the language, then to English
 - List UI: the unlock / disable confirm dialogs show the confirmation question instead of the button label; enabling a command no longer asks to "disable" it
 - `scheduler:monitor --dump` shows the mail subject built from `monitor_mail_subject`
 - New `ScheduledCommandLocker` and `Schedule\LockTimeout`: locking at execution start, unlocking at the end and manual unlocking (`scheduler:unlock`, GUI) in one place, one lock timeout rule for `scheduler:monitor`, `/command-scheduler/monitor` and `scheduler:unlock`
