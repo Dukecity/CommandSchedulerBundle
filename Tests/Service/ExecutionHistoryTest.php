@@ -2,11 +2,13 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
+use App\Tests\App\RecordingNotifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Notification\CommandFailedNotification;
 use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
@@ -22,6 +24,7 @@ use Psr\Log\AbstractLogger;
 use Symfony\Bridge\Doctrine\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Notifier\Recipient\EmailRecipientInterface;
 
 /**
  * The test kernel enables "execution_history" with keep: 3.
@@ -83,6 +86,28 @@ class ExecutionHistoryTest extends KernelTestCase
         $output = (string) $this->history->findLatest(1)[0]->getOutput();
         $this->assertSame(4000, mb_strlen($output), 'debug:container writes more');
         $this->assertStringStartsWith('…', $output);
+    }
+
+    /**
+     * Option "failure_notification" of the test application (recipients: ops@example.com): sent right after the
+     * failed run, with the end of its output.
+     */
+    public function testFailureIsNotifiedRightAway(): void
+    {
+        $notifier = self::service(RecordingNotifier::class);
+
+        $this->execute(1);
+        $this->assertSame([], $notifier->notifications(), 'succeeded');
+
+        // "scheduler:test" is excluded by the test configuration
+        $this->execute(5);
+
+        $this->assertCount(1, $notifier->notifications());
+        [$notification, $recipients] = $notifier->notifications()[0];
+        $this->assertInstanceOf(CommandFailedNotification::class, $notification);
+        $this->assertStringStartsWith('Scheduled command "CommandTestFive" failed on ', $notification->getSubject());
+        $this->assertStringContainsString("End of the output:\nThe command \"scheduler:test\" is not allowed", $notification->getContent());
+        $this->assertSame('ops@example.com', $recipients[0] instanceof EmailRecipientInterface ? $recipients[0]->getEmail() : null);
     }
 
     public function testExceptionIsPartOfTheOutput(): void

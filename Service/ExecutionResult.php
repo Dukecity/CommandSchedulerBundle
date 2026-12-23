@@ -2,6 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Service;
 
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Exception\CommandNotAllowedException;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 
@@ -53,6 +54,24 @@ final readonly class ExecutionResult
         };
 
         return new self($status, null, $exception);
+    }
+
+    /**
+     * Did the command fail: it ran and failed, threw an exception, is not allowed or not found? Not if it was skipped
+     * (locked, no longer due).
+     */
+    public function hasFailed(): bool
+    {
+        return !in_array($this->status, [ExecutionStatus::Succeeded, ExecutionStatus::Locked, ExecutionStatus::Skipped], true);
+    }
+
+    /**
+     * Will the command be retried after this result (ScheduledCommandInterface::getRetries())? The same decision as
+     * ScheduledCommandLocker::release(), made before it (the command still has its retry count of this run).
+     */
+    public function willBeRetried(ScheduledCommandInterface $command): bool
+    {
+        return $this->status->isRetryable() && $command->getRetryCount() < $command->getRetries();
     }
 
     public function isSuccessful(): bool

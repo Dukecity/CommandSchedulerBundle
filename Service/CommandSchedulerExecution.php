@@ -195,6 +195,7 @@ class CommandSchedulerExecution
         }
 
         $profile = new ExecutionProfile($startRun, new \DateTimeImmutable());
+        $outputTail = $tail?->getTail();
 
         $this->eventDispatcher->dispatch(new SchedulerCommandPostExecutionEvent(
             $scheduledCommand,
@@ -203,9 +204,10 @@ class CommandSchedulerExecution
             $profile,
             $result->exception,
             $result,
+            $outputTail,
         ));
 
-        return [$result, $profile, $tail?->getTail()];
+        return [$result, $profile, $outputTail];
     }
 
     /**

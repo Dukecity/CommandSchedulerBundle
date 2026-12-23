@@ -56,6 +56,9 @@ dukecity_command_scheduler:
     excluded_commands:
         - lint:yaml
     symfony_scheduler: true
+    failure_notification:
+        enabled: true
+        recipients: [ops@example.com]
     # defined in code, see scheduler:sync (and #[AsScheduledCommand] on App\Tests\App\ReportCommand)
     scheduled_commands:
         cache-warmup:
@@ -76,6 +79,8 @@ services:
     App\Tests\App\ExecutionEventRecorder: ~
     App\Tests\App\ExitCommand: ~
     App\Tests\App\ReportCommand: ~
+    App\Tests\App\RecordingNotifier:
+        decorates: notifier
 
 # the configuration of README.md "Symfony Scheduler"
 scheduler:
