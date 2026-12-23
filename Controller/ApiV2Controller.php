@@ -30,6 +30,12 @@ class ApiV2Controller extends AbstractBaseController
     public const int MAX_EXECUTION_LIMIT = 500;
 
     /**
+     * Allowed "lang" values of the cron translation: a language code with an optional region ("en", "zh-TW", "pt_BR").
+     * The value becomes part of an include path in lorisleiva/cron-translator, so it must never contain path characters.
+     */
+    public const string CRON_LANG_REQUIREMENT = '[a-zA-Z]{2,3}(?:[-_][a-zA-Z]{2,4})?';
+
+    /**
      * @param bool $monitorDetails option "monitor_endpoint_details": the monitor lists the failed commands
      */
     public function __construct(
@@ -180,7 +186,7 @@ class ApiV2Controller extends AbstractBaseController
         }
 
         // the language becomes part of an include path in lorisleiva/cron-translator: never pass anything else
-        if (!preg_match('/^'.ApiController::CRON_LANG_REQUIREMENT.'$/D', $lang)) {
+        if (!preg_match('/^'.self::CRON_LANG_REQUIREMENT.'$/D', $lang)) {
             return $this->problem(Response::HTTP_BAD_REQUEST, '"lang" must be a language code, e.g. "en" or "pt_BR".');
         }
 

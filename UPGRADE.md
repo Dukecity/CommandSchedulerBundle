@@ -83,7 +83,7 @@ Paths such as `../x.log` or `sub/x.log` are rejected, and the executor only ever
 
 ## Security: API respects excluded/included namespaces
 
-`/command-scheduler/api/console_commands_details/{commands}` and `CommandParser::getCommandDetails()` /
+The console command details of the API and `CommandParser::getCommandDetails()` /
 `getAllowedCommandDetails()` no longer return commands outside the configured
 `excluded_command_namespaces` / `included_command_namespaces`.
 
@@ -166,8 +166,8 @@ URL (`https://hc-ping.com/***`): path and query usually carry a secret token.
 
 ## Translation API: `lang` must be a language code
 
-`/command-scheduler/api/trans_cron_expression/{cronExpression}/{lang}` only accepts a language code with an
-optional region (`en`, `de`, `zh-TW`, `pt_BR`); anything else returns 404.
+The cron translation of the API (`/command-scheduler/api/v2/cron-expressions/translate`) only accepts a language code
+with an optional region (`en`, `de`, `zh-TW`, `pt_BR`) as `lang`; anything else returns 400.
 
 The `referer` redirect of `execute` and `unlock` is now relative (`Location: /path`) instead of absolute.
 
@@ -184,18 +184,18 @@ dukecity_command_scheduler:
 
 ## Monitor endpoint only returns the number of failed commands (BC break)
 
-`/command-scheduler/monitor` is often exposed to external uptime checks. On failure (HTTP 417) it now only returns
-`{"FAILED": <count>}` instead of name, command, tags and state of every failed command. The status codes are
-unchanged (200 with `{}` if everything is fine). To get the list of failed commands back:
+The monitor endpoint is often exposed to external uptime checks. It now only returns the number of failed commands
+instead of name, command, tags and state of every failed command. Its URL and status code changed too, see
+[API v1 removed](#api-v2-api-v1-removed-bc-break). To get the list of failed commands back:
 
 ```yaml
 dukecity_command_scheduler:
     monitor_endpoint_details: true
 ```
 
-Even then `ARGUMENTS` and `LOGFILE` are never returned (they may contain secrets or internal paths); use the
-protected `/command-scheduler/api/list` if you need them.
-The endpoint now also reports failure (HTTP 417) when exactly one command failed or is locked (previously only 2+).
+Even then arguments and log files are never returned (they may contain secrets or internal paths); use the
+protected `/command-scheduler/api/v2/commands` if you need them.
+The endpoint now also reports failure (HTTP 503) when exactly one command failed or is locked (previously only 2+).
 
 ## `lock_timeout` is validated
 
@@ -213,7 +213,7 @@ the next run is the first cron match after the last execution or, if the command
   It now runs at its first cron match after `createdAt`. Rows without `lastExecution` and without `createdAt`
   (created before the column existed and never executed) run on the next `scheduler:execute`.
   Disable such commands before upgrading if they must not run.
-- `getNextRunDate()` (list, `/command-scheduler/api/list` `DH_NEXT_EXECUTION`, `scheduler:list`, `scheduler:monitor`)
+- `getNextRunDate()` (list, `next_execution` of the API, `scheduler:list`, `scheduler:monitor`)
   returns the current time for overdue commands (a missed run is caught up on the next `scheduler:execute`)
   instead of the next cron match after now.
 - `DueCommands`, `SchedulerMonitor` and `ScheduledCommandLocker` take an optional `Psr\Clock\ClockInterface`
@@ -325,11 +325,9 @@ Custom entities that override these getters must use the new return types.
   name of the entity manager of the bundle (option `doctrine_manager`), otherwise a closed entity manager can't be
   reset and every following run fails (an error is logged).
 - New `Service\SchedulerMonitor` (`check(): MonitorReport`, `notify()`): the health check of `scheduler:monitor` and
-  the `/command-scheduler/monitor` endpoint.
+  the `/command-scheduler/api/v2/monitor` endpoint.
   - `MonitorCommand::__construct(SchedulerMonitor, DateTimeFormatter, array $receiver, string $mailSubject, bool $sendMailIfNoError)`
     (no longer the event dispatcher, the lock timeout and the store).
-  - `ApiController::__construct(ScheduledCommandStore, CommandParser, LoggerInterface, SchedulerMonitor, bool $monitorDetails = false)`
-    (the monitor instead of the lock timeout).
 
 ## Process isolation
 
@@ -340,12 +338,12 @@ New options `process_isolation` (default `false`), `console_path` and `process_t
 
 Every route now names its HTTP methods; other methods get `405 Method Not Allowed` with an `Allow` header:
 
-- `GET`/`HEAD`: the list, history, `/command-scheduler/monitor` and all API v1 and v2 endpoints
+- `GET`/`HEAD`: the list, history and all API endpoints (including the monitor)
 - `GET`/`HEAD`/`POST`: the edit form (`/command-scheduler/detail/edit`, `/command-scheduler/detail/edit/{id}`)
 - `POST`: the list actions (unchanged)
 
-Before, the list, the monitor and API v1 answered any method. If a health check or script calls
-`/command-scheduler/monitor` or the API with `POST`, switch it to `GET`.
+Before, the list, the monitor and the API answered any method. If a health check or script calls the monitor or the
+API with `POST`, switch it to `GET`.
 
 ## GUI assets: no jQuery and select2 (BC break for template overrides)
 
@@ -369,11 +367,11 @@ needs `'unsafe-inline'` or a nonce; put your code in a file and load it in the `
 An override of `List/index.html.twig` that kept the old `onsubmit="return confirm(...)"` attributes keeps working
 only with `'unsafe-inline'`; use `data-confirm="..."`.
 
-## API v2, API v1 deprecated
+## API v2, API v1 removed (BC break)
 
-New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. The v1 endpoints keep
-their responses, but are deprecated (`Deprecation` and `Link: <...>; rel="successor-version"` headers) and will be
-removed in the next major version:
+New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. It replaces the
+v1 endpoints, which were removed together with `ApiController` and the routes `dukecity_command_scheduler_monitor` and
+`dukecity_command_scheduler_api_*` (without `v2`); the old URLs return 404. Switch your clients and **uptime checks**:
 
 | v1 | v2 |
 |---|---|
@@ -383,8 +381,8 @@ removed in the next major version:
 | `/command-scheduler/api/console_commands_details/{commands}` | `/command-scheduler/api/v2/console-commands/details?names=...` |
 | `/command-scheduler/api/trans_cron_expression/{expr}/{lang}` (`status` -1 / -2) | `/command-scheduler/api/v2/cron-expressions/translate?expression=...&lang=...` (422) |
 
-If uptime checks reach the monitor through a `PUBLIC_ACCESS` rule, add one for `^/command-scheduler/api/v2/monitor$`
-when switching them to v2.
+If uptime checks reach the monitor through a `PUBLIC_ACCESS` rule, replace it with one for
+`^/command-scheduler/api/v2/monitor$`.
 
 ## Migrations of the bundle
 
@@ -513,7 +511,7 @@ An unknown or non-numeric id returns 404 instead of an empty "new" form.
 ## New option `access_role`
 
 Optional, default `null` (no change). Set it (e.g. `ROLE_ADMIN`) to let the bundle require the role on every page
-and API endpoint except `/command-scheduler/monitor` and `/command-scheduler/api/v2/monitor`, in addition to your `access_control` rules. Requires
+and API endpoint except `/command-scheduler/api/v2/monitor`, in addition to your `access_control` rules. Requires
 `symfony/security-bundle` and a firewall covering `/command-scheduler`; without it, requests fail with a
 `LogicException` instead of being served unprotected.
 
@@ -547,12 +545,10 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   (`ManagerRegistry`, `$managerName` and `$scheduledCommandClass` were removed.)
 - Controllers get their dependencies through the constructor; all setters were removed
   (`setManagerRegistry()`, `setManagerName()`, `getManagerName()`, `getDoctrineManager()`, `setTranslator()`,
-  `setScheduledCommandClass()`, `ApiController::setLockTimeout()` / `setLogger()` / `setCommandParser()` /
-  `setQueryService()` / `setMonitorDetails()`):
+  `setScheduledCommandClass()`):
   - `AbstractBaseController::__construct(ScheduledCommandStore)`, `getStore()`
   - `ListController::__construct(ScheduledCommandStore, ScheduledCommandLocker, TranslatorInterface)`
   - `DetailController::__construct(ScheduledCommandStore, ScheduledCommandFactory, ScheduledCommandManager, TranslatorInterface)`
-  - `ApiController::__construct(ScheduledCommandStore, CommandParser, LoggerInterface, int|false $lockTimeout = false, bool $monitorDetails = false)`
 - `MonitorCommand`, `UnlockCommand` and `SchedulerMonitor`
   take `int|false` as lock timeout (`false`: no timeout).
 - `ScheduledCommandType`: `$scheduledCommandClass` is required.
