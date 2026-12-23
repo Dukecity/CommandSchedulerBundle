@@ -64,7 +64,7 @@ class ExecutionHistoryTest extends KernelTestCase
         $execution = $executions[0];
         $this->assertSame(1, $execution->getScheduledCommandId());
         $this->assertSame('CommandTestOne', $execution->getName());
-        $this->assertSame('debug:container', $execution->getCommand());
+        $this->assertSame('debug:event-dispatcher', $execution->getCommand());
         $this->assertSame(ExecutionStatus::Succeeded, $execution->getStatus());
         $this->assertTrue($execution->isSuccessful());
         $this->assertSame(0, $execution->getReturnCode());
@@ -84,7 +84,7 @@ class ExecutionHistoryTest extends KernelTestCase
         $this->execute(1);
 
         $output = (string) $this->history->findLatest(1)[0]->getOutput();
-        $this->assertSame(4000, mb_strlen($output), 'debug:container writes more');
+        $this->assertSame(4000, mb_strlen($output), 'debug:event-dispatcher writes more');
         $this->assertStringStartsWith('…', $output);
     }
 

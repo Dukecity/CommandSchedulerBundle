@@ -52,6 +52,8 @@ doctrine:
                 prefix: Dukecity\CommandSchedulerBundle\Tests\Entity
 
 dukecity_command_scheduler:
+    # no security-bundle in this application
+    access_role: ~
     lock_timeout: 300
     scheduled_command_class: Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand
     # the history entity has its own mapping: also mapped with a custom entity class

@@ -104,7 +104,7 @@ class CustomEntityIntegrationTest extends WebTestCase
         $this->assertContains(ScheduledCommandExecution::class, $mappedClasses);
 
         $command = new TestCustomScheduledCommand();
-        $command->setName('custom-history')->setCommand('debug:container')->setCronExpression('@daily');
+        $command->setName('custom-history')->setCommand('debug:event-dispatcher')->setCronExpression('@daily');
         $this->em->persist($command);
         $this->em->flush();
 
@@ -187,7 +187,7 @@ class CustomEntityIntegrationTest extends WebTestCase
         /** @var TestCustomScheduledCommand $entity */
         $entity = $factory->create();
         $entity->setName('custom-fields-test')
-            ->setCommand('debug:container')
+            ->setCommand('debug:event-dispatcher')
             ->setCronExpression('* * * * *')
             ->setCustomField('my-custom-value')
             ->setCategory('my-category');

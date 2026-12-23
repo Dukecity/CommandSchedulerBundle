@@ -33,7 +33,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
 
         $this->assertStringContainsString('Start : Execute', $output);
         $this->assertStringContainsString('CommandTestFive: NOT ALLOWED', $this->normalize($output));
-        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:event-dispatcher', $output);
         $this->assertStringContainsString('CommandTestFour: debug:router', $output);
 
         // the second call should show that no commands needs exceution
@@ -90,7 +90,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
         $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
 
         $this->assertStringContainsString('CommandTestFour: SKIPPED (locked by another process)', $output);
-        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:event-dispatcher', $output);
 
         $this->em->clear();
         $this->assertTrue(self::findCommand(4, $this->em)->isLocked(), 'lock of the other process is kept');
@@ -114,7 +114,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
         $output = $this->normalize($this->executeCommand(ExecuteCommand::class)->getDisplay());
 
         $this->assertStringContainsString('CommandTestFour: SKIPPED (no longer due', $output);
-        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:event-dispatcher', $output);
 
         $this->em->clear();
         $command = self::findCommand(4, $this->em);
@@ -195,31 +195,64 @@ class ExecuteCommandTest extends AbstractCommandTestCase
     {
         $this->loadScheduledCommandFixtures();
         $this->disableNotAllowedFixture();
-        self::findCommand(1, $this->em)->setCommand('debug:container')->setArguments('--unknown-option')->setExecuteImmediately(true);
+        self::findCommand(1, $this->em)->setCommand('debug:event-dispatcher')->setArguments('--unknown-option')->setExecuteImmediately(true);
         $this->em->flush();
 
         $output = $this->executeCommand(ExecuteCommand::class, [], expectedExitCode: Command::FAILURE)->getDisplay();
 
-        $this->assertStringContainsString('CommandTestOne: ERROR -1: debug:container', $this->normalize($output));
+        $this->assertStringContainsString('CommandTestOne: ERROR -1: debug:event-dispatcher', $this->normalize($output));
     }
 
     /**
-     * Another scheduler:execute on this host is still running: nothing is executed, no failure.
+     * Another scheduler:execute of this application is still running on this host: nothing is executed, no failure.
      */
     public function testParallelRunIsRefused(): void
     {
         $this->loadScheduledCommandFixtures();
-        // the lock of Symfony's LockableTrait
-        $lock = new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore())->createLock('scheduler:execute');
-        $this->assertTrue($lock->acquire());
 
-        try {
-            $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
-        } finally {
-            $lock->release();
-        }
+        $output = $this->executeWhileLocked($this->cacheDir());
 
         $this->assertStringContainsString('The command is already running in another process.', $output);
         $this->assertSame([], self::service(ExecutionEventRecorder::class)->events);
+    }
+
+    /**
+     * The lock is not shared with other applications (or environments) on the same host.
+     */
+    public function testRunOfAnotherApplicationDoesNotBlock(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->disableNotAllowedFixture();
+
+        $output = $this->executeWhileLocked($this->cacheDir().'/other-app');
+
+        $this->assertStringNotContainsString('The command is already running in another process.', $output);
+        $this->assertNotSame([], self::service(ExecutionEventRecorder::class)->events);
+    }
+
+    /**
+     * %kernel.cache_dir%: the resolved path, unlike KernelInterface::getCacheDir().
+     */
+    private function cacheDir(): string
+    {
+        $cacheDir = self::getContainer()->getParameter('kernel.cache_dir');
+        $this->assertIsString($cacheDir);
+
+        return $cacheDir;
+    }
+
+    /**
+     * Run scheduler:execute while the application with this cache directory holds its lock (Symfony's LockableTrait).
+     */
+    private function executeWhileLocked(string $cacheDir): string
+    {
+        $lock = new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore())->createLock(ExecuteCommand::lockName($cacheDir));
+        $this->assertTrue($lock->acquire());
+
+        try {
+            return $this->executeCommand(ExecuteCommand::class)->getDisplay();
+        } finally {
+            $lock->release();
+        }
     }
 }

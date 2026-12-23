@@ -43,10 +43,12 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - New option `register_migrations`: the bundle ships Doctrine migrations (portable schema API) that create its tables or complete those of older versions, the history table only with `execution_history` (see README)
 - New read-only JSON API v2 (`/command-scheduler/api/v2/...`): commands, executions, monitor (503), console commands, cron translation; snake_case, ISO 8601 dates, RFC 9457 problem details. It replaces API v1
 - API v2: commands have an `invalid_schedule` field (`next_execution` is `null` for disabled, running and invalid commands alike)
+- API v2: the cron translation falls back from a region without its own translation to the language (`lang=pt_BR` returned 422, now `pt`); `lang` in the response is the language of the description
 - New command `scheduler:enable [name] [--all]`, the counterpart of `scheduler:disable` (like it, it can't be scheduled)
 
 #### Changes
 
+- List UI: the tooltip of the cron expression is shown in the language of the user again (#168); `cron_translate` falls back from the region (`pt_BR`) to the language, then to English
 - List UI: the unlock / disable confirm dialogs show the confirmation question instead of the button label; enabling a command no longer asks to "disable" it
 - `scheduler:monitor --dump` shows the mail subject built from `monitor_mail_subject`
 - New `ScheduledCommandLocker` and `Schedule\LockTimeout`: locking at execution start, unlocking at the end and manual unlocking (`scheduler:unlock`, GUI) in one place, one lock timeout rule for `scheduler:monitor`, `/command-scheduler/monitor` and `scheduler:unlock`
@@ -67,6 +69,8 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - Fix open redirect via the `referer` parameter of the execute/unlock actions
 - Fix path traversal in `logFile` (anchored validation + basename at execution)
 - Console command details API respects excluded/included namespaces
+- `process_isolation`: the arguments of a scheduled command can no longer change the environment of its process (`--env`, `-e`, `--`)
+- Ping back URLs are also redacted in the log if the HTTP client normalized them, and in the list page and its CSV export (new Twig filter `redact_url`)
 - `scheduler:execute` refuses commands outside `excluded_commands` / `excluded_command_namespaces` / `included_command_namespaces` (also when abbreviated), see UPGRADE
 - Validate the `lang` parameter of `/command-scheduler/api/trans_cron_expression` (path traversal / file inclusion in the cron translator)
 - The `referer` redirect of the execute/unlock actions is relative and no longer uses the Host header
@@ -74,16 +78,18 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - The monitor endpoint only returns the number of failed commands; the list of failed commands is opt-in via `monitor_endpoint_details: true` and never contains arguments and log files (BC break, see UPGRADE)
 - Commands with direct database / secrets / file system access or that destroy data (`doctrine:query:sql`, `doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:migrations:migrate`, `error:dump`, `session:clear`, `secrets:*`, `make:*`, ...) and `scheduler:start` / `scheduler:stop` are excluded by default; opt-in via `allow_dangerous_commands: true`, see UPGRADE
 - More commands are excluded by default: `translation:pull`, `dotenv:dump`, `importmap:require|remove|update`, `doctrine:migrations:diff|generate|dump-schema`, `server:dump` and the `scheduler:*` commands that manage other scheduled commands (`add`, `remove`, `delete`, `disable`, `unlock`, `execute`, `execute-immediately`), see UPGRADE
+- Also excluded by default: `debug:container`, `debug:config`, `debug:dotenv` (print secrets), `mailer:test`, `assets:install`, `translation:extract`, `messenger:failed:remove`, `server:log`, `scheduler:sync`, see UPGRADE
 - The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (clickjacking)
 - The create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - The PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
 - Ping back URLs (which usually contain a secret token) are redacted in log entries, including HTTP client error messages
 - Default `log_path` is `%kernel.logs_dir%/command-scheduler` (created on demand), so a scheduled command can't write into the application log (BC break, see UPGRADE)
 - Neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
-- New option `access_role`: the bundle checks the role itself on every page and API endpoint except the monitor endpoint, in addition to the `access_control` rules of the application (see README)
+- New option `access_role`, default `ROLE_ADMIN`: the bundle checks the role itself on every page and API endpoint except the monitor endpoint, in addition to the `access_control` rules of the application; `null` turns it off (BC break, see UPGRADE)
 
 #### Fixes
 
+- `scheduler:execute` of different applications (or environments) on the same server no longer block each other: the lock was shared by the whole host, it now belongs to the application (see UPGRADE)
 - Edit form: use the Bootstrap 5 form theme, so every field is styled (the ping back URLs and notes had no styling, the check boxes were misaligned) and validation errors are shown next to their field; the left card is titled "Settings"; Cancel and Save on one line; `float-end` instead of the Bootstrap 4 `float-right` on the list page
 - Return 404 instead of 500 for unknown scheduled command ids in list actions
 - Unknown ids larger than the INTEGER column (e.g. `/command-scheduler/detail/edit/2147483648`) return 404 instead of a database error on PostgreSQL

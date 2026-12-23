@@ -66,6 +66,25 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * Ping back URLs usually contain a secret token: hidden columns are part of the page and of the CSV export.
+     */
+    public function testPingBackUrlsAreRedacted(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $command = $this->em->find(ScheduledCommand::class, 1);
+        $this->assertNotNull($command);
+        $command->setPingBackUrl('https://hc-ping.com/s3cret-token')->setPingBackFailedUrl('https://example.com/?token=s3cret-token');
+        $this->em->flush();
+
+        $this->client->request('GET', '/command-scheduler/list');
+
+        $content = (string) $this->client->getResponse()->getContent();
+        $this->assertStringContainsString('https://hc-ping.com/***', $content);
+        $this->assertStringContainsString('https://example.com/***', $content);
+        $this->assertStringNotContainsString('s3cret-token', $content);
+    }
+
+    /**
      * The list has state-changing buttons: other sites must not frame it (clickjacking).
      */
     public function testListCannotBeFramedByOtherSites(): void
@@ -353,6 +372,33 @@ class ListControllerTest extends WebTestCase
 
         $this->assertStringContainsString("en cours d'exécution", $confirm);
         $this->assertStringContainsString('d&#039;exécution', (string) $this->client->getResponse()->getContent(), 'apostrophe is HTML escaped');
+    }
+
+    /**
+     * The tooltip of the cron expression is in the language of the user (pt_BR: cron-translator only knows "pt").
+     */
+    #[DataProvider('cronTooltips')]
+    public function testCronTooltipIsTranslated(string $acceptLanguage, string $expected): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $command = self::entityManager()->find(ScheduledCommand::class, 1);
+        $this->assertNotNull($command);
+        $command->setCronExpression('* * * * *');
+        self::entityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/command-scheduler/list', server: ['HTTP_ACCEPT_LANGUAGE' => $acceptLanguage]);
+
+        $this->assertGreaterThan(0, $crawler->filter(sprintf('td span[title="%s"]', $expected))->count());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function cronTooltips(): iterable
+    {
+        yield 'en' => ['en', 'Every minute'];
+        yield 'de' => ['de', 'Jede Minute'];
+        yield 'pt_BR' => ['pt-BR', 'Todos os minutos'];
     }
 
     /**

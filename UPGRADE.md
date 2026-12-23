@@ -16,7 +16,8 @@ marked "BC break" need a change on your side; the others describe changed behavi
 3. **Update the database schema**, see [Database](#database).
 4. **Install the assets again**: `php bin/console assets:install` (jQuery and select2 were removed, new scripts).
 5. **Check the configuration**: remove `ping_back_provider`; the default `log_path` changed
-   ([log files](#command-log-files-moved-to-varlogcommand-scheduler-bc-break)); `lock_timeout` is validated.
+   ([log files](#command-log-files-moved-to-varlogcommand-scheduler-bc-break)); `lock_timeout` is validated;
+   the GUI and the API require [`ROLE_ADMIN`](#security-the-gui-and-the-api-require-role_admin-bc-break) (`access_role`).
 6. **Check the existing scheduled commands**:
    - commands that are [dangerous](#security-dangerous-commands-are-excluded-by-default) or
      [excluded](#security-excluded-commands-are-not-executed) stop running;
@@ -134,6 +135,17 @@ dukecity_command_scheduler:
 `scheduler:execute` and `scheduler:execute-immediately` joined the dangerous commands: they change the configuration
 or code of the application, never return (blocking all other scheduled commands) or let a scheduled command manage
 other scheduled commands. `scheduler:list`, `scheduler:monitor` and `scheduler:test` stay allowed.
+
+Also excluded:
+
+- `debug:container` (`--env-vars`), `debug:config` (`--resolve-env`) and `debug:dotenv` print the values of secrets
+  and environment variables into the log file and the execution history;
+- `mailer:test` sends a mail with any sender, recipient and content;
+- `assets:install` writes into any directory, `translation:extract` rewrites the translation files;
+- `messenger:failed:remove` deletes failed messages;
+- `server:log` never returns;
+- `scheduler:sync` manages other scheduled commands: run it on deployment.
+
 Check existing records; to schedule them anyway, set `allow_dangerous_commands: true`.
 
 ### Security: excluded commands are not executed
@@ -187,16 +199,28 @@ URL (`https://hc-ping.com/***`): path and query usually carry a secret token.
 ### Translation API: `lang` must be a language code
 
 The cron translation of the API (`/command-scheduler/api/v2/cron-expressions/translate`) only accepts a language code
-with an optional region (`en`, `de`, `zh-TW`, `pt_BR`) as `lang`; anything else returns 400.
+with an optional region (`en`, `de`, `zh-TW`, `pt_BR`) as `lang`; anything else returns 400. A region without its own translation falls back to the language
+(`pt_BR` => `pt`), `lang` in the response is the language of the description; an unknown language returns 422.
 
 The `referer` redirect of `execute` and `unlock` is now relative (`Location: /path`) instead of absolute.
 
-### New option `access_role`
+### Security: the GUI and the API require `ROLE_ADMIN` (BC break)
 
-Optional, default `null` (no change). Set it (e.g. `ROLE_ADMIN`) to let the bundle require the role on every page
-and API endpoint except `/command-scheduler/api/v2/monitor`, in addition to your `access_control` rules. Requires
-`symfony/security-bundle` and a firewall covering `/command-scheduler`; without it, requests fail with a
-`LogicException` instead of being served unprotected.
+The new option `access_role` (default `ROLE_ADMIN`) is checked by the bundle on every page and API endpoint except
+`/command-scheduler/api/v2/monitor`, in addition to your `access_control` rules. Before, an application without such a
+rule let everybody schedule console commands. What to do:
+
+- Your users have `ROLE_ADMIN` (also through the role hierarchy): nothing.
+- Your `access_control` rule for `/command-scheduler` uses another role: set `access_role` to it, otherwise these
+  users get a 403.
+- API clients: they need the role as well.
+- No `symfony/security-bundle`, or the routes are protected in another way (e.g. by a proxy): set `access_role: null`.
+  Without the security bundle the pages fail with a `LogicException` until you do. Console commands are not affected.
+
+```yaml
+dukecity_command_scheduler:
+    access_role: ROLE_OPS       # or null: no check by the bundle
+```
 
 ### Security: PID file of `scheduler:start` moved out of the temp directory (BC break)
 
@@ -273,6 +297,13 @@ locked command, it is no failure for the exit code.
 allowed or not found; previously it always exited with `0`. A command skipped because it is locked by another
 process is no failure. If a wrapper (cron, systemd, CI) treats a non-zero exit code as an error of the scheduler
 itself, adjust it, or rely on it to get notified about failed commands.
+
+### `scheduler:execute` lock per application
+
+The lock against parallel `scheduler:execute` runs had the same name for every application on a server: they blocked
+each other ("The command is already running in another process."). It now belongs to the application and environment
+(`%kernel.cache_dir%`). A scheduled command is still never run twice at the same time: it has its own lock in the
+database.
 
 ### Scheduler daemon and monitor
 
@@ -604,7 +635,7 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   (`$scheduledCommandClass` and the former last argument `ScheduledCommandQueryService` were removed).
   A command locked by another process is not run (`RESULT_LOCKED`, -2); unknown commands, invalid arguments and
   exceptions give `RESULT_ERROR` (-1).
-- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, DueCommands, string $environment)`. The scheduled
+- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, DueCommands, string $environment, string $cacheDir)`. The scheduled
   commands run in `%kernel.environment%` (the environment of `scheduler:execute`); previously the environment fell back
   to `test` when the `--env` option was not available (e.g. a command tester or a custom console application).
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.

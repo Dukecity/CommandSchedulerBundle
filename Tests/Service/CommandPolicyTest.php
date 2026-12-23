@@ -27,7 +27,7 @@ class CommandPolicyTest extends TestCase
     {
         $policy = new CommandPolicy(excludedNamespaces: ['debug']);
 
-        $this->assertFalse($policy->isCommandAllowed('debug:container'));
+        $this->assertFalse($policy->isCommandAllowed('debug:router'));
         $this->assertTrue($policy->isCommandAllowed('cache:clear'));
         $this->assertTrue($policy->isCommandAllowed('about'));
     }
@@ -37,7 +37,7 @@ class CommandPolicyTest extends TestCase
         $policy = new CommandPolicy(includedNamespaces: ['cache']);
 
         $this->assertTrue($policy->isCommandAllowed('cache:clear'));
-        $this->assertFalse($policy->isCommandAllowed('debug:container'));
+        $this->assertFalse($policy->isCommandAllowed('debug:router'));
         $this->assertFalse($policy->isCommandAllowed('about'));
     }
 
@@ -64,13 +64,17 @@ class CommandPolicyTest extends TestCase
             'session:clear', 'translation:push', 'scheduler:start', 'scheduler:stop',
             'translation:pull', 'dotenv:dump', 'importmap:require', 'doctrine:migrations:diff', 'server:dump',
             'scheduler:add', 'scheduler:remove', 'scheduler:delete', 'scheduler:disable', 'scheduler:enable', 'scheduler:unlock',
-            'scheduler:execute', 'scheduler:execute-immediately',
+            'scheduler:execute', 'scheduler:execute-immediately', 'scheduler:sync',
+            'debug:container', 'debug:config', 'debug:dotenv', 'mailer:test', 'messenger:failed:remove',
+            'assets:install', 'translation:extract', 'server:log',
         ] as $name) {
             $this->assertFalse($policy->isCommandAllowed($name), $name);
         }
 
         $this->assertTrue($policy->isCommandAllowed('doctrine:schema:validate'));
         $this->assertTrue($policy->isCommandAllowed('cache:clear'));
+        $this->assertTrue($policy->isCommandAllowed('debug:router'));
+        $this->assertTrue($policy->isCommandAllowed('messenger:consume'));
         $this->assertTrue($policy->isCommandAllowed('scheduler:list'));
         $this->assertTrue($policy->isCommandAllowed('scheduler:monitor'));
         $this->assertTrue($policy->isCommandAllowed('scheduler:test'));

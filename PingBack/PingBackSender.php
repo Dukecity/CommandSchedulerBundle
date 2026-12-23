@@ -79,12 +79,24 @@ class PingBackSender
             $this->logger->error('ScheduledCommand: PingBack failed', [
                 'name' => $name,
                 'pingBackUrl' => $loggedUrl,
-                // HTTP client exceptions quote the full URL
-                'message' => str_replace($url, $loggedUrl, $e->getMessage()),
+                'message' => self::redactMessage($e->getMessage(), $url),
             ]);
         }
 
         return false;
+    }
+
+    /**
+     * HTTP client exceptions quote the full URL, usually normalized (e.g. "%7E" => "~", "host?a" => "host/?a"):
+     * redact every URL of the message, not only the exact one.
+     */
+    private static function redactMessage(string $message, string $url): string
+    {
+        return (string) preg_replace_callback(
+            '~[a-z][a-z0-9+.-]*://[^\s"]+~i',
+            static fn (array $matches): string => self::redactUrl($matches[0]),
+            str_replace($url, self::redactUrl($url), $message),
+        );
     }
 
     /**

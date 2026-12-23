@@ -10,6 +10,7 @@ use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
+use Dukecity\CommandSchedulerBundle\Twig\CronExpressionExtension;
 use Lorisleiva\CronTranslator\CronTranslator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
@@ -175,6 +176,9 @@ class ApiV2Controller extends AbstractBaseController
 
     /**
      * GET /cron-expressions/translate?expression=...&lang=en: human readable description of a cron expression.
+     *
+     * A region without its own translation falls back to the language ("pt_BR" => "pt"), "lang" in the response is the
+     * language of the description. There is no fallback to English: an unknown language is an error (422).
      */
     public function translateCronExpression(Request $request): JsonResponse
     {
@@ -194,15 +198,20 @@ class ApiV2Controller extends AbstractBaseController
             return $this->problem(Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('"%s" is not a valid cron expression.', $expression));
         }
 
-        try {
-            $description = CronTranslator::translate($expression, $lang);
-        } catch (\Throwable $e) {
-            $this->logger->notice('API v2: cron expression could not be translated', ['expression' => $expression, 'lang' => $lang, 'message' => $e->getMessage()]);
+        $message = '';
+        foreach (CronExpressionExtension::languages($lang) as $language) {
+            try {
+                $description = CronTranslator::translate($expression, $language);
 
-            return $this->problem(Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('"%s" could not be translated.', $expression));
+                return new JsonResponse(['data' => ['expression' => $expression, 'lang' => $language, 'description' => $description]]);
+            } catch (\Throwable $e) {
+                $message = $e->getMessage();
+            }
         }
 
-        return new JsonResponse(['data' => ['expression' => $expression, 'lang' => $lang, 'description' => $description]]);
+        $this->logger->notice('API v2: cron expression could not be translated', ['expression' => $expression, 'lang' => $lang, 'message' => $message]);
+
+        return $this->problem(Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('"%s" could not be translated.', $expression));
     }
 
     /**

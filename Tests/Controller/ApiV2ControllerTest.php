@@ -77,7 +77,7 @@ class ApiV2ControllerTest extends WebTestCase
             'id', 'name', 'command', 'arguments', 'cron_expression', 'priority', 'enabled', 'locked',
             'execute_immediately', 'last_execution', 'last_return_code', 'next_execution', 'invalid_schedule', 'log_file', 'timeout', 'catch_up', 'retries', 'retry_delay', 'retry_count', 'retry_at', 'defined_in_code', 'tags', 'notes',
         ], array_keys($one));
-        $this->assertSame('debug:container', $one['command']);
+        $this->assertSame('debug:event-dispatcher', $one['command']);
         $this->assertSame('--help', $one['arguments']);
         $this->assertTrue($one['enabled']);
         $this->assertSame(['billing', 'nightly'], $one['tags']);
@@ -231,10 +231,10 @@ class ApiV2ControllerTest extends WebTestCase
     public function testConsoleCommands(): void
     {
         $data = self::asArray($this->get('/console-commands')['data']);
-        $assets = self::asArray($data['assets']);
+        $cache = self::asArray($data['cache']);
 
-        $this->assertContains('assets:install', $assets);
-        $this->assertSame(array_values($assets), $assets, 'lists, not maps');
+        $this->assertContains('cache:warmup', $cache);
+        $this->assertSame(array_values($cache), $cache, 'lists, not maps');
         // excluded by the test configuration
         $this->assertArrayNotHasKey('scheduler', $data);
         $this->assertNotContains('lint:yaml', self::asArray($data['lint'] ?? []));
@@ -247,7 +247,7 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertSame(['about'], array_keys($data));
         $this->assertSame('about', $data['about']['name']);
 
-        $this->assertArrayHasKey('assets:install', $this->get('/console-commands/details')['data']);
+        $this->assertArrayHasKey('cache:warmup', $this->get('/console-commands/details')['data']);
     }
 
     public function testConsoleCommandDetailsOfOnlyExcludedCommands(): void
@@ -294,9 +294,26 @@ class ApiV2ControllerTest extends WebTestCase
         yield 'trailing newline' => ['en%0A'];
     }
 
-    public function testTranslateCronExpressionWithRegionalLocale(): void
+    /**
+     * "lang" in the response is the language of the description.
+     */
+    #[DataProvider('provideRegionalLocales')]
+    public function testTranslateCronExpressionWithRegionalLocale(string $lang, string $expectedLang, string $expectedDescription): void
     {
-        $this->assertSame('zh-TW', $this->get('/cron-expressions/translate?expression=@daily&lang=zh-TW')['data']['lang']);
+        $data = $this->get('/cron-expressions/translate?expression='.rawurlencode('* * * * *').'&lang='.$lang)['data'];
+
+        $this->assertSame(['expression' => '* * * * *', 'lang' => $expectedLang, 'description' => $expectedDescription], $data);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function provideRegionalLocales(): iterable
+    {
+        yield 'own translation' => ['zh-TW', 'zh-TW', '每分鐘'];
+        yield 'own translation, underscore' => ['zh_TW', 'zh-TW', '每分鐘'];
+        yield 'falls back to the language' => ['pt_BR', 'pt', 'Todos os minutos'];
+        yield 'falls back to the language, hyphen' => ['de-AT', 'de', 'Jede Minute'];
     }
 
     public function testOnlyGetIsAllowed(): void

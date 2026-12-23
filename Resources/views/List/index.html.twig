@@ -79,7 +79,7 @@
                     {%- endfor -%}
                 </td>
                 <td>
-                    <span title="{{ command.cronExpression|cron_translate }}">{{ command.cronExpression }}</span>
+                    <span title="{{ command.cronExpression|cron_translate(app.request.locale) }}">{{ command.cronExpression }}</span>
                 </td>
                 <td>
                     {{ command.logFile }}
@@ -107,10 +107,10 @@
                     {{ command.notes }}
                 </td>
                 <td class="text-right">
-                    {{ command.pingBackUrl }}
+                    {{ command.pingBackUrl|redact_url }}
                 </td>
                 <td class="text-right">
-                    {{ command.pingBackFailedUrl }}
+                    {{ command.pingBackFailedUrl|redact_url }}
                 </td>
                 <td class="action-container text-right dukecity-actions">
                     {% if command.locked == true %}

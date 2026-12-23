@@ -40,6 +40,7 @@ use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Dukecity\CommandSchedulerBundle\Sync\ScheduledCommandSynchronizer;
 use Dukecity\CommandSchedulerBundle\Twig\CronExpressionExtension;
+use Dukecity\CommandSchedulerBundle\Twig\PingBackExtension;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\AllowedCommandValidator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ReferenceConfigurator;
@@ -150,6 +151,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([service(CommandParser::class)])
         ->tag('form.type', ['alias' => 'command_choice']);
     $services->set(CronExpressionExtension::class)->tag('twig.extension');
+    $services->set(PingBackExtension::class)->tag('twig.extension');
 
     // console commands
 
@@ -157,7 +159,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args($arguments)
         ->tag('console.command');
 
-    $command(ExecuteCommand::class, [service(CommandSchedulerExecution::class), service(DueCommands::class), '%kernel.environment%']);
+    $command(ExecuteCommand::class, [service(CommandSchedulerExecution::class), service(DueCommands::class), '%kernel.environment%', '%kernel.cache_dir%']);
     $command(StartSchedulerCommand::class, [
         $store(),
         $option('pid_file'),
