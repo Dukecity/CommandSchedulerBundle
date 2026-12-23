@@ -63,6 +63,31 @@ abstract class AbstractSchedulerMigration extends AbstractMigration
         }
     }
 
+    /**
+     * @param non-empty-string ...$columnNames
+     */
+    protected function dropColumnsIfExist(Schema $schema, string $tableName, string ...$columnNames): void
+    {
+        if (!$schema->hasTable($tableName)) {
+            return;
+        }
+
+        $current = $schema->getTable($tableName);
+        $editor = $current->edit();
+
+        foreach ($columnNames as $columnName) {
+            if ($current->hasColumn($columnName)) {
+                $editor->dropColumnByUnquotedName($columnName);
+            }
+        }
+
+        $diff = $this->sm->createComparator(new ComparatorConfig()->withReportModifiedIndexes(false))->compareTables($current, $editor->create());
+
+        foreach ($this->platform->getAlterTableSQL($diff) as $sql) {
+            $this->addSql($sql);
+        }
+    }
+
     protected function dropTableIfExists(Schema $schema, string $tableName): void
     {
         if ($schema->hasTable($tableName)) {

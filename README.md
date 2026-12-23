@@ -267,6 +267,21 @@ dukecity_command_scheduler:
 
 The command, its arguments and the allowed commands are still checked by the scheduler before a process is started.
 
+#### Timeout and missed runs per command
+
+Every scheduled command has two more settings (GUI, `scheduler:add --timeout=SECONDS --no-catch-up`):
+
+- **Timeout** (seconds): with `process_isolation` the process is stopped after this time (the run fails with return
+  code -1), instead of after `process_timeout`. The monitor reports the command if it is still locked after this time,
+  instead of after `lock_timeout`. Without `process_isolation` a running command can't be stopped: the timeout is then
+  only used by the monitor.
+- **Catch up missed runs** (default on): a run missed because the scheduler was not running or the command was still
+  running is made up once, as soon as possible. Off: missed runs are skipped and the command runs at its next cron
+  match. It then runs only during the minute of a cron match: if `scheduler:execute` reaches it later (because the
+  commands before it ran long), it is skipped too.
+
+A command never runs twice in parallel, whatever the settings: it is locked while it runs.
+
 #### Execution history
 
 `lastReturnCode` only tells how the last run ended. With `execution_history` every run is stored in the table

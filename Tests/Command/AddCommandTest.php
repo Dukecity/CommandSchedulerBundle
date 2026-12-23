@@ -242,4 +242,38 @@ class AddCommandTest extends AbstractCommandTestCase
             ]],
         ];
     }
+
+    public function testAddWithTimeoutAndWithoutCatchUp(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->executeCommand(AddCommand::class, [
+            'name' => 'with-timeout',
+            'cmd' => 'debug:router',
+            'arguments' => '',
+            'cronExpression' => '@daily',
+            '--timeout' => '120',
+            '--no-catch-up' => true,
+        ])->getDisplay();
+        $this->assertStringContainsString('successfully', $output);
+
+        $command = self::findCommandByName('with-timeout');
+        $this->assertSame(120, $command->getTimeout());
+        $this->assertFalse($command->isCatchUp());
+    }
+
+    public function testAddRejectsAnInvalidTimeout(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->executeCommand(AddCommand::class, [
+            'name' => 'bad-timeout',
+            'cmd' => 'debug:router',
+            'arguments' => '',
+            'cronExpression' => '@daily',
+            '--timeout' => 'soon',
+        ], [], 1)->getDisplay();
+
+        $this->assertStringContainsString('timeout', $output);
+    }
 }

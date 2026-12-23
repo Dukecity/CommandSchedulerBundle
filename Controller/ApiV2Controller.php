@@ -223,6 +223,8 @@ class ApiV2Controller extends AbstractBaseController
             // the cron expression is invalid or never matches a date: the command never runs
             'invalid_schedule' => !CronSchedule::isValid($command->getCronExpression()),
             'log_file' => $command->getLogFile(),
+            'timeout' => $command->getTimeout(),
+            'catch_up' => $command->isCatchUp(),
             'tags' => $command->getTags(),
             'notes' => $command->getNotes(),
         ];

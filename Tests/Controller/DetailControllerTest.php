@@ -12,6 +12,7 @@ use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 
 /**
  * Class DetailControllerTest.
@@ -97,6 +98,8 @@ class DetailControllerTest extends WebTestCase
             'command_scheduler_detail[cronExpression]' => '@daily',
             'command_scheduler_detail[logFile]' => 'one.log',
             'command_scheduler_detail[priority]' => '100',
+            'command_scheduler_detail[timeout]' => '',
+            'command_scheduler_detail[catchUp]' => '1',
             'command_scheduler_detail[save]' => '',
             'command_scheduler_detail[pingBackUrl]' => '',
             'command_scheduler_detail[pingBackFailedUrl]' => '',
@@ -400,5 +403,38 @@ class DetailControllerTest extends WebTestCase
 
         $this->client->request('GET', '/command-scheduler/detail/edit/abc');
         self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testEditSaveTimeoutAndCatchUp(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $form = $crawler->selectButton('Save')->form();
+        $form['command_scheduler_detail[timeout]'] = '600';
+        $catchUp = $form['command_scheduler_detail[catchUp]'];
+        $this->assertInstanceOf(ChoiceFormField::class, $catchUp);
+        $catchUp->untick();
+        $this->client->submit($form);
+
+        self::entityManager()->clear();
+        $command = self::findCommand(1);
+        $this->assertSame(600, $command->getTimeout());
+        $this->assertFalse($command->isCatchUp());
+    }
+
+    public function testTimeoutMustBePositive(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $form = $crawler->selectButton('Save')->form();
+        $form['command_scheduler_detail[timeout]'] = '0';
+        $crawler = $this->client->submit($form);
+
+        // the form is shown again, nothing is saved
+        $this->assertCount(1, $crawler->filter('button[id="command_scheduler_detail_save"]'));
+        self::entityManager()->clear();
+        $this->assertNull(self::findCommand(1)->getTimeout());
     }
 }

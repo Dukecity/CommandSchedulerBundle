@@ -252,6 +252,22 @@
                 <source>detail.command.filter</source>
                 <target>Filtrar comandos</target>
             </trans-unit>
+            <trans-unit id="513">
+                <source>detail.timeout</source>
+                <target>Tempo limite (segundos)</target>
+            </trans-unit>
+            <trans-unit id="514">
+                <source>detail.timeout.help</source>
+                <target>Com "process_isolation" o comando é interrompido após este tempo; o monitor o reporta se ainda estiver em execução. Vazio: valem as opções globais.</target>
+            </trans-unit>
+            <trans-unit id="515">
+                <source>detail.catchUp</source>
+                <target>Recuperar execuções perdidas</target>
+            </trans-unit>
+            <trans-unit id="516">
+                <source>detail.catchUp.help</source>
+                <target>Executar uma vez o quanto antes após execuções perdidas porque o agendador estava parado ou o comando ainda estava em execução. Desmarcado: são ignoradas, o comando é executado no próximo agendamento.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

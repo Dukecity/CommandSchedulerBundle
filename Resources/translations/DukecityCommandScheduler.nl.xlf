@@ -251,6 +251,22 @@
                 <source>detail.command.filter</source>
                 <target>Commando's filteren</target>
             </trans-unit>
+            <trans-unit id="513">
+                <source>detail.timeout</source>
+                <target>Time-out (seconden)</target>
+            </trans-unit>
+            <trans-unit id="514">
+                <source>detail.timeout.help</source>
+                <target>Met "process_isolation" wordt het commando na deze tijd gestopt; de monitor meldt het als het dan nog loopt. Leeg: de globale opties gelden.</target>
+            </trans-unit>
+            <trans-unit id="515">
+                <source>detail.catchUp</source>
+                <target>Gemiste uitvoeringen inhalen</target>
+            </trans-unit>
+            <trans-unit id="516">
+                <source>detail.catchUp.help</source>
+                <target>Na uitvoeringen die gemist zijn omdat de scheduler niet draaide of het commando nog liep, zo snel mogelijk één keer uitvoeren. Uitgevinkt: overslaan, het commando draait op het volgende geplande tijdstip.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

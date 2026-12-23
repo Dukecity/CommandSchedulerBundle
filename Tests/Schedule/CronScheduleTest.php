@@ -183,4 +183,51 @@ class CronScheduleTest extends TestCase
             );
         }
     }
+
+    /**
+     * A command that does not catch up: a run missed while the command was still running (or the scheduler was down)
+     * is skipped, the command runs at its next cron match.
+     */
+    public function testMissedRunIsSkippedWithoutCatchUp(): void
+    {
+        // started at 10:00, its 11:00 and 12:00 runs were missed (e.g. it ran until 12:15): now is 12:30
+        $command = $this->command(lastExecution: '2026-06-15 10:00:02')->setCatchUp(false);
+
+        $this->assertFalse(CronSchedule::isDue($command, $this->now));
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 13:00:00'), CronSchedule::getNextRunDate($command, $this->now));
+
+        // with catch-up (default) it runs once right away
+        $this->assertTrue(CronSchedule::isDue($command->setCatchUp(true), $this->now));
+    }
+
+    /**
+     * Without catch-up the command still runs during the minute of its cron match, even if the scheduler checks it a
+     * few seconds late.
+     */
+    #[DataProvider('provideMinuteOfTheMatch')]
+    public function testRunsInTheMinuteOfItsMatchWithoutCatchUp(string $now, bool $due): void
+    {
+        $command = $this->command(lastExecution: '2026-06-15 11:00:01')->setCatchUp(false);
+
+        $this->assertSame($due, CronSchedule::isDue($command, new \DateTimeImmutable($now)));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function provideMinuteOfTheMatch(): iterable
+    {
+        yield 'just before' => ['2026-06-15 11:59:59', false];
+        yield 'at the match' => ['2026-06-15 12:00:00', true];
+        yield 'late in the minute' => ['2026-06-15 12:00:59', true];
+        yield 'the next minute' => ['2026-06-15 12:01:00', false];
+    }
+
+    public function testNeverExecutedCommandWithoutCatchUpWaitsForItsNextMatch(): void
+    {
+        $command = $this->command(createdAt: '2026-06-15 10:10:00')->setCatchUp(false);
+
+        $this->assertFalse(CronSchedule::isDue($command, $this->now));
+        $this->assertTrue(CronSchedule::isDue($command, new \DateTimeImmutable('2026-06-15 13:00:10')));
+    }
 }

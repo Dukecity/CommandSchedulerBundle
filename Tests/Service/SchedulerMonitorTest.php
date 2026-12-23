@@ -177,4 +177,27 @@ class SchedulerMonitorTest extends KernelTestCase
         $clock->sleep(2);
         $this->assertEqualsCanonicalizing([2, 4], array_map(static fn ($command) => $command->getId(), $monitor->check()->failedCommands));
     }
+
+    /**
+     * The timeout of a command wins over "lock_timeout", in both directions.
+     */
+    public function testTimeoutOfTheCommandWinsOverTheLockTimeout(): void
+    {
+        // command 2 is locked: running for 10 minutes
+        self::findCommand(2, $this->em)->setLastExecution(new \DateTimeImmutable('2026-01-01 10:00:00'));
+        $this->em->flush();
+        $clock = new MockClock('2026-01-01 10:10:00');
+
+        $ids = fn (SchedulerMonitor $monitor): array => array_map(static fn ($command) => $command->getId(), $monitor->check()->failedCommands);
+
+        // lock_timeout 1 hour, but the command may run 5 minutes
+        self::findCommand(2, $this->em)->setTimeout(300);
+        $this->em->flush();
+        $this->assertEqualsCanonicalizing([2, 4], $ids(new SchedulerMonitor($this->store, $this->dispatcher, 3600, $clock)));
+
+        // lock_timeout 5 minutes, but the command may run 1 hour
+        self::findCommand(2, $this->em)->setTimeout(3600);
+        $this->em->flush();
+        $this->assertSame([4], $ids(new SchedulerMonitor($this->store, $this->dispatcher, 300, $clock)));
+    }
 }

@@ -11,7 +11,9 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
  * so they always agree.
  *
  * The schedule is anchored on the last execution, or on the creation if the command never ran.
- * A run that was missed (scheduler not running, command locked) is caught up on the next scheduler:execute.
+ * A run that was missed (scheduler not running, command still running) is caught up once on the next
+ * scheduler:execute, or skipped if the command does not catch up (ScheduledCommandInterface::isCatchUp()): it then
+ * runs only in the minute of a cron match.
  */
 final class CronSchedule
 {
@@ -34,9 +36,12 @@ final class CronSchedule
      * The first cron match after the anchor (last execution, else creation). It is in the past if the
      * command is overdue. null: the command has neither run nor a creation date, it is due right away.
      *
+     * A command that does not catch up skips the missed matches: it is overdue only during the minute of the latest
+     * match (the run of that minute), otherwise its next run is the next match after $now.
+     *
      * @throws \InvalidArgumentException if the cron expression is invalid or never matches a date
      */
-    public static function getScheduledRunDate(ScheduledCommandInterface $command): ?\DateTimeImmutable
+    public static function getScheduledRunDate(ScheduledCommandInterface $command, ?\DateTimeInterface $now = null): ?\DateTimeImmutable
     {
         $cron = new CronExpression((string) $command->getCronExpression());
         $anchor = $command->getLastExecution() ?? $command->getCreatedAt();
@@ -48,7 +53,18 @@ final class CronSchedule
             return null;
         }
 
-        return \DateTimeImmutable::createFromMutable(self::nextRunDate($cron, $anchor));
+        $scheduledRunDate = \DateTimeImmutable::createFromMutable(self::nextRunDate($cron, $anchor));
+        $now = \DateTimeImmutable::createFromInterface($now ?? new \DateTimeImmutable());
+
+        if ($command->isCatchUp() || $scheduledRunDate >= $now) {
+            return $scheduledRunDate;
+        }
+
+        // the latest match at or before now is later than the anchor (the first match after it is overdue)
+        $latestMatch = \DateTimeImmutable::createFromMutable($cron->getPreviousRunDate($now, 0, true));
+        $currentMinute = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
+
+        return $latestMatch >= $currentMinute ? $latestMatch : \DateTimeImmutable::createFromMutable(self::nextRunDate($cron, $now));
     }
 
     /**
@@ -81,7 +97,7 @@ final class CronSchedule
             return true;
         }
 
-        $scheduledRunDate = self::getScheduledRunDate($command);
+        $scheduledRunDate = self::getScheduledRunDate($command, $now);
 
         return null === $scheduledRunDate || $scheduledRunDate <= $now;
     }
@@ -110,7 +126,7 @@ final class CronSchedule
             return $now;
         }
 
-        $scheduledRunDate = self::getScheduledRunDate($command);
+        $scheduledRunDate = self::getScheduledRunDate($command, $now);
 
         return null === $scheduledRunDate || $scheduledRunDate < $now ? $now : $scheduledRunDate;
     }

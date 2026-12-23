@@ -47,6 +47,8 @@ final class SchedulerTables
                 self::column('ping_back_failed_url', Types::STRING)->setLength(255)->setNotNull(false)->create(),
                 self::column('notes', Types::TEXT)->setDefaultValue('')->create(),
                 self::column('tags', Types::JSON)->setNotNull(false)->create(),
+                self::column('timeout', Types::INTEGER)->setNotNull(false)->create(),
+                self::column('catch_up', Types::BOOLEAN)->setDefaultValue(true)->create(),
             )
             ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create())
             // the name Doctrine generates for the unique "name" column

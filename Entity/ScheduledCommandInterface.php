@@ -72,6 +72,20 @@ interface ScheduledCommandInterface extends \Stringable
 
     public function setPingBackFailedUrl(?string $pingBackFailedUrl): static;
 
+    /**
+     * Seconds after which the command counts as timed out, null: the options "process_timeout" / "lock_timeout".
+     */
+    public function getTimeout(): ?int;
+
+    public function setTimeout(?int $timeout): static;
+
+    /**
+     * Whether a missed run (scheduler down, command still running) is caught up once, or skipped.
+     */
+    public function isCatchUp(): bool;
+
+    public function setCatchUp(bool $catchUp): static;
+
     public function getNotes(): string;
 
     public function setNotes(string $notes): static;

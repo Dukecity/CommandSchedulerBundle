@@ -115,6 +115,10 @@ class ScheduledCommandCrudController extends AbstractCrudController
         $logFile = TextField::new('logFile')
             ->setHelp('Plain file name ending with ".log", stored in the log directory (e.g. "my-command.log").');
         $priority = IntegerField::new('priority')->setEmptyData('0');
+        $timeout = IntegerField::new('timeout')
+            ->setHelp('Seconds after which the command counts as timed out (process stopped with "process_isolation", reported by the monitor). Empty: the options "process_timeout" / "lock_timeout".');
+        $catchUp = BooleanField::new('catchUp')
+            ->setHelp('Run once as soon as possible after missed runs (scheduler down, command still running). Off: skip them.');
         $lastExecution = DateTimeField::new('lastExecution')->setFormat('short', 'short');
         $lastReturnCode = IntegerField::new('lastReturnCode');
         $disabled = BooleanField::new('disabled')->renderAsSwitch(false);
@@ -144,7 +148,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
 
         if (Crud::PAGE_DETAIL === $pageName) {
             return [
-                $id, $name, $command, $arguments, $tags, $cronExpression, $priority, $logFile,
+                $id, $name, $command, $arguments, $tags, $cronExpression, $priority, $timeout, $catchUp, $logFile,
                 $disabled, $locked, $executeImmediately, $lastExecution, $lastReturnCode,
                 $pingBackUrl, $pingBackFailedUrl, $notes,
             ];
@@ -158,6 +162,8 @@ class ScheduledCommandCrudController extends AbstractCrudController
             $arguments,
             $cronExpression,
             $priority,
+            $timeout,
+            $catchUp,
             $logFile,
             $tags,
             $disabled,

@@ -31,15 +31,17 @@ final class ProcessCommandRunner
     }
 
     /**
+     * @param int|null $timeout seconds, overrides the timeout of the runner (timeout of the scheduled command)
+     *
      * @return int the exit code of the process
      *
      * @throws ProcessTimedOutException if the command runs longer than the timeout
      * @throws \RuntimeException        if the console script does not exist or PHP cannot be found
      */
-    public function run(string $commandName, ?string $arguments, string $env, OutputInterface $output): int
+    public function run(string $commandName, ?string $arguments, string $env, OutputInterface $output, ?int $timeout = null): int
     {
         $process = new Process($this->buildCommandLine($commandName, $arguments, $env, $output->getVerbosity()));
-        $process->setTimeout($this->timeout);
+        $process->setTimeout($timeout ?? $this->timeout);
 
         return $process->run(static function (string $type, string $buffer) use ($output): void {
             $output->write($buffer, false, OutputInterface::OUTPUT_RAW);
