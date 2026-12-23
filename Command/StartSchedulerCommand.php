@@ -134,6 +134,7 @@ HELP
             throw new \RuntimeException('Unable to start the cron process.');
         } elseif (0 !== $pid) {
             $written = fwrite($pidHandle, (string) $pid);
+            // the lock stays: the child shares the locked file description until it exits
             fclose($pidHandle);
 
             if (false === $written) {
@@ -145,8 +146,7 @@ HELP
             return Command::SUCCESS;
         }
 
-        fclose($pidHandle);
-
+        // $pidHandle stays open (and locked) as long as the scheduler runs, see SchedulerPidFileTrait
         if (-1 === posix_setsid()) {
             throw new \RuntimeException('Unable to set the child process as session leader.');
         }
@@ -155,14 +155,15 @@ HELP
 
         // stopped by a limit: remove the PID file, unless scheduler:stop did already (or another scheduler owns it)
         $this->removeOwnPidFile();
+        fclose($pidHandle);
 
         // the forked child must never return into the caller
         exit(Command::SUCCESS);
     }
 
     /**
-     * Create the PID file exclusively ("x" never follows an existing file or symlink).
-     * A stale file of a scheduler that is no longer running is replaced.
+     * Create and lock the PID file exclusively ("x" never follows an existing file or symlink).
+     * A stale file (not locked: the scheduler is no longer running) is replaced, whatever process has its PID now.
      *
      * @return resource
      *
@@ -178,16 +179,23 @@ HELP
         if (file_exists($this->pidFile) || is_link($this->pidFile)) {
             $runningPid = $this->readPidFile($this->pidFile);
 
-            if ($runningPid > 0 && posix_kill($runningPid, 0)) {
+            if ($this->isPidFileLocked($this->pidFile)) {
                 throw new \RuntimeException(sprintf('The command scheduler is already running (PID %d).', $runningPid));
             }
 
             unlink($this->pidFile);
         }
 
-        $handle = @fopen($this->pidFile, 'x');
+        // "e": processes started by the scheduler (process isolation) must not inherit the descriptor and its lock
+        $handle = @fopen($this->pidFile, 'xe');
         if (false === $handle) {
             throw new \RuntimeException(sprintf('Unable to create the process file "%s".', $this->pidFile));
+        }
+
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+
+            throw new \RuntimeException(sprintf('Unable to lock the process file "%s".', $this->pidFile));
         }
 
         return $handle;

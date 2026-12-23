@@ -241,6 +241,14 @@
                 <source>detail.invalidSchedule</source>
                 <target>Planification invalide</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.changedMeanwhile</source>
+                <target>La commande planifiée a été modifiée par quelqu'un d'autre pendant votre modification, vos changements n'ont pas été enregistrés. Rechargez la page pour voir les valeurs actuelles.</target>
+            </trans-unit>
+            <trans-unit id="511">
+                <source>flash.executeDisabled</source>
+                <target>La commande "%name%" est désactivée, activez-la pour l'exécuter.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

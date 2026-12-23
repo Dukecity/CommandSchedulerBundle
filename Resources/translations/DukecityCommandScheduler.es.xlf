@@ -241,6 +241,14 @@
                 <source>detail.invalidSchedule</source>
                 <target>Programación no válida</target>
             </trans-unit>
+            <trans-unit id="510">
+                <source>detail.changedMeanwhile</source>
+                <target>Otra persona modificó el comando programado mientras lo editabas; tus cambios no se guardaron. Recarga la página para ver los valores actuales.</target>
+            </trans-unit>
+            <trans-unit id="511">
+                <source>flash.executeDisabled</source>
+                <target>El comando "%name%" está desactivado, actívelo para ejecutarlo.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

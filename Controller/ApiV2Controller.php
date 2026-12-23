@@ -5,6 +5,7 @@ namespace Dukecity\CommandSchedulerBundle\Controller;
 use Cron\CronExpression as CronExpressionLib;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
@@ -204,12 +205,8 @@ class ApiV2Controller extends AbstractBaseController
      */
     private function normalizeCommand(ScheduledCommandInterface $command): array
     {
-        try {
-            $nextExecution = $command->getNextRunDate();
-        } catch (\Throwable) {
-            // invalid cron expression
-            $nextExecution = null;
-        }
+        // null for an invalid schedule (see "invalid_schedule"), a disabled or a running command
+        $nextExecution = $command->getNextRunDate();
 
         return [
             'id' => $command->getId(),
@@ -224,6 +221,8 @@ class ApiV2Controller extends AbstractBaseController
             'last_execution' => self::date($command->getLastExecution()),
             'last_return_code' => $command->getLastReturnCode(),
             'next_execution' => self::date($nextExecution),
+            // the cron expression is invalid or never matches a date: the command never runs
+            'invalid_schedule' => !CronSchedule::isValid($command->getCronExpression()),
             'log_file' => $command->getLogFile(),
             'tags' => $command->getTags(),
             'notes' => $command->getNotes(),

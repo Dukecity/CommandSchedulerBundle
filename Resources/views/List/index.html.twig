@@ -139,6 +139,7 @@
                             <i class="bi bi-trash-fill text-danger" title="{{ "action.delete"|trans }}"></i>
                         </button>
                     </form>
+                    {% if command.disabled == false %}
                     <form method="post" action="{{ path('dukecity_command_scheduler_action_execute', {'id': command.id}) }}"
                           class="d-inline" onsubmit="return confirm('{{ "confirm.execute"|trans|e('js') }}')">
                         <input type="hidden" name="_token" value="{{ csrfToken }}">
@@ -146,6 +147,7 @@
                             <i class="bi bi-file-play text-{% if command.executeImmediately == true %}muted{% else %}success{% endif %}" title="{{ "action.execute"|trans }}"></i>
                         </button>
                     </form>
+                    {% endif %}
                 </td>
             </tr>
         {% endfor %}
