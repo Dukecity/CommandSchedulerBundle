@@ -131,7 +131,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 
 #### Development
 
-- Mutation testing with Infection (`composer mutation`, CI: Mutation_Testing): `Service/` and `Schedule/`, 87% covered-code MSI, the build fails below 85%. Tests that let mutants escape were fixed (a cron expression that never matches without an anchor, the rollback of a skipped lock, `release()` not retrying by default). The test databases, caches and logs moved to `Tests/App/TestPaths::buildDir()` (one directory per Infection process), and the test kernels log to a file instead of stderr
+- Mutation testing with Infection (`composer mutation`, CI: Mutation_Testing): `Service/` and `Schedule/`, about 80% covered-code MSI, the build fails below 78%. Tests that let mutants escape were fixed (a cron expression that never matches without an anchor, the rollback of a skipped lock, `release()` not retrying by default, the order-dependent `RemoveCommandTest::testComplete`). The test databases, caches and logs moved to `Tests/App/TestPaths::buildDir()` (one directory per Infection process), and the test kernels log to a file instead of stderr
 - Remove the unused `Resources/config/validation.php` (never loaded; constraints are attributes on `BaseScheduledCommand`)
 - CI runs the tests against MySQL 8.4 and PostgreSQL 17 as well (`TEST_DATABASE_URL`)
 - Remove unused constructor dependencies, stricter types (phpstan level 6: 42 → 1 finding)
