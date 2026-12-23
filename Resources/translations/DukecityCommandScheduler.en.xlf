@@ -307,6 +307,10 @@
                 <source>detail.retryDelay.help</source>
                 <target>Seconds between a failed run and its retry.</target>
             </trans-unit>
+            <trans-unit id="528">
+                <source>detail.card.header.settings</source>
+                <target>Settings</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

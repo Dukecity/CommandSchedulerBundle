@@ -309,6 +309,10 @@
                 <source>detail.retryDelay.help</source>
                 <target>Segundos entre una ejecución fallida y su reintento.</target>
             </trans-unit>
+            <trans-unit id="529">
+                <source>detail.card.header.settings</source>
+                <target>Configuración</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

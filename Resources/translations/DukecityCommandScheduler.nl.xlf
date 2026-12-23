@@ -307,6 +307,10 @@
                 <source>detail.retryDelay.help</source>
                 <target>Seconden tussen een mislukte uitvoering en de herhaling ervan.</target>
             </trans-unit>
+            <trans-unit id="529">
+                <source>detail.card.header.settings</source>
+                <target>Instellingen</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

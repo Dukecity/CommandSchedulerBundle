@@ -190,6 +190,31 @@ class DetailControllerTest extends WebTestCase
         $this->assertSame('@daily', $this->getStoredCommand('CommandTestOne')?->getCronExpression());
     }
 
+    /**
+     * The form uses the Bootstrap 5 theme: every field is styled and an error is shown next to its field.
+     */
+    public function testFormUsesTheBootstrapTheme(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        foreach (['name', 'logFile', 'priority', 'timeout', 'retries', 'retryDelay', 'tags', 'arguments', 'cronExpression', 'pingBackUrl', 'pingBackFailedUrl', 'notes'] as $field) {
+            $this->assertStringContainsString('form-control', (string) $crawler->filter('#command_scheduler_detail_'.$field)->attr('class'), $field);
+        }
+        $this->assertStringContainsString('form-select', (string) $crawler->filter('#command_scheduler_detail_command')->attr('class'));
+        foreach (['executeImmediately', 'disabled', 'catchUp'] as $field) {
+            $this->assertStringContainsString('form-check-input', (string) $crawler->filter('#command_scheduler_detail_'.$field)->attr('class'), $field);
+        }
+        $this->assertSame('Settings', trim($crawler->filter('.card-header')->eq(1)->text()));
+
+        $form = $crawler->selectButton('Save')->form();
+        $form->setValues(['command_scheduler_detail[cronExpression]' => 'not a cron']);
+        $crawler = $this->client->submit($form);
+
+        $this->assertStringContainsString('is-invalid', (string) $crawler->filter('#command_scheduler_detail_cronExpression')->attr('class'));
+        $this->assertStringContainsString('not a valid cron expression', $crawler->filter('.invalid-feedback')->text());
+    }
+
     private function getStoredCommand(string $name): ?ScheduledCommandInterface
     {
         $em = self::entityManager();

@@ -308,6 +308,10 @@
                 <source>detail.retryDelay.help</source>
                 <target>Sekunden zwischen einem fehlgeschlagenen Lauf und seiner Wiederholung.</target>
             </trans-unit>
+            <trans-unit id="528">
+                <source>detail.card.header.settings</source>
+                <target>Einstellungen</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

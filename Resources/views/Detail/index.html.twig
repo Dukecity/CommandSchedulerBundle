@@ -1,6 +1,7 @@
 {% extends "@DukecityCommandScheduler/layout.html.twig" %}
 {% trans_default_domain 'DukecityCommandScheduler' %}
-{# % form_theme form 'bootstrap_4_layout.html.twig' %} #}
+{# form-control, form-check, form-text and invalid-feedback for every field #}
+{% form_theme scheduledCommandForm 'bootstrap_5_layout.html.twig' %}
 
 {% block title %}
     {{ 'detail.title'|trans }}
@@ -8,7 +9,6 @@
 
 {% block content %}
 
-    {% set styleConfiguration = {'class': 'form-control'} %}
 <div class="card">
     {{ form_start( scheduledCommandForm) }}
     <div class="card-header">{{ 'list.title'|trans }}</div>
@@ -24,26 +24,20 @@
         <div class="col-lg-6 col-sm-12">
         <div class="card">
             <div class="card-header text-white bg-secondary">
-                {{ 'detail.card.header.title'|trans }}
+                {{ 'detail.card.header.settings'|trans }}
             </div>
             <div class="card-body">
-                {{ form_row( scheduledCommandForm.name, {'attr': styleConfiguration|merge({'placeholder': 'name'}) } ) }}
+                {{ form_row( scheduledCommandForm.name, {'attr': {'placeholder': 'name'} } ) }}
 
-                {{ form_row( scheduledCommandForm.logFile, {'attr': styleConfiguration|merge({'placeholder': 'myFile.log'}) } ) }}
-                {{ form_row( scheduledCommandForm.priority, {'attr': styleConfiguration } ) }}
-                {{ form_row( scheduledCommandForm.timeout, {'attr': styleConfiguration|merge({'min': 1, 'placeholder': '3600'}) } ) }}
-                {{ form_row( scheduledCommandForm.retries, {'attr': styleConfiguration|merge({'min': 0, 'max': 100}) } ) }}
-                {{ form_row( scheduledCommandForm.retryDelay, {'attr': styleConfiguration|merge({'min': 1}) } ) }}
-                {{ form_row( scheduledCommandForm.tags, {'attr': styleConfiguration|merge({'placeholder': 'billing, nightly'}) } ) }}
-                <div>
-                    {{ form_row(scheduledCommandForm.executeImmediately, {label_attr: {class: 'checkbox-custom'} }) }}
-                </div>
-                <div>
-                    {{ form_row(scheduledCommandForm.disabled, {label_attr: {class: 'checkbox-custom'} }) }}
-                </div>
-                <div>
-                    {{ form_row(scheduledCommandForm.catchUp, {label_attr: {class: 'checkbox-custom'} }) }}
-                </div>
+                {{ form_row( scheduledCommandForm.logFile, {'attr': {'placeholder': 'myFile.log'} } ) }}
+                {{ form_row( scheduledCommandForm.priority ) }}
+                {{ form_row( scheduledCommandForm.timeout, {'attr': {'min': 1, 'placeholder': '3600'} } ) }}
+                {{ form_row( scheduledCommandForm.retries, {'attr': {'min': 0, 'max': 100} } ) }}
+                {{ form_row( scheduledCommandForm.retryDelay, {'attr': {'min': 1} } ) }}
+                {{ form_row( scheduledCommandForm.tags, {'attr': {'placeholder': 'billing, nightly'} } ) }}
+                {{ form_row( scheduledCommandForm.executeImmediately ) }}
+                {{ form_row( scheduledCommandForm.disabled ) }}
+                {{ form_row( scheduledCommandForm.catchUp ) }}
             </div>
         </div>
         </div>
@@ -55,12 +49,12 @@
             </div>
             <div class="card-body">
                 {# Form's fields #}
-                {{ form_row( scheduledCommandForm.command, {'attr': {'class': 'form-select', 'data-command-filter': '', 'data-filter-placeholder': 'detail.command.filter'|trans} } ) }}
-                {{ form_row( scheduledCommandForm.arguments, {'attr': styleConfiguration|merge({'placeholder': '--argument1=foo --bar'}) } ) }}
-                {{ form_row( scheduledCommandForm.cronExpression, {'attr': styleConfiguration|merge({'placeholder': '*/10 * * * *'}) } ) }}
-                {{ form_row( scheduledCommandForm.pingBackUrl ) }}
+                {{ form_row( scheduledCommandForm.command, {'attr': {'data-command-filter': '', 'data-filter-placeholder': 'detail.command.filter'|trans} } ) }}
+                {{ form_row( scheduledCommandForm.arguments, {'attr': {'placeholder': '--argument1=foo --bar'} } ) }}
+                {{ form_row( scheduledCommandForm.cronExpression, {'attr': {'placeholder': '*/10 * * * *'} } ) }}
+                {{ form_row( scheduledCommandForm.pingBackUrl, {'attr': {'placeholder': 'https://hc-ping.com/…'} } ) }}
                 {{ form_row( scheduledCommandForm.pingBackFailedUrl ) }}
-                {{ form_row( scheduledCommandForm.notes ) }}
+                {{ form_row( scheduledCommandForm.notes, {'attr': {'rows': 4} } ) }}
             </div>
         </div>
         </div>
@@ -69,9 +63,9 @@
     </div>
     <div class="card-footer">
         {# Form's actions #}
-        <div class="">
-            <a href="{{ path('dukecity_command_scheduler_list') }}" class="btn btn-danger btn-lg float-left" role="button">{{ 'action.cancel'|trans }}</a>
-            {{ form_row( scheduledCommandForm.save, {'attr': {'class': 'btn btn-success btn-lg float-right'} } ) }}
+        <div class="d-flex justify-content-between">
+            <a href="{{ path('dukecity_command_scheduler_list') }}" class="btn btn-danger btn-lg" role="button">{{ 'action.cancel'|trans }}</a>
+            {{ form_widget( scheduledCommandForm.save, {'attr': {'class': 'btn btn-success btn-lg'} } ) }}
         </div>
     </div>
     {{ form_end( scheduledCommandForm ) }}
