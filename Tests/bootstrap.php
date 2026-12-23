@@ -16,6 +16,14 @@ require $file;
 // https://github.com/symfony/symfony/issues/53812#issuecomment-1962740145
 set_exception_handler([new ErrorHandler(), 'handleException']);
 
+// tests in separate processes run this file again: they must not remove the databases and caches of the running suite
+$isChildProcess = false !== getenv('COMMAND_SCHEDULER_TEST_RUN');
+putenv('COMMAND_SCHEDULER_TEST_RUN=1');
+
+if ($isChildProcess) {
+    return;
+}
+
 if (is_dir(__DIR__.'/../build')) {
     // echo "Removing files in the build directory.\n".__DIR__."\n";
     $files = new RecursiveIteratorIterator(

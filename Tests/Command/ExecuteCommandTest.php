@@ -9,6 +9,9 @@ use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Component\Lock\Store\SemaphoreStore;
 
 /**
  * Class ExecuteCommandTest.
@@ -186,5 +189,37 @@ class ExecuteCommandTest extends AbstractCommandTestCase
 
         $this->assertStringContainsString('CommandTestFour: debug:router', $output);
         $this->assertStringNotContainsString('CommandTestOne', $output);
+    }
+
+    public function testFailedCommandIsReported(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->disableNotAllowedFixture();
+        self::findCommand(1, $this->em)->setCommand('debug:container')->setArguments('--unknown-option')->setExecuteImmediately(true);
+        $this->em->flush();
+
+        $output = $this->executeCommand(ExecuteCommand::class, [], expectedExitCode: Command::FAILURE)->getDisplay();
+
+        $this->assertStringContainsString('CommandTestOne: ERROR -1: debug:container', $this->normalize($output));
+    }
+
+    /**
+     * Another scheduler:execute on this host is still running: nothing is executed, no failure.
+     */
+    public function testParallelRunIsRefused(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        // the lock of Symfony's LockableTrait
+        $lock = new LockFactory(SemaphoreStore::isSupported() ? new SemaphoreStore() : new FlockStore())->createLock('scheduler:execute');
+        $this->assertTrue($lock->acquire());
+
+        try {
+            $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
+        } finally {
+            $lock->release();
+        }
+
+        $this->assertStringContainsString('The command is already running in another process.', $output);
+        $this->assertSame([], self::service(ExecutionEventRecorder::class)->events);
     }
 }

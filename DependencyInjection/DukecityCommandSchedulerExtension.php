@@ -52,17 +52,13 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
      */
     public function load(array $configs, ContainerBuilder $container): void
     {
-        // Default
+        /** @var array<string, array<mixed>|scalar|null> $config the nodes of Configuration allow nothing else */
         $config = $this->processConfiguration(new Configuration(), $configs);
 
         $loader = new PhpFileLoader($container, new FileLocator(__DIR__.'/../Resources/config'));
         $loader->load('services.php');
 
         foreach ($config as $key => $value) {
-            if (!is_array($value) && !is_scalar($value) && null !== $value) {
-                throw new \InvalidArgumentException(sprintf('Unsupported value for dukecity_command_scheduler.%s.', $key));
-            }
-
             $container->setParameter('dukecity_command_scheduler.'.$key, $value);
         }
 

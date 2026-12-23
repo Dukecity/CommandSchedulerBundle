@@ -92,11 +92,12 @@ class ScheduledCommandStore
     /**
      * Find all enabled commands whose last execution failed (return code other than 0).
      *
-     * @return ScheduledCommandInterface[]
+     * @return list<ScheduledCommandInterface>
      */
     public function findFailedCommand(): array
     {
-        $result = $this->em->createQueryBuilder()
+        /** @var list<ScheduledCommandInterface> $commands */
+        $commands = $this->em->createQueryBuilder()
             ->select('command')
             ->from($this->scheduledCommandClass, 'command')
             ->where('command.disabled = :disabled')
@@ -106,14 +107,7 @@ class ScheduledCommandStore
             ->getQuery()
             ->getResult();
 
-        if (!is_array($result)) {
-            return [];
-        }
-
-        return array_values(array_filter(
-            $result,
-            static fn (mixed $command): bool => $command instanceof ScheduledCommandInterface
-        ));
+        return $commands;
     }
 
     /**

@@ -7,11 +7,13 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
+use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\Yaml\Yaml;
 
 class DukecityCommandSchedulerExtensionTest extends TestCase
@@ -356,5 +358,61 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         self::assertIsArray($value);
 
         return $value;
+    }
+
+    public function testNullListsAreEmpty(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['excluded_commands' => null]], $builder);
+
+        $this->assertSame([], $builder->getParameter('dukecity_command_scheduler.excluded_commands'));
+    }
+
+    public function testScheduledCommandClassMustBeAString(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('scheduled_command_class must be a class name');
+
+        new DukecityCommandSchedulerExtension()->load([['scheduled_command_class' => 42]], new ContainerBuilder());
+    }
+
+    public function testProcessIsolationRegistersTheProcessRunner(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['process_isolation' => true]], $builder);
+
+        $this->assertSame(
+            ['%dukecity_command_scheduler.console_path%', '%dukecity_command_scheduler.process_timeout%'],
+            $builder->getDefinition(ProcessCommandRunner::class)->getArguments()
+        );
+    }
+
+    public function testOtherResolvedTargetEntitiesAreKept(): void
+    {
+        $builder = new ContainerBuilder();
+        $builder->setParameter('doctrine.orm.resolve_target_entities', ['App\UserInterface' => 'App\User']);
+        new DukecityCommandSchedulerExtension()->load([], $builder);
+
+        $this->assertSame(
+            ['App\UserInterface' => 'App\User', ScheduledCommandInterface::class => ScheduledCommand::class],
+            $builder->getParameter('doctrine.orm.resolve_target_entities')
+        );
+    }
+
+    /**
+     * An extension config can hold any value: the configuration tree refuses it later, with a better message.
+     */
+    public function testPrependIgnoresAConfigThatIsNoArray(): void
+    {
+        $builder = new ContainerBuilder();
+        $migrations = $this->createStub(ExtensionInterface::class);
+        $migrations->method('getAlias')->willReturn('doctrine_migrations');
+        $builder->registerExtension($migrations);
+        $extension = new DukecityCommandSchedulerExtension();
+        $builder->setExtensionConfig($extension->getAlias(), [true, ['register_migrations' => true]]);
+
+        $extension->prepend($builder);
+
+        $this->assertCount(1, $builder->getExtensionConfig('doctrine_migrations'));
     }
 }

@@ -72,4 +72,12 @@ class ProcessCommandRunnerTest extends TestCase
         $this->assertSame(3, $exitCode);
         $this->assertStringContainsString('exiting with 3', $output->fetch());
     }
+
+    public function testMissingPhpBinary(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('The PHP binary could not be found.');
+
+        new ProcessCommandRunner(self::CONSOLE, null, '')->buildCommandLine('app:cmd', null, 'test');
+    }
 }

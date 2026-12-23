@@ -46,12 +46,15 @@
       <directory>./Exception</directory>
       <directory>./EventSubscriber</directory>
       <directory>./Form</directory>
+      <directory>./Migrations</directory>
       <directory>./Notification</directory>
       <directory>./Resources/config</directory>
       <directory>./Schedule</directory>
       <directory>./Service</directory>
+      <directory>./SymfonyScheduler</directory>
       <directory>./Validator</directory>
       <directory>./Twig</directory>
+      <file>./DukecityCommandSchedulerBundle.php</file>
     </include>
     <exclude>
       <directory>./github</directory>
@@ -59,9 +62,6 @@
       <directory>./Resources/doc/integrations</directory>
       <directory>./Tests</directory>
       <directory>./vendor</directory>
-      <!-- forks a background process with an endless scheduling loop: not measurable in tests
-           (scheduler:start / scheduler:stop are covered by StartStopSchedulerCommandTest) -->
-      <file>./Command/StartSchedulerCommand.php</file>
     </exclude>
   </source>
 

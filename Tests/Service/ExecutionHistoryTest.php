@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
+use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
@@ -196,5 +197,30 @@ class ExecutionHistoryTest extends KernelTestCase
         $this->expectException(\InvalidArgumentException::class);
 
         new ExecutionHistory(self::service(ScheduledCommandStore::class), 0);
+    }
+
+    /**
+     * A database error while recording closes the entity manager: it is reset, the next command runs.
+     */
+    public function testEntityManagerClosedByTheHistoryIsReset(): void
+    {
+        $this->em->getConnection()->executeStatement("CREATE TRIGGER refuse_history BEFORE INSERT ON scheduled_command_execution BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        $this->execute(1);
+
+        $this->assertTrue($this->em->isOpen());
+        $this->em->clear();
+        $command = self::findCommand(1, $this->em);
+        $this->assertFalse($command->isLocked());
+        $this->assertSame(0, $command->getLastReturnCode());
+        $this->assertSame([], $this->history->findLatest(1));
+    }
+
+    public function testExecutionOfACommandThatIsNotStoredIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Only executions of stored scheduled commands can be recorded.');
+
+        ScheduledCommandExecution::fromResult(new ScheduledCommand(), ExecutionResult::fromExitCode(0), new ExecutionProfile(new \DateTimeImmutable(), new \DateTimeImmutable()));
     }
 }

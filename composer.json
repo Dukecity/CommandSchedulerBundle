@@ -48,6 +48,7 @@
         "doctrine/doctrine-fixtures-bundle": "^4.3",
         "doctrine/migrations": "^3.10",
         "easycorp/easyadmin-bundle": "^5.10.4",
+        "egulias/email-validator": "^4.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "liip/test-fixtures-bundle": "^3.9",
         "phpstan/phpstan": "^2.1",
@@ -65,7 +66,9 @@
         "symfony/process": "^8.2",
         "symfony/scheduler": "^8.2",
         "symfony/security-bundle": "^8.2",
-        "symfony/var-dumper": "^8.2"
+        "symfony/var-dumper": "^8.2",
+        "twig/cssinliner-extra": "^3.24",
+        "twig/inky-extra": "^3.24"
     },
     "suggest": {
         "ext-pcntl": "For using the scheduler daemon",

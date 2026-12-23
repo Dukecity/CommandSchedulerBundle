@@ -157,7 +157,16 @@ HELP
         $this->removeOwnPidFile();
         fclose($pidHandle);
 
-        // the forked child must never return into the caller
+        $this->terminate();
+    }
+
+    /**
+     * End the forked child: it must never return into the caller.
+     *
+     * @codeCoverageIgnore exit() would end the test run
+     */
+    protected function terminate(): never
+    {
         exit(Command::SUCCESS);
     }
 

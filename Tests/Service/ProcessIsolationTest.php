@@ -55,7 +55,9 @@ class ProcessIsolationTest extends KernelTestCase
     {
         $command = $this->createCommand('ok', 'scheduler:test', '0');
 
-        $result = $this->executor()->execute($command, 'test');
+        $executor = $this->executor();
+        $this->assertTrue($executor->isProcessIsolated());
+        $result = $executor->execute($command, 'test');
 
         $this->assertTrue($result->isSuccessful());
         $this->assertCommandState('ok', 0);

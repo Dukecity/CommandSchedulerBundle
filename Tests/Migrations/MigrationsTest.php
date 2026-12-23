@@ -9,6 +9,7 @@ use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationArray;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Exception\AbortMigration;
+use Doctrine\Migrations\Exception\IrreversibleMigration;
 use Doctrine\Migrations\Tools\Console\Command\ExecuteCommand;
 use Doctrine\Migrations\Tools\Console\Command\MigrateCommand;
 use Doctrine\ORM\EntityManager;
@@ -18,6 +19,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandSchedulerExtension;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
+use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261222000000;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261223000000;
 use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261222000001;
 use PHPUnit\Framework\TestCase;
@@ -219,6 +221,48 @@ class MigrationsTest extends TestCase
         $tester->execute(['versions' => [Version20261222000001::class], '--down' => true], ['interactive' => false]);
 
         $this->assertFalse($this->connection->createSchemaManager()->tablesExist(['scheduled_command_execution']));
+        $this->assertTrue($this->connection->createSchemaManager()->tablesExist(['scheduled_command']));
+    }
+
+    /**
+     * An old table without the unique index on "name": it is added.
+     */
+    public function testMissingIndexIsAdded(): void
+    {
+        $this->createTableOfAnOlderVersion('to_be_removed');
+        $this->connection->executeStatement('DROP INDEX to_be_removed');
+
+        $this->migrate();
+
+        $this->assertSame([], $this->schemaDifference());
+    }
+
+    public function testTimeoutMigrationCanBeRevertedWithoutTheTable(): void
+    {
+        $this->migrate();
+        $this->connection->executeStatement('DROP TABLE scheduled_command');
+
+        $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
+        $exitCode = $tester->execute(['versions' => [Version20261223000000::class], '--down' => true], ['interactive' => false]);
+
+        $this->assertSame(Command::SUCCESS, $exitCode, $tester->getDisplay());
+    }
+
+    /**
+     * The table may be older than the migrations: reverting the baseline never drops it.
+     */
+    public function testBaselineCannotBeReverted(): void
+    {
+        $this->migrate();
+        $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
+
+        try {
+            $tester->execute(['versions' => [Version20261222000000::class], '--down' => true], ['interactive' => false]);
+            $this->fail('The baseline must be irreversible.');
+        } catch (IrreversibleMigration $e) {
+            $this->assertStringContainsString('drop it manually', $e->getMessage());
+        }
+
         $this->assertTrue($this->connection->createSchemaManager()->tablesExist(['scheduled_command']));
     }
 }

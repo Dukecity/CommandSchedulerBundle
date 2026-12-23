@@ -8,6 +8,7 @@ use Doctrine\ORM\OptimisticLockException;
 use Dukecity\CommandSchedulerBundle\Controller\ApiController;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
+use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -384,5 +386,45 @@ class ApiControllerTest extends WebTestCase
         $this->assertTrue($jsonArray['CommandTestOne']['B_INVALID_SCHEDULE']);
         $this->assertNull($jsonArray['CommandTestOne']['DH_NEXT_EXECUTION']);
         $this->assertFalse($jsonArray['CommandTestFour']['B_INVALID_SCHEDULE']);
+    }
+
+    public function testConsoleCommandsFailure(): void
+    {
+        $loader = $this->createStub(CommandLoaderInterface::class);
+        $loader->method('getNames')->willThrowException(new \RuntimeException('broken command'));
+
+        $controller = new ApiController(
+            self::service(ScheduledCommandStore::class),
+            new CommandParser($loader, new CommandPolicy()),
+            new NullLogger(),
+            self::service(SchedulerMonitor::class),
+        );
+        $controller->setContainer(self::getContainer());
+        $response = $controller->getConsoleCommands();
+
+        $this->assertSame(Response::HTTP_EXPECTATION_FAILED, $response->getStatusCode());
+        $this->assertSame([], self::json($response));
+    }
+
+    /**
+     * A name that is not valid UTF-8 can't be encoded: the monitor still reports the failure (HTTP 417).
+     */
+    public function testMonitorDetailsThatCannotBeEncoded(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $this->em->getConnection()->executeStatement("UPDATE scheduled_command SET name = CAST(X'FF' AS TEXT) WHERE id = 4");
+
+        $response = $this->monitor(monitorDetails: true);
+
+        $this->assertSame(Response::HTTP_EXPECTATION_FAILED, $response->getStatusCode());
+        $this->assertSame([], self::json($response));
+    }
+
+    public function testTranslateCronExpressionIntoAnUnknownLanguage(): void
+    {
+        $this->client->request('GET', '/command-scheduler/api/trans_cron_expression/* * * * */xx');
+        self::assertResponseIsSuccessful();
+
+        $this->assertSame(['status' => -2, 'message' => 'Could not translate Cron-Expression'], self::json($this->client->getResponse()));
     }
 }
