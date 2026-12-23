@@ -7,16 +7,23 @@ namespace Dukecity\CommandSchedulerBundle\DependencyInjection;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
+use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\DueCommands;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\SymfonyScheduler\CommandSchedulerScheduleProvider;
+use Dukecity\CommandSchedulerBundle\SymfonyScheduler\RunDueCommandsHandler;
+use Dukecity\CommandSchedulerBundle\SymfonyScheduler\RunDueCommandsMessage;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
  * This is the class that loads and manages your bundle configuration
@@ -88,6 +95,34 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
         if (is_array($history) && true === $history['enabled']) {
             $this->configureExecutionHistory($container, $history['keep']);
         }
+
+        $symfonyScheduler = $config['symfony_scheduler'];
+        if (is_array($symfonyScheduler) && true === $symfonyScheduler['enabled'] && is_string($symfonyScheduler['name'])) {
+            $this->configureSymfonyScheduler($container, $symfonyScheduler['name']);
+        }
+    }
+
+    /**
+     * Option "symfony_scheduler": the schedule "<name>" sends RunDueCommandsMessage every minute, its handler runs the
+     * due commands.
+     */
+    private function configureSymfonyScheduler(ContainerBuilder $container, string $name): void
+    {
+        if (!interface_exists(ScheduleProviderInterface::class) || !interface_exists(MessageBusInterface::class)) {
+            throw new \LogicException('The option "dukecity_command_scheduler.symfony_scheduler" requires symfony/scheduler and symfony/messenger: composer require symfony/scheduler symfony/messenger.');
+        }
+
+        $container->register(CommandSchedulerScheduleProvider::class, CommandSchedulerScheduleProvider::class)
+            ->addTag('scheduler.schedule_provider', ['name' => $name]);
+
+        $container->register(RunDueCommandsHandler::class, RunDueCommandsHandler::class)
+            ->setArguments([
+                new Reference(CommandSchedulerExecution::class),
+                new Reference(DueCommands::class),
+                '%kernel.environment%',
+                new Reference('logger', ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+            ])
+            ->addTag('messenger.message_handler', ['handles' => RunDueCommandsMessage::class]);
     }
 
     /**
