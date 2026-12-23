@@ -143,6 +143,37 @@ class PingBackSubscriberTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function normalizedUrlProvider(): iterable
+    {
+        yield 'query without path' => ['http://93.184.215.14?token=s3cret-token'];
+        yield 'encoded characters' => ['http://93.184.215.14/%7Es3cret-token?t=a b'];
+        yield 'quote' => ["http://93.184.215.14/%7Ea's3cret-token"];
+    }
+
+    /**
+     * The HTTP client normalizes the URL: its exceptions quote another URL than the stored one.
+     */
+    #[DataProvider('normalizedUrlProvider')]
+    public function testNormalizedPingBackUrlIsRedactedInLogs(string $url): void
+    {
+        $quotedUrl = '';
+        $client = new MockHttpClient(static function (string $method, string $requestUrl) use (&$quotedUrl): never {
+            $quotedUrl = $requestUrl;
+
+            throw new TransportException(sprintf('Could not reach "%s" in time.', $requestUrl));
+        });
+        $logger = $this->createRecordingLogger();
+
+        $this->dispatchPostExecution($url, false, $client, $logger);
+
+        $this->assertNotSame($url, $quotedUrl);
+        $this->assertCount(1, $logger->records);
+        $this->assertSame('Could not reach "http://93.184.215.14/***" in time.', $logger->records[0][2]['message']);
+    }
+
+    /**
      * @return AbstractLogger&object{records: list<array{mixed, string, array<mixed>}>}
      */
     private function createRecordingLogger(): AbstractLogger

@@ -65,8 +65,6 @@ final class ProcessCommandRunner
         // the same tokenization as for the in-process execution (quotes, escaped spaces)
         $tokens = new StringInput((string) $arguments)->getRawTokens();
 
-        $commandLine = [$php, $this->consolePath, $commandName, ...$tokens, '--env='.$env, '--no-interaction'];
-
         $verbosityFlag = match (true) {
             $verbosity <= OutputInterface::VERBOSITY_QUIET => '--quiet',
             $verbosity >= OutputInterface::VERBOSITY_DEBUG => '-vvv',
@@ -75,10 +73,13 @@ final class ProcessCommandRunner
             default => null,
         };
 
+        // The options of the scheduler come first: the console uses the first --env and ignores options after "--",
+        // so the arguments of the scheduled command can't change the environment.
+        $options = ['--env='.$env, '--no-interaction'];
         if (null !== $verbosityFlag) {
-            $commandLine[] = $verbosityFlag;
+            $options[] = $verbosityFlag;
         }
 
-        return $commandLine;
+        return [$php, $this->consolePath, $commandName, ...$options, ...$tokens];
     }
 }

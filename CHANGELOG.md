@@ -68,6 +68,8 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - Fix open redirect via the `referer` parameter of the execute/unlock actions
 - Fix path traversal in `logFile` (anchored validation + basename at execution)
 - Console command details API respects excluded/included namespaces
+- `process_isolation`: the arguments of a scheduled command can no longer change the environment of its process (`--env`, `-e`, `--`)
+- Ping back URLs are also redacted in the log if the HTTP client normalized them, and in the list page and its CSV export (new Twig filter `redact_url`)
 - `scheduler:execute` refuses commands outside `excluded_commands` / `excluded_command_namespaces` / `included_command_namespaces` (also when abbreviated), see UPGRADE
 - Validate the `lang` parameter of `/command-scheduler/api/trans_cron_expression` (path traversal / file inclusion in the cron translator)
 - The `referer` redirect of the execute/unlock actions is relative and no longer uses the Host header
