@@ -416,9 +416,33 @@ locked command, it is no failure for the exit code.
 
 The notification and the `SchedulerCommandFailedEvent::getMessage()` lines changed from
 `name: returncode -1, locked: , last execution: ...` to `name: failed, last return code: -1, last execution: ...`;
-the reason is `failed`, `lock timed out` or `invalid schedule` (`MonitorReason::of($command)`). Adjust filters or
-parsers that rely on the old text. The API v2 monitor (`monitor_endpoint_details`) can return the reason
-`invalid_schedule`.
+the reason is `failed`, `lock timed out` or `invalid schedule`. Adjust filters or parsers that rely on the old text.
+The API v2 monitor (`monitor_endpoint_details`) can return the reason `invalid_schedule`.
+
+The monitor records why it reports a command: `MonitorReport::reasonOf($command)`,
+`SchedulerCommandFailedEvent::getReason($command)` / `getReasons()` (new optional second constructor argument) and
+the new optional third argument of `CronMonitorNotification`. `MonitorReason::of($command)` only guesses from the
+state of the command (a locked command whose last run failed counts as failed: it may simply be running); use it
+only without a report.
+
+## Stale locks are reported without `lock_timeout`
+
+With `lock_timeout: false` (the default) the monitor ignored locked commands. A command left locked by a crash
+(`kill -9`, out of memory, a fatal error without `process_isolation`) never ran again, and nobody was told. The
+monitor now reports locks older than one day (`SchedulerMonitor::DEFAULT_STALE_LOCK`) as "lock timed out". Commands
+that legitimately run longer than a day: set `lock_timeout` to more than their runtime. Unlocking
+(`scheduler:unlock`) is unchanged.
+
+## Runtime in the log
+
+The `runtime` of the `ScheduledCommandPostExecution` log entry is the total runtime in seconds (float), e.g. `125.5`,
+instead of the seconds part of the interval as a string (`"05 seconds"`). `getDuration()` on `ExecutionProfile` and
+`SchedulerCommandPostExecutionEvent` returns it.
+
+## New command `scheduler:enable`
+
+`scheduler:enable my-command` or `scheduler:enable --all` enables disabled commands. Like the other scheduler
+management commands it is in `CommandPolicy::DANGEROUS_COMMANDS`: it can't be scheduled.
 
 ## The name of an existing command can't be changed
 

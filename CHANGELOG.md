@@ -89,6 +89,10 @@
 - API v2: commands have an `invalid_schedule` field (`next_execution` is `null` for disabled, running and invalid commands alike)
 - GUI: drop jQuery, select2 and Popper (the command select gets a vanilla search field), remove unused Bootstrap files and source maps (Resources/public: 3.2 MB → 1.0 MB), Bootstrap 5.3.9 and Bootstrap Icons 1.13.2; versions, licenses and checksums of the vendored assets in `Resources/vendor-assets.json` (see UPGRADE)
 - GUI: no inline scripts, event handlers or style attributes, works with a Content-Security-Policy without `'unsafe-inline'` (`js/list.js`, `js/confirm.js` with `data-confirm`), see UPGRADE
+- Fix: the monitor reported a running command whose previous run failed as "lock timed out" (mail, chat, `--dump`, API v2); the monitor records why it reports each command (`MonitorReport::reasonOf()`, `SchedulerCommandFailedEvent::getReason()`)
+- `scheduler:monitor` and the monitor endpoints report locks older than one day also without `lock_timeout`: a command left locked by a crash never runs again and went unnoticed (see UPGRADE)
+- Fix: the runtime in the post-execution log was only the seconds part (a run of 2 minutes 5 seconds was logged as "05 seconds"); it is the total in seconds (new `ExecutionProfile::getDuration()` / `SchedulerCommandPostExecutionEvent::getDuration()`)
+- New command `scheduler:enable [name] [--all]`, the counterpart of `scheduler:disable` (like it, it can't be scheduled)
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

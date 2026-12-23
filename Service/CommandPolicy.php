@@ -57,6 +57,7 @@ class CommandPolicy
         'scheduler:remove',
         'scheduler:delete',
         'scheduler:disable',
+        'scheduler:enable',
         'scheduler:unlock',
         'scheduler:execute',
         'scheduler:execute-immediately',

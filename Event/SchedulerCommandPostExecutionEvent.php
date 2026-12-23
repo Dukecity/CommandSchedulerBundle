@@ -51,6 +51,14 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
         return $this->profile?->getRuntime();
     }
 
+    /**
+     * The runtime in seconds, see ExecutionProfile::getDuration().
+     */
+    public function getDuration(): ?float
+    {
+        return $this->profile?->getDuration();
+    }
+
     public function getException(): \Exception|\Error|\Throwable|null
     {
         return $this->exception;

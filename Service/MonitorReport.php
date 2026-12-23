@@ -12,11 +12,21 @@ final readonly class MonitorReport implements \Countable
 {
     /**
      * @param list<ScheduledCommandInterface> $failedCommands
+     * @param array<int, MonitorReason>       $reasons        why each command is reported, by command id
      */
     public function __construct(
         public array $failedCommands,
         public \DateTimeImmutable $checkedAt,
+        public array $reasons = [],
     ) {
+    }
+
+    /**
+     * Why the command is reported (falls back to a guess, see MonitorReason::of()).
+     */
+    public function reasonOf(ScheduledCommandInterface $command): MonitorReason
+    {
+        return $this->reasons[$command->getId() ?? -1] ?? MonitorReason::of($command);
     }
 
     public function isHealthy(): bool

@@ -55,7 +55,7 @@ class CustomSchedulerCommandSubscriber implements EventSubscriberInterface
             'name' => $event->getCommand()->getName(),
             'status' => $result?->status->value, // succeeded, failed, locked, not_allowed, command_not_found, error
             'returnCode' => $event->getResult(),
-            'runtime' => $event->getRuntime()?->format('%S seconds'),
+            'runtime' => $event->getDuration(), // seconds
         ]);
 
         if (ExecutionStatus::NotAllowed === $result?->status) {

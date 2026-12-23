@@ -6,6 +6,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
@@ -33,6 +34,10 @@ class SchedulerMonitorTest extends KernelTestCase
         $this->em = self::entityManager();
         $this->store = self::service(ScheduledCommandStore::class);
 
+        // fixture 2 is locked since the day before yesterday: a recent lock, unless a test needs an old one
+        self::findCommand(2, $this->em)->setLastExecution(new \DateTimeImmutable('-1 hour'));
+        $this->em->flush();
+
         $this->dispatcher = new EventDispatcher();
         foreach ([SchedulerCommandFailedEvent::class, SchedulerCommandMonitorOkEvent::class] as $eventClass) {
             $this->dispatcher->addListener($eventClass, function (object $event): void {
@@ -58,13 +63,52 @@ class SchedulerMonitorTest extends KernelTestCase
     }
 
     /**
-     * Without "lock_timeout" a running (locked) command is not a failure.
+     * Without "lock_timeout" a running (locked) command is not a failure, unless it is locked for longer than a day:
+     * most likely left locked by a crash, it would never run again and nobody would notice.
      */
-    public function testWithoutLockTimeoutLockedCommandsAreIgnored(): void
+    public function testWithoutLockTimeoutOnlyStaleLocksAreReported(): void
     {
-        $report = new SchedulerMonitor($this->store, $this->dispatcher)->check();
+        $monitor = new SchedulerMonitor($this->store, $this->dispatcher);
+        $two = self::findCommand(2, $this->em);
 
-        $this->assertSame([4], array_map(static fn ($command) => $command->getId(), $report->failedCommands));
+        $two->setLastExecution(new \DateTimeImmutable('-1 hour'));
+        $this->em->flush();
+        $this->assertSame([4], array_map(static fn ($command) => $command->getId(), $monitor->check()->failedCommands));
+
+        $two->setLastExecution(new \DateTimeImmutable(sprintf('-%d seconds', SchedulerMonitor::DEFAULT_STALE_LOCK + 60)));
+        $this->em->flush();
+        $report = $monitor->check();
+        $this->assertEqualsCanonicalizing([2, 4], array_map(static fn ($command) => $command->getId(), $report->failedCommands));
+        $this->assertSame(MonitorReason::LockTimeout, $report->reasonOf($two));
+    }
+
+    /**
+     * A command that is running right now and whose previous run failed is reported as failed: it was reported as
+     * "lock timed out" (guessed from "locked"), although its lock is a few seconds old.
+     */
+    public function testRunningCommandWhosePreviousRunFailedIsReportedAsFailed(): void
+    {
+        $one = self::findCommand(1, $this->em);
+        $one->setLocked(true)->setLastReturnCode(1)->setLastExecution(new \DateTimeImmutable('-1 second'));
+        $two = self::findCommand(2, $this->em);
+        $two->setLastExecution(new \DateTimeImmutable('-1 hour'))->setLastReturnCode(1);
+        $this->em->flush();
+
+        $monitor = new SchedulerMonitor($this->store, $this->dispatcher, 300);
+        $report = $monitor->check();
+
+        $this->assertSame(MonitorReason::Failed, $report->reasonOf($one));
+        // timed out and failed: the lock timeout is the more urgent reason
+        $this->assertSame(MonitorReason::LockTimeout, $report->reasonOf($two));
+        $this->assertSame(MonitorReason::Failed, $report->reasonOf(self::findCommand(4, $this->em)));
+
+        // the reasons reach the event (notification, log)
+        $monitor->notify($report);
+        $event = $this->firstEvent();
+        $this->assertInstanceOf(SchedulerCommandFailedEvent::class, $event);
+        $this->assertSame(MonitorReason::Failed, $event->getReason($one));
+        $this->assertStringContainsString('CommandTestOne: failed', $event->getMessage());
+        $this->assertStringContainsString('CommandTestTwo: lock timed out', $event->getMessage());
     }
 
     public function testNotifyDispatchesTheFailedEvent(): void
