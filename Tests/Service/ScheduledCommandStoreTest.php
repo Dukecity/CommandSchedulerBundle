@@ -245,7 +245,7 @@ class ScheduledCommandStoreTest extends WebTestCase
         $this->em->persist($command);
         $this->em->flush();
 
-        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = ?', [$command->getId()]);
+        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = TRUE WHERE id = ?', [$command->getId()]);
         $this->assertFalse($command->isLocked(), 'the loaded entity still has the old value');
 
         $this->em->beginTransaction();

@@ -4,7 +4,15 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Migrations;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Schema\AbstractAsset;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\Index;
+use Doctrine\DBAL\Schema\Index\IndexType;
+use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
+use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Tools\DsnParser;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
 use Doctrine\Migrations\Configuration\Migration\ConfigurationArray;
 use Doctrine\Migrations\DependencyFactory;
@@ -35,10 +43,60 @@ class MigrationsTest extends TestCase
     private const string ROOT = __DIR__.'/../../';
 
     private Connection $connection;
+    private static bool $databaseCreated = false;
 
     protected function setUp(): void
     {
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $this->connection = self::connect();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->connection->close();
+    }
+
+    /**
+     * An empty database: in memory (SQLite), or "<dbname>_migrations" on the server of TEST_DATABASE_URL (MySQL,
+     * PostgreSQL in CI). Not the database of the other tests: these tests drop and create the tables.
+     */
+    private static function connect(): Connection
+    {
+        $url = getenv('TEST_DATABASE_URL');
+        if (false === $url || '' === $url || str_starts_with($url, 'sqlite')) {
+            return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        }
+
+        $params = new DsnParser(['mysql' => 'pdo_mysql', 'postgresql' => 'pdo_pgsql', 'postgres' => 'pdo_pgsql'])->parse($url);
+        $database = ($params['dbname'] ?? 'scheduler_test').'_migrations';
+        $isPostgres = 'pdo_pgsql' === ($params['driver'] ?? null);
+
+        // connected to the server (PostgreSQL: to its default database) to create the test database
+        $serverParams = $params;
+        unset($serverParams['dbname']);
+        if ($isPostgres) {
+            $serverParams['dbname'] = 'postgres';
+        }
+        if (!self::$databaseCreated) {
+            $server = DriverManager::getConnection($serverParams);
+            try {
+                $server->createSchemaManager()->createDatabase($database);
+            } catch (DBALException) {
+                // it exists (from an earlier run)
+            } finally {
+                $server->close();
+            }
+            self::$databaseCreated = true;
+        }
+
+        $connection = DriverManager::getConnection(['dbname' => $database] + $params);
+        $schemaManager = $connection->createSchemaManager();
+        foreach (['scheduled_command_execution', 'scheduled_command', 'doctrine_migration_versions'] as $table) {
+            if ($schemaManager->tablesExist([$table])) {
+                $schemaManager->dropTable($table);
+            }
+        }
+
+        return $connection;
     }
 
     /**
@@ -126,29 +184,53 @@ class MigrationsTest extends TestCase
         $this->assertSame([], $this->schemaDifference());
     }
 
+    /**
+     * @param non-empty-string $nameIndex
+     */
     private function createTableOfAnOlderVersion(string $nameIndex): void
     {
-        $this->connection->executeStatement(<<<'SQL'
-            CREATE TABLE scheduled_command (
-                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                name VARCHAR(150) NOT NULL,
-                command VARCHAR(200) NOT NULL,
-                arguments CLOB DEFAULT NULL,
-                cron_expression VARCHAR(200) DEFAULT NULL,
-                last_execution DATETIME DEFAULT NULL,
-                last_return_code INTEGER DEFAULT NULL,
-                log_file VARCHAR(150) DEFAULT NULL,
-                priority INTEGER NOT NULL,
-                execute_immediately BOOLEAN NOT NULL,
-                disabled BOOLEAN NOT NULL,
-                locked BOOLEAN NOT NULL
-            )
-            SQL);
-        $this->connection->executeStatement(sprintf('CREATE UNIQUE INDEX %s ON scheduled_command (name)', $nameIndex));
+        // the table of bundle version 5/6 (no version, notes, tags, ...)
+        $this->createTable(
+            [
+                Column::editor()->setUnquotedName('id')->setTypeName(Types::INTEGER)->setAutoincrement(true)->create(),
+                Column::editor()->setUnquotedName('name')->setTypeName(Types::STRING)->setLength(150)->create(),
+                Column::editor()->setUnquotedName('command')->setTypeName(Types::STRING)->setLength(200)->create(),
+                Column::editor()->setUnquotedName('arguments')->setTypeName(Types::TEXT)->setNotNull(false)->create(),
+                Column::editor()->setUnquotedName('cron_expression')->setTypeName(Types::STRING)->setLength(200)->setNotNull(false)->create(),
+                Column::editor()->setUnquotedName('last_execution')->setTypeName(Types::DATETIME_IMMUTABLE)->setNotNull(false)->create(),
+                Column::editor()->setUnquotedName('last_return_code')->setTypeName(Types::INTEGER)->setNotNull(false)->create(),
+                Column::editor()->setUnquotedName('log_file')->setTypeName(Types::STRING)->setLength(150)->setNotNull(false)->create(),
+                Column::editor()->setUnquotedName('priority')->setTypeName(Types::INTEGER)->create(),
+                Column::editor()->setUnquotedName('execute_immediately')->setTypeName(Types::BOOLEAN)->create(),
+                Column::editor()->setUnquotedName('disabled')->setTypeName(Types::BOOLEAN)->create(),
+                Column::editor()->setUnquotedName('locked')->setTypeName(Types::BOOLEAN)->create(),
+            ],
+            $nameIndex,
+        );
         $this->connection->insert('scheduled_command', [
             'name' => 'old', 'command' => 'cache:clear', 'cron_expression' => '@daily', 'priority' => 0,
-            'execute_immediately' => 0, 'disabled' => 0, 'locked' => 0,
-        ]);
+            'execute_immediately' => false, 'disabled' => false, 'locked' => false,
+        ], ['execute_immediately' => Types::BOOLEAN, 'disabled' => Types::BOOLEAN, 'locked' => Types::BOOLEAN]);
+    }
+
+    /**
+     * Create the table "scheduled_command" in the SQL of the platform.
+     *
+     * @param non-empty-list<Column> $columns
+     * @param non-empty-string|null  $uniqueNameIndex a unique index on "name"
+     */
+    private function createTable(array $columns, ?string $uniqueNameIndex = null): void
+    {
+        $editor = Table::editor()
+            ->setUnquotedName('scheduled_command')
+            ->setColumns(...$columns)
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create());
+
+        if (null !== $uniqueNameIndex) {
+            $editor->addIndex(Index::editor()->setUnquotedName($uniqueNameIndex)->setType(IndexType::UNIQUE)->setUnquotedColumnNames('name')->create());
+        }
+
+        $this->connection->createSchemaManager()->createTable($editor->create());
     }
 
     /**
@@ -184,7 +266,13 @@ class MigrationsTest extends TestCase
 
     public function testTableOfAnotherNamingStrategyIsRefused(): void
     {
-        $this->connection->executeStatement('CREATE TABLE scheduled_command (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name VARCHAR(150) NOT NULL, command VARCHAR(200) NOT NULL, cronExpression VARCHAR(200) DEFAULT NULL)');
+        $this->createTable([
+            Column::editor()->setUnquotedName('id')->setTypeName(Types::INTEGER)->setAutoincrement(true)->create(),
+            Column::editor()->setUnquotedName('name')->setTypeName(Types::STRING)->setLength(150)->create(),
+            Column::editor()->setUnquotedName('command')->setTypeName(Types::STRING)->setLength(200)->create(),
+            // quoted: PostgreSQL folds unquoted names to lower case
+            Column::editor()->setQuotedName('cronExpression')->setTypeName(Types::STRING)->setLength(200)->setNotNull(false)->create(),
+        ]);
 
         try {
             $this->migrate();
@@ -202,7 +290,12 @@ class MigrationsTest extends TestCase
     public function testTimeoutMigrationCanBeReverted(): void
     {
         $this->migrate();
-        $this->connection->insert('scheduled_command', ['name' => 'kept', 'command' => 'about', 'priority' => 0, 'execute_immediately' => 0, 'disabled' => 0, 'locked' => 0, 'version' => 1]);
+        $this->connection->insert(
+            'scheduled_command',
+            // notes: MySQL has no default values for TEXT columns (the entity always sets it)
+            ['name' => 'kept', 'command' => 'about', 'priority' => 0, 'execute_immediately' => false, 'disabled' => false, 'locked' => false, 'version' => 1, 'notes' => ''],
+            ['execute_immediately' => Types::BOOLEAN, 'disabled' => Types::BOOLEAN, 'locked' => Types::BOOLEAN],
+        );
 
         $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
         $tester->execute(['versions' => [Version20261223000000::class], '--down' => true], ['interactive' => false]);
@@ -230,7 +323,7 @@ class MigrationsTest extends TestCase
     public function testMissingIndexIsAdded(): void
     {
         $this->createTableOfAnOlderVersion('to_be_removed');
-        $this->connection->executeStatement('DROP INDEX to_be_removed');
+        $this->connection->createSchemaManager()->dropIndex('to_be_removed', 'scheduled_command');
 
         $this->migrate();
 

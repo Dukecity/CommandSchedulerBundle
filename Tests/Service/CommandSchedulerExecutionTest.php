@@ -74,7 +74,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     {
         $connection = $this->em->getConnection();
         $this->recorder->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
-            $connection->executeStatement('UPDATE scheduled_command SET execute_immediately = 1, version = version + 1 WHERE id = 1');
+            $connection->executeStatement('UPDATE scheduled_command SET execute_immediately = TRUE, version = version + 1 WHERE id = 1');
         });
 
         $this->execute(1);
@@ -112,7 +112,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
         $command = self::findCommand(1, $this->em);
         $this->assertFalse($command->isLocked());
 
-        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 1');
+        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = TRUE WHERE id = 1');
 
         $this->assertSame(CommandSchedulerExecution::RESULT_LOCKED, $this->execution->execute($command, 'test')->getReturnCode());
         $this->assertTrue($this->reload(1)->isLocked());
