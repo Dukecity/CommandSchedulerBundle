@@ -57,6 +57,7 @@ dukecity_command_scheduler:
         - scheduler
     excluded_commands:
         - lint:yaml
+    symfony_scheduler: true
 
 services:
     _defaults:
@@ -70,3 +71,11 @@ services:
 
     App\Tests\App\ExecutionEventRecorder: ~
     App\Tests\App\ExitCommand: ~
+
+# the configuration of README.md "Symfony Scheduler"
+scheduler:
+    use_messenger_routing: true
+    schedules:
+        command_scheduler:
+            stateful: true
+            lock_factory: lock.factory

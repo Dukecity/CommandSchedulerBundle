@@ -218,6 +218,39 @@ php bin/console scheduler:start --blocking --time-limit=3600 --memory-limit=128M
 dropped by the database server. Combine it with `process_isolation` (below): otherwise a fatal error of a scheduled
 command stops the daemon.
 
+#### Symfony Scheduler
+
+Apps that already run Messenger workers can let the [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html)
+run the scheduled commands instead of a cron job or `scheduler:start`
+(`composer require symfony/scheduler symfony/messenger`):
+
+```yaml
+# config/packages/dukecity_command_scheduler.yaml
+dukecity_command_scheduler:
+    symfony_scheduler: true        # or { name: command_scheduler }
+```
+
+```bash
+php bin/console messenger:consume scheduler_command_scheduler --time-limit=3600
+```
+
+The schedule sends one message every minute; its handler runs the due commands like `scheduler:execute` (same
+locking, execution history, events and ping back). The commands are read from the database on every run, so changes
+made in the GUI apply without restarting the worker. With several workers, make the schedule stateful and locked, so
+the message is generated once a minute and not once per worker:
+
+```yaml
+# config/packages/scheduler.yaml
+scheduler:
+    use_messenger_routing: true    # Symfony 8.2 deprecates leaving it unset
+    schedules:
+        command_scheduler:
+            stateful: true
+            lock_factory: lock.factory
+```
+
+A failed command does not fail the message (it would be retried): it is logged and reported by `scheduler:monitor`.
+
 #### Process isolation
 
 By default the scheduled commands run inside the `scheduler:execute` process. With `process_isolation` every command

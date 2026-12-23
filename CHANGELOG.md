@@ -1,5 +1,6 @@
 ### New in Version 7:
 
+- Option `symfony_scheduler`: run the due commands with the Symfony Scheduler (`messenger:consume scheduler_command_scheduler`) instead of a cron job or `scheduler:start`
 - `createdAt` and `lastExecution` are `DateTimeImmutable` (mutable Doctrine `datetime` type is deprecated), see UPGRADE
 - Security: list actions (toggle, remove, execute, unlock) are POST-only and CSRF-protected; requires `symfony/security-csrf` (see UPGRADE)
 - Security: fix open redirect via the `referer` parameter of the execute/unlock actions

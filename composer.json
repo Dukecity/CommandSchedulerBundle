@@ -60,14 +60,17 @@
         "symfony/dotenv": "^8.2",
         "symfony/http-client": "^8.2",
         "symfony/maker-bundle": "^1.68",
+        "symfony/messenger": "^8.2",
         "symfony/notifier": "^8.2",
         "symfony/process": "^8.2",
+        "symfony/scheduler": "^8.2",
         "symfony/security-bundle": "^8.2",
         "symfony/var-dumper": "^8.2"
     },
     "suggest": {
         "ext-pcntl": "For using the scheduler daemon",
         "symfony/process": "Needed for the option process_isolation",
+        "symfony/scheduler": "Needed for the option symfony_scheduler (with symfony/messenger)",
         "doctrine/doctrine-migrations-bundle": "Needed for the option register_migrations",
         "symfony/notifier": "Send Notifications (E-Mails)",
         "twig/cssinliner-extra": "Needed for E-Mail Notification",
