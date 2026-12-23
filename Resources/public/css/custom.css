@@ -36,3 +36,9 @@ font-size: 1.4rem;
 #dukecity .dukecity-badge {
   font-size: 14px;
 }
+
+/* history: the end of the output of an execution */
+.duketown-history-output pre {
+    max-height: 20rem;
+    white-space: pre-wrap;
+}

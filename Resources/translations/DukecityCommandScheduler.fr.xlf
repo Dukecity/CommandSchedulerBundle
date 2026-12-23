@@ -285,6 +285,10 @@
                 <source>detail.definedInCode</source>
                 <target>Cette tâche est définie dans le code (scheduler:sync) : la prochaine synchronisation écrase commande, arguments, planification, priorité, fichier de log, tags, délai maximal et rattrapage. Modifiez-les dans le code.</target>
             </trans-unit>
+            <trans-unit id="523">
+                <source>history.output</source>
+                <target>Sortie</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

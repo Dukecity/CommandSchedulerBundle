@@ -325,12 +325,13 @@ A command never runs twice in parallel, whatever the settings: it is locked whil
 
 `lastReturnCode` only tells how the last run ended. With `execution_history` every run is stored in the table
 `scheduled_command_execution`: start, end, status (`succeeded`, `failed`, `not_allowed`, `command_not_found`,
-`error`), return code, error message and host. The list shows a history link per command
-(`/command-scheduler/history/{id}`); on the console:
+`error`), return code, error message, host and the end of the output (also for commands without a log file). The
+list shows a history link per command (`/command-scheduler/history/{id}`, the output folds out); on the console:
 
 ```bash
 php bin/console scheduler:history                  # latest executions of all commands
 php bin/console scheduler:history my-job --limit=50
+php bin/console scheduler:history my-job --output  # with the end of the output of each execution
 ```
 
 ```yaml
@@ -338,8 +339,13 @@ php bin/console scheduler:history my-job --limit=50
 dukecity_command_scheduler:
     execution_history:
         enabled: true
-        keep: 100   # executions kept per command, default 100
+        keep: 100            # executions kept per command, default 100
+        output_length: 4000  # characters of the end of the output kept per execution, 0: none
 ```
+
+The output is plain text (without colors), an exception adds its message (its trace goes to the log file only). It
+is shown to everybody who can open the GUI or the API v2 (`/executions`): set `output_length: 0` if your commands
+print secrets.
 
 Create the table before enabling it (`doctrine:migrations:migrate` with `register_migrations`, see above, or your own migration). The bundle maps the
 entity only while the option is enabled, also with a custom `scheduled_command_class`. Removing a scheduled command

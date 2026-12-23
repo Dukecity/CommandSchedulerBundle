@@ -100,7 +100,7 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
 
         $history = $config['execution_history'];
         if (is_array($history) && true === $history['enabled']) {
-            $this->configureExecutionHistory($container, $history['keep']);
+            $this->configureExecutionHistory($container, $history['keep'], $history['output_length']);
         }
 
         $symfonyScheduler = $config['symfony_scheduler'];
@@ -135,12 +135,12 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
     /**
      * Option "execution_history": the services referenced with nullOnInvalid() exist, the entity is mapped.
      */
-    private function configureExecutionHistory(ContainerBuilder $container, mixed $keep): void
+    private function configureExecutionHistory(ContainerBuilder $container, mixed $keep, mixed $outputLength): void
     {
         $container->setParameter(self::HISTORY_MAPPING_PARAMETER, true);
 
         $container->register(ExecutionHistory::class, ExecutionHistory::class)
-            ->setArguments([new Reference(ScheduledCommandStore::class), $keep]);
+            ->setArguments([new Reference(ScheduledCommandStore::class), $keep, null, $outputLength]);
 
         $container->register(ExecutionHistoryCleanupListener::class, ExecutionHistoryCleanupListener::class)
             ->setArguments([new Reference(ExecutionHistory::class)])

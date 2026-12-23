@@ -35,6 +35,20 @@ class HistoryCommandTest extends AbstractCommandTestCase
         $this->assertStringContainsString('not_allowed', $output);
     }
 
+    public function testOutput(): void
+    {
+        $this->loadScheduledCommandFixtures();
+        $this->runScheduledCommands(1, 5);
+
+        $output = $this->executeCommand(HistoryCommand::class, ['--output' => true])->getDisplay();
+        $this->assertStringContainsString('CommandTestFive', $output);
+        $this->assertStringContainsString('The command "scheduler:test" is not allowed by the excluded/included commands configuration.'.\PHP_EOL, $output);
+        $this->assertStringNotContainsString('#0 ', $output, 'the trace is only in the log file');
+        $this->assertStringContainsString('…', $output, 'the end of the output of debug:container');
+
+        $this->assertStringNotContainsString('…', $this->executeCommand(HistoryCommand::class)->getDisplay());
+    }
+
     public function testOneCommandWithLimit(): void
     {
         $this->loadScheduledCommandFixtures();

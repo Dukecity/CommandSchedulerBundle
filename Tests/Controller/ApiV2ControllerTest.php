@@ -137,6 +137,7 @@ class ApiV2ControllerTest extends WebTestCase
         $this->assertGreaterThan($data[1]['id'], $data[0]['id'], 'newest first');
         $this->assertSame('succeeded', $data[0]['status']);
         $this->assertSame(0, $data[0]['return_code']);
+        $this->assertStringStartsWith('…', self::asString($data[0]['output']));
         $this->assertTrue(\is_float($data[0]['duration']) || \is_int($data[0]['duration']), 'duration is a number');
         $this->assertNotFalse(\DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, self::asString($data[0]['started_at'])));
 

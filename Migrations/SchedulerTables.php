@@ -75,6 +75,7 @@ final class SchedulerTables
                 self::column('return_code', Types::INTEGER)->create(),
                 self::column('message', Types::TEXT)->setNotNull(false)->create(),
                 self::column('hostname', Types::STRING)->setLength(255)->setNotNull(false)->create(),
+                self::column('output', Types::TEXT)->setNotNull(false)->create(),
             )
             ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create())
             ->addIndex(Index::editor()->setUnquotedName('scheduled_command_execution_command_idx')->setUnquotedColumnNames('scheduled_command_id', 'id')->create())

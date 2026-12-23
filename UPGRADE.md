@@ -13,6 +13,21 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
 of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
+## New column `output` of the execution history
+
+With `execution_history` the end of the output of every execution is stored (option `output_length`, default 4000
+characters, `0` disables it). Add the column `output` (TEXT, nullable) to the table `scheduled_command_execution`
+(`register_migrations` runs `Migrations\History\Version20261224000001`) before you deploy:
+
+```sh
+php bin/console doctrine:migrations:migrate
+# or: php bin/console doctrine:schema:update --force
+```
+
+`ExecutionHistory::record()` and `ScheduledCommandExecution::fromResult()` got an optional parameter `$output`. With
+the history enabled, the exception trace of a failed in-process command is written to the log file only (not to the
+stored output); the log file content is unchanged.
+
 ## New column `defined_in_code`, `scheduler:sync`
 
 Scheduled commands can be defined in code (`#[AsScheduledCommand]`, option `scheduled_commands`) and are created and

@@ -71,6 +71,60 @@ class ExecutionHistoryTest extends KernelTestCase
         $this->assertGreaterThanOrEqual(0.0, $execution->getDuration());
     }
 
+    /**
+     * The end of the output, also without a log file (option "execution_history.output_length", default 4000).
+     */
+    public function testTheEndOfTheOutputIsRecorded(): void
+    {
+        $this->assertSame(4000, $this->history->getOutputLength());
+
+        $this->execute(1);
+
+        $output = (string) $this->history->findLatest(1)[0]->getOutput();
+        $this->assertSame(4000, mb_strlen($output), 'debug:container writes more');
+        $this->assertStringStartsWith('…', $output);
+    }
+
+    public function testExceptionIsPartOfTheOutput(): void
+    {
+        // "scheduler:test" is excluded by the test configuration
+        $this->execute(5);
+
+        $this->assertStringContainsString('scheduler:test', (string) $this->history->findLatest(5)[0]->getOutput());
+    }
+
+    public function testOutputIsNotRecordedWithOutputLengthZero(): void
+    {
+        $store = self::service(ScheduledCommandStore::class);
+        $execution = new CommandSchedulerExecution(
+            self::bootedKernel(),
+            '',
+            null,
+            self::service(EventDispatcherInterface::class, 'event_dispatcher'),
+            self::service(ManagerRegistry::class, 'doctrine'),
+            'default',
+            $store,
+            self::service(ScheduledCommandLocker::class),
+            self::service(CommandPolicy::class),
+            null,
+            new ExecutionHistory($store, 3, 'host', 0),
+        );
+
+        $execution->execute(self::findCommand(1, $this->em), 'test');
+
+        $recorded = $this->history->findLatest(1)[0];
+        $this->assertNull($recorded->getOutput());
+        $this->assertSame('host', $recorded->getHostname());
+    }
+
+    public function testOutputLengthMustNotBeNegative(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The output length of the execution history must not be negative.');
+
+        new ExecutionHistory(self::service(ScheduledCommandStore::class), 1, null, -1);
+    }
+
     public function testFailedExecutionIsRecordedWithItsMessage(): void
     {
         // "scheduler:test" is excluded by the test configuration
@@ -136,7 +190,7 @@ class ExecutionHistoryTest extends KernelTestCase
         $store = self::service(ScheduledCommandStore::class);
 
         $failingHistory = new class($store) extends ExecutionHistory {
-            public function record(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile): ScheduledCommandExecution
+            public function record(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile, ?string $output = null): ScheduledCommandExecution
             {
                 throw new \RuntimeException('no such table: scheduled_command_execution');
             }

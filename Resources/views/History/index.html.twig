@@ -34,7 +34,15 @@
                 <td class="text-right">{{ execution.returnCode }}</td>
                 <td class="text-right">{{ execution.duration|number_format(2) }} s</td>
                 <td>{{ execution.hostname }}</td>
-                <td><small>{{ execution.message }}</small></td>
+                <td>
+                    <small>{{ execution.message }}</small>
+                    {% if execution.output is not null %}
+                        <details class="duketown-history-output">
+                            <summary><small>{{ 'history.output'|trans }}</small></summary>
+                            <pre class="small mb-0">{{ execution.output }}</pre>
+                        </details>
+                    {% endif %}
+                </td>
             </tr>
         {% endfor %}
         </tbody>
