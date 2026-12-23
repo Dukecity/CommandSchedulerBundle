@@ -125,4 +125,26 @@ class VendorAssetsTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/jquery|select2|\$\(/i', $template->getContents(), $template->getRelativePathname());
         }
     }
+
+    /**
+     * Inline scripts, event handlers and style attributes need 'unsafe-inline' in a Content-Security-Policy.
+     */
+    public function testNoInlineScriptsOrStyles(): void
+    {
+        foreach (new Finder()->files()->in(self::ROOT.'Resources/views')->name('*.twig') as $template) {
+            $html = $template->getContents();
+            $name = $template->getRelativePathname();
+
+            $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\ssrc=)[^>]*>/i', 'layout.html.twig' === $name ? self::withoutOverrideBlock($html) : $html, $name.': inline script');
+            $this->assertDoesNotMatchRegularExpression('/<style|\sstyle=|\son[a-z]+=|javascript:/i', $html, $name);
+        }
+    }
+
+    /**
+     * The layout keeps an inline script for the javascript block of template overrides; the bundle never fills it.
+     */
+    private static function withoutOverrideBlock(string $layout): string
+    {
+        return (string) preg_replace('/{% if inlineJavascript\|trim is not empty %}.*?{% endif %}/s', '', $layout);
+    }
 }

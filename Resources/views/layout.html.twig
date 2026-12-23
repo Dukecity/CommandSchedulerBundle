@@ -14,7 +14,7 @@
 <body id="dukecity">
 {% include '@DukecityCommandScheduler/Navbar/navbar.html.twig' %}
 <div class="">
-    <div class="container-fluid" style="margin-top:30px; max-width: 100%; margin-bottom: 50px;">
+    <div class="container-fluid dukecity-content">
         <div class="row">
             <div class="col-md-12">
 
@@ -39,12 +39,13 @@
 </div><!-- /container -->
 
 <script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/datatables.min.js') }}"></script>
+<script type="text/javascript" src="{{ asset('bundles/dukecitycommandscheduler/js/confirm.js') }}"></script>
 {% block javascript_files %}{% endblock javascript_files %}
-
-<script type="text/javascript">
-
-    {% block javascript %}{% endblock javascript %}
-
-</script>
+{#- The bundle's own templates have no inline script, so a Content-Security-Policy without 'unsafe-inline' works.
+    The block is only kept for template overrides; prefer a file in javascript_files. -#}
+{%- set inlineJavascript %}{% block javascript %}{% endblock javascript %}{% endset %}
+{% if inlineJavascript|trim is not empty %}
+<script type="text/javascript">{{ inlineJavascript }}</script>
+{% endif %}
 </body>
 </html>
