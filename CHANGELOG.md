@@ -43,6 +43,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - New option `register_migrations`: the bundle ships Doctrine migrations (portable schema API) that create its tables or complete those of older versions, the history table only with `execution_history` (see README)
 - New read-only JSON API v2 (`/command-scheduler/api/v2/...`): commands, executions, monitor (503), console commands, cron translation; snake_case, ISO 8601 dates, RFC 9457 problem details. It replaces API v1
 - API v2: commands have an `invalid_schedule` field (`next_execution` is `null` for disabled, running and invalid commands alike)
+- API v2: the cron translation falls back from a region without its own translation to the language (`lang=pt_BR` returned 422, now `pt`); `lang` in the response is the language of the description
 - New command `scheduler:enable [name] [--all]`, the counterpart of `scheduler:disable` (like it, it can't be scheduled)
 
 #### Changes

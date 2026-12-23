@@ -35,7 +35,7 @@ final class CronExpressionExtension extends AbstractExtension
      */
     public static function translate(string $cronExpression, string $locale = 'en'): string
     {
-        foreach (self::languages($locale) as $language) {
+        foreach (array_unique([...self::languages($locale), 'en']) as $language) {
             try {
                 return CronTranslator::translate($cronExpression, $language);
             } catch (\Throwable) {
@@ -47,20 +47,22 @@ final class CronExpressionExtension extends AbstractExtension
     }
 
     /**
-     * The languages to try, in the notation of cron-translator ("zh-TW").
+     * The languages to try for a locale, in the notation of cron-translator: "zh_TW" => ["zh-TW", "zh"].
+     *
+     * @internal
      *
      * @return list<string>
      */
-    private static function languages(string $locale): array
+    public static function languages(string $locale): array
     {
         // the language becomes part of an include path in cron-translator: never pass anything else
         if (!preg_match('/^([a-z]{2,3})(?:[-_]([a-z]{2,4}))?(?![a-z0-9])/i', $locale, $matches)) {
-            return ['en'];
+            return [];
         }
 
         $language = strtolower($matches[1]);
         $region = $matches[2] ?? '';
 
-        return array_values(array_unique(['' === $region ? $language : $language.'-'.$region, $language, 'en']));
+        return '' === $region ? [$language] : [$language.'-'.$region, $language];
     }
 }
