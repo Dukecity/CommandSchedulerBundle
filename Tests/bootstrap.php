@@ -24,10 +24,11 @@ if ($isChildProcess) {
     return;
 }
 
-if (is_dir(__DIR__.'/../build')) {
-    // echo "Removing files in the build directory.\n".__DIR__."\n";
+$buildDir = App\Tests\App\TestPaths::buildDir();
+
+if (is_dir($buildDir)) {
     $files = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator(__DIR__.'/../build/', RecursiveDirectoryIterator::SKIP_DOTS),
+        new RecursiveDirectoryIterator($buildDir, RecursiveDirectoryIterator::SKIP_DOTS),
         RecursiveIteratorIterator::CHILD_FIRST
     );
 
@@ -37,6 +38,6 @@ if (is_dir(__DIR__.'/../build')) {
         @$todo((string) $fileinfo->getRealPath());
     }
 } else {
-    // Creating the build dir, to output some potential datas, and the code coverage if wanted
-    mkdir(__DIR__.'/../build');
+    // the databases, caches and logs of the tests, and the code coverage if wanted
+    mkdir($buildDir, recursive: true);
 }

@@ -501,6 +501,7 @@ php bin/console doctrine:migrations:migrate
 ```bash
 vendor/bin/phpunit --no-coverage      # SQLite
 composer phpstan && composer cscheck
+composer mutation                     # mutation testing of Service/ and Schedule/ (Infection, a few minutes)
 ```
 
 CI also runs the tests against MySQL and PostgreSQL. To do that locally, point `TEST_DATABASE_URL` at an empty

@@ -1,0 +1,30 @@
+# .github/workflows/mutation_testing.yaml
+name: Mutation_Testing
+
+on: ["push", "pull_request"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  mutation_testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: 8.6
+          coverage: pcov
+
+      - run: composer install --no-progress
+
+      # infection.json5: Service/ and Schedule/, fails below "minMsi"; escaped mutants are annotated in the diff
+      - name: Run Infection
+        run: composer mutation -- --no-progress --logger-github

@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use App\Tests\App\ExecutionEventRecorder;
+use App\Tests\App\TestPaths;
 use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
@@ -435,7 +436,7 @@ class CommandSchedulerExecutionTest extends KernelTestCase
     public function testErrorDumpIsNeverExecuted(string $commandName): void
     {
         $fs = new Filesystem();
-        $victim = \dirname(__DIR__, 2).'/build/error-dump-victim';
+        $victim = TestPaths::buildDir().'/error-dump-victim';
         $fs->dumpFile($victim.'/keep.txt', 'keep');
 
         $command = self::findCommand(1, $this->em);

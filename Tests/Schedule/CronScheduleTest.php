@@ -196,6 +196,28 @@ class CronScheduleTest extends TestCase
         CronSchedule::isDue($this->command(cron: 'not a cron'), $this->now);
     }
 
+    /**
+     * An expression that is valid but never matches (February 30th) is rejected with or without an anchor: found by
+     * mutation testing, nothing covered the check for a command that has neither run nor a creation date.
+     */
+    #[DataProvider('neverMatchingAnchors')]
+    public function testCronExpressionThatNeverMatchesThrows(?string $createdAt): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The cron expression "0 0 30 2 *" never matches a date.');
+
+        CronSchedule::getScheduledRunDate($this->command(cron: '0 0 30 2 *', createdAt: $createdAt), $this->now);
+    }
+
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function neverMatchingAnchors(): iterable
+    {
+        yield 'created' => ['2026-06-15 12:10:00'];
+        yield 'no anchor' => [null];
+    }
+
     public function testDisplayAndSchedulerAgree(): void
     {
         foreach (['2026-06-15 09:00:05', '2026-06-15 12:00:02', '2026-06-14 23:59:59'] as $lastExecution) {

@@ -2,7 +2,7 @@
 # This replaces the base config to avoid loading ScheduledCommand entity
 
 parameters:
-    database_path: "%kernel.project_dir%/build/test_custom_entity.db"
+    database_path: "%test.build_dir%/test_custom_entity.db"
 
 twig:
     paths:
@@ -64,6 +64,12 @@ services:
         autowire: true
         autoconfigure: true
         public: true
+
+    # the framework's default logger writes to stderr: keep the test output clean (Infection also stops at the first
+    # line on stderr)
+    logger:
+        class: Symfony\Component\HttpKernel\Log\Logger
+        arguments: ['info', '%test.build_dir%/test.log']
 
     Dukecity\CommandSchedulerBundle\Fixtures\ORM\:
         resource: '../../../Fixtures/ORM/*'

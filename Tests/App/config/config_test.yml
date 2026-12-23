@@ -1,5 +1,5 @@
 parameters:
-    database_path: "%kernel.project_dir%/build/test.db"
+    database_path: "%test.build_dir%/test.db"
     # the test database: SQLite by default, MySQL / PostgreSQL in CI, e.g.
     # TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/scheduler_test?serverVersion=17
     env(TEST_DATABASE_URL): "sqlite:///%database_path%"
@@ -57,7 +57,7 @@ dukecity_command_scheduler:
     execution_history:
         enabled: true
         keep: 3
-    pid_file: '%kernel.project_dir%/build/command-scheduler.pid'
+    pid_file: '%test.build_dir%/command-scheduler.pid'
     excluded_command_namespaces:
         - scheduler
     excluded_commands:
@@ -79,6 +79,12 @@ services:
         autowire: true
         autoconfigure: true
         public: true
+
+    # the framework's default logger writes to stderr: keep the test output clean (Infection also stops at the first
+    # line on stderr)
+    logger:
+        class: Symfony\Component\HttpKernel\Log\Logger
+        arguments: ['info', '%test.build_dir%/test.log']
 
     Dukecity\CommandSchedulerBundle\Fixtures\ORM\:
         resource: '../../../Fixtures/ORM/*'
