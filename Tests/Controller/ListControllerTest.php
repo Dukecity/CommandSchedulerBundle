@@ -356,6 +356,33 @@ class ListControllerTest extends WebTestCase
     }
 
     /**
+     * The tooltip of the cron expression is in the language of the user (pt_BR: cron-translator only knows "pt").
+     */
+    #[DataProvider('cronTooltips')]
+    public function testCronTooltipIsTranslated(string $acceptLanguage, string $expected): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+        $command = self::entityManager()->find(ScheduledCommand::class, 1);
+        $this->assertNotNull($command);
+        $command->setCronExpression('* * * * *');
+        self::entityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/command-scheduler/list', server: ['HTTP_ACCEPT_LANGUAGE' => $acceptLanguage]);
+
+        $this->assertGreaterThan(0, $crawler->filter(sprintf('td span[title="%s"]', $expected))->count());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function cronTooltips(): iterable
+    {
+        yield 'en' => ['en', 'Every minute'];
+        yield 'de' => ['de', 'Jede Minute'];
+        yield 'pt_BR' => ['pt-BR', 'Todos os minutos'];
+    }
+
+    /**
      * No inline script, event handler or style attribute: the GUI works with a Content-Security-Policy without
      * 'unsafe-inline' for script-src and style-src.
      */
