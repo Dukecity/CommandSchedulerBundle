@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\UnlockResult;
@@ -59,6 +60,48 @@ class ScheduledCommandLockerTest extends KernelTestCase
 
         $this->assertNull($this->locker->acquire($command));
         $this->assertEquals($lastExecution, $this->reload('CommandTestOne')->getLastExecution());
+    }
+
+    public function testTryAcquireTellsWhyTheCommandIsNotLocked(): void
+    {
+        $command = $this->reload('CommandTestOne');
+        $connection = $this->store->getEntityManager()->getConnection();
+
+        $connection->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = ?', [$command->getId()]);
+        $this->assertSame(ExecutionStatus::Locked, $this->locker->tryAcquire($command, onlyIfDue: true));
+
+        $connection->executeStatement('DELETE FROM scheduled_command WHERE id = ?', [$command->getId()]);
+        $this->assertSame(ExecutionStatus::Skipped, $this->locker->tryAcquire($command, onlyIfDue: true));
+    }
+
+    /**
+     * The current row decides, not the (stale) entity selected earlier.
+     */
+    public function testTryAcquireOnlyIfDue(): void
+    {
+        $command = $this->reload('CommandTestFour');
+        $this->store->getEntityManager()->getConnection()->executeStatement(
+            'UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = ?',
+            [$command->getId()]
+        );
+
+        $this->assertSame(ExecutionStatus::Skipped, $this->locker->tryAcquire($command, onlyIfDue: true));
+        $this->assertFalse($this->reload('CommandTestFour')->isLocked());
+
+        // without onlyIfDue (an explicit run) the schedule doesn't matter
+        $this->assertInstanceOf(ScheduledCommandInterface::class, $this->locker->tryAcquire($this->reload('CommandTestFour')));
+        $this->assertTrue($this->reload('CommandTestFour')->isLocked());
+    }
+
+    public function testTryAcquireSkipsAnInvalidSchedule(): void
+    {
+        $command = $this->reload('CommandTestFour');
+        $this->store->getEntityManager()->getConnection()->executeStatement(
+            "UPDATE scheduled_command SET cron_expression = '0 0 30 2 *', execute_immediately = 0, version = version + 1 WHERE id = ?",
+            [$command->getId()]
+        );
+
+        $this->assertSame(ExecutionStatus::Skipped, $this->locker->tryAcquire($command, onlyIfDue: true));
     }
 
     public function testReleaseStoresTheResultAndUnlocks(): void

@@ -365,6 +365,38 @@ throwing; `CronSchedule::isValid()` tells them apart from disabled or locked com
 php bin/console scheduler:list   # "invalid schedule" in the NextExecution column
 ```
 
+## Commands no longer due are skipped (`ExecutionStatus::Skipped`)
+
+`scheduler:execute` selects the due commands once and runs them one after the other. When a command's turn comes,
+its current row is checked: a command that was disabled, rescheduled, removed or run by another scheduler since then
+is skipped (`ExecutionStatus::Skipped`, return code `ExecutionResult::RETURN_CODE_SKIPPED` (-3), never stored). Like a
+locked command, it is no failure for the exit code.
+
+- `CommandSchedulerExecution::execute()` has a new optional argument `bool $onlyIfDue = false`; `scheduler:execute`
+  passes `true`. Without it (your own explicit runs) the schedule is not checked, as before.
+- New `ScheduledCommandLocker::tryAcquire(command, onlyIfDue)` returns the locked command or the reason
+  (`ExecutionStatus::Locked` / `Skipped`); `acquire()` is unchanged. A command removed before it was locked is
+  `Skipped` (was: "locked").
+- If you `match` on `ExecutionStatus` without a `default` arm, add `ExecutionStatus::Skipped`.
+
+## Monitor reasons and notification text
+
+The notification and the `SchedulerCommandFailedEvent::getMessage()` lines changed from
+`name: returncode -1, locked: , last execution: ...` to `name: failed, last return code: -1, last execution: ...`;
+the reason is `failed`, `lock timed out` or `invalid schedule` (`MonitorReason::of($command)`). Adjust filters or
+parsers that rely on the old text. The API v2 monitor (`monitor_endpoint_details`) can return the reason
+`invalid_schedule`.
+
+## The name of an existing command can't be changed
+
+The name field of the edit form is disabled (it was only `readonly` in the HTML, a crafted request could still change
+it). To rename a command, create a new one and remove the old one, or change it in the database.
+
+## `monitor_mail_subject`
+
+Only `%s` (1st: hostname, 2nd: date) and `%%` are replaced, any other `%` is kept as it is. Previously the subject
+went through `sprintf()`, and e.g. `Cron 100%` made `scheduler:monitor` fail.
+
 ## `/command-scheduler/detail/edit/{id}`
 
 An unknown or non-numeric id returns 404 instead of an empty "new" form.

@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Service;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Schedule\LockTimeout;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -34,21 +35,40 @@ class ScheduledCommandLocker
      */
     public function acquire(ScheduledCommandInterface $command): ?ScheduledCommandInterface
     {
+        $result = $this->tryAcquire($command);
+
+        return $result instanceof ScheduledCommandInterface ? $result : null;
+    }
+
+    /**
+     * Like acquire(), and tells why the command was not locked.
+     *
+     * @param bool $onlyIfDue check the current row: lock it only if it is still due (CronSchedule::isDue()). The
+     *                        command may have been disabled, rescheduled or run by another scheduler since it was
+     *                        selected (scheduler:execute runs the due commands one after the other).
+     *
+     * @return ScheduledCommandInterface|ExecutionStatus the locked, managed command; ExecutionStatus::Locked if it is
+     *                                                   locked by another process (or could not be locked),
+     *                                                   ExecutionStatus::Skipped if it was removed or is no longer due
+     */
+    public function tryAcquire(ScheduledCommandInterface $command, bool $onlyIfDue = false): ScheduledCommandInterface|ExecutionStatus
+    {
         $connection = $this->store->getEntityManager()->getConnection();
         $connection->beginTransaction();
 
         try {
             // http://dev.mysql.com/doc/refman/5.7/en/innodb-locking-reads.html
-            $notLockedCommand = $this->store->getNotLockedCommand($command);
+            $currentCommand = $this->store->findForUpdate($command);
+            $now = $this->store->now();
 
-            if (null === $notLockedCommand) {
+            if (null === $currentCommand || $currentCommand->isLocked() || ($onlyIfDue && !$this->isDue($currentCommand, $now))) {
                 $connection->rollBack();
 
-                return null;
+                return $currentCommand?->isLocked() ? ExecutionStatus::Locked : ExecutionStatus::Skipped;
             }
 
-            $notLockedCommand->setLastExecution($this->store->now());
-            $notLockedCommand->setLocked(true);
+            $currentCommand->setLastExecution($now);
+            $currentCommand->setLocked(true);
             $this->store->flush();
             $connection->commit();
         } catch (\Throwable $e) {
@@ -58,10 +78,22 @@ class ScheduledCommandLocker
                 'message' => $e->getMessage(),
             ]);
 
-            return null;
+            return ExecutionStatus::Locked;
         }
 
-        return $notLockedCommand;
+        return $currentCommand;
+    }
+
+    /**
+     * An invalid cron expression is never due (see CronSchedule::getScheduledRunDate()).
+     */
+    private function isDue(ScheduledCommandInterface $command, \DateTimeInterface $now): bool
+    {
+        try {
+            return CronSchedule::isDue($command, $now);
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
     }
 
     /**

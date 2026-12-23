@@ -51,24 +51,34 @@ class CommandSchedulerExecution
 
     /**
      * Execute a scheduled command, unless it is locked by another process.
+     *
+     * @param bool $onlyIfDue run it only if it is still due (enabled, not run by another scheduler meanwhile): for
+     *                        commands selected as due earlier, see ScheduledCommandLocker::tryAcquire()
      */
     public function execute(
         ScheduledCommandInterface $scheduledCommand,
         string $env,
         int $commandsVerbosity = OutputInterface::VERBOSITY_NORMAL,
+        bool $onlyIfDue = false,
     ): ExecutionResult {
         $id = $scheduledCommand->getId();
         if (null === $id) {
             throw new \InvalidArgumentException('Only stored scheduled commands can be executed.');
         }
 
-        $lockedCommand = $this->locker->acquire($scheduledCommand);
+        $lockedCommand = $this->locker->tryAcquire($scheduledCommand, $onlyIfDue);
 
-        if (null === $lockedCommand) {
+        if (ExecutionStatus::Locked === $lockedCommand) {
             // Locked by another process: don't run it and don't touch its state (the lock belongs to the other process)
             $this->logger->warning('ScheduledCommand skipped, it is locked', ['name' => $scheduledCommand->getName()]);
 
             return ExecutionResult::locked();
+        }
+
+        if (!$lockedCommand instanceof ScheduledCommandInterface) {
+            $this->logger->info('ScheduledCommand skipped, it is no longer due', ['name' => $scheduledCommand->getName()]);
+
+            return ExecutionResult::skipped();
         }
 
         [$result, $profile] = $this->doExecution($lockedCommand, $env, $commandsVerbosity);

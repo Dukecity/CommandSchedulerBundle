@@ -16,6 +16,9 @@ final readonly class ExecutionResult
     /** Return code (getReturnCode()) for commands skipped because they are locked (never stored). */
     public const int RETURN_CODE_LOCKED = -2;
 
+    /** Return code (getReturnCode()) for commands skipped because they are no longer due (never stored). */
+    public const int RETURN_CODE_SKIPPED = -3;
+
     /**
      * @param int|null $exitCode the exit code of the command, null if it did not return one
      */
@@ -34,6 +37,11 @@ final readonly class ExecutionResult
     public static function locked(): self
     {
         return new self(ExecutionStatus::Locked);
+    }
+
+    public static function skipped(): self
+    {
+        return new self(ExecutionStatus::Skipped);
     }
 
     public static function fromThrowable(\Throwable $exception): self
@@ -62,10 +70,15 @@ final readonly class ExecutionResult
 
     /**
      * The code stored as "last return code": the exit code, RETURN_CODE_ERROR if the command did not run or threw
-     * an exception, RETURN_CODE_LOCKED if it was skipped because it is locked.
+     * an exception, RETURN_CODE_LOCKED if it was skipped because it is locked, RETURN_CODE_SKIPPED if it was no
+     * longer due.
      */
     public function getReturnCode(): int
     {
-        return $this->exitCode ?? (ExecutionStatus::Locked === $this->status ? self::RETURN_CODE_LOCKED : self::RETURN_CODE_ERROR);
+        return $this->exitCode ?? match ($this->status) {
+            ExecutionStatus::Locked => self::RETURN_CODE_LOCKED,
+            ExecutionStatus::Skipped => self::RETURN_CODE_SKIPPED,
+            default => self::RETURN_CODE_ERROR,
+        };
     }
 }
