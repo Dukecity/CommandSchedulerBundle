@@ -176,6 +176,25 @@ dukecity_command_scheduler:
 
 In the subject only the two `%s` placeholders are replaced (written `%%s` in YAML: `%%` is an escaped `%` in container parameters).
 
+`scheduler:monitor` runs on its own schedule. To hear about a failure right away, enable `failure_notification`: the
+scheduler sends a notification right after the failed run (also through the Symfony Notifier, so e-mail, Slack,
+Teams, ... work):
+
+```yaml
+dukecity_command_scheduler:
+    failure_notification:
+        enabled: true
+        recipients: [ 'ops@example.com' ]        # default: monitor_mail
+        channels: [ 'email', 'chat/slack' ]      # default: [email]; []: the notifier's channel policy (importance "high")
+        subject: 'Scheduled command "{name}" failed on {host}'   # also {command}, {status}
+```
+
+It contains the command, status, return code, error message, duration, host and, with
+`execution_history.output_length`, the end of the output. It is sent for every failed run (also "not allowed" and
+"command not found"), except a run that will be retried: only the last retry is reported. A notification that can't be
+sent is logged and doesn't affect the scheduler. Commands that fail every minute send a notification every minute:
+use retries or `scheduler:monitor` for those.
+
 For external uptime checks, `GET /command-scheduler/api/v2/monitor` returns HTTP 200 if all commands are fine and
 HTTP 503 otherwise, with `{"status": "ok"|"failed", "failed": <count>, "checked_at": "<ISO 8601>"}`. Set
 `monitor_endpoint_details: true` to also list the failed commands (`commands`: id, name, command, tags, reason

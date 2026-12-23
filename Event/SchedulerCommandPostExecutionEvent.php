@@ -15,9 +15,18 @@ class SchedulerCommandPostExecutionEvent extends AbstractSchedulerCommandEvent
         private readonly ?OutputInterface $log = null,
         private readonly ?ExecutionProfile $profile = null,
         private readonly \Exception|\Error|\Throwable|null $exception = null,
-        private readonly ?ExecutionResult $executionResult = null)
+        private readonly ?ExecutionResult $executionResult = null,
+        private readonly ?string $output = null)
     {
         parent::__construct($command);
+    }
+
+    /**
+     * The end of the output (option "execution_history.output_length"), null if it is not kept.
+     */
+    public function getOutput(): ?string
+    {
+        return $this->output;
     }
 
     public function getProfile(): ?ExecutionProfile

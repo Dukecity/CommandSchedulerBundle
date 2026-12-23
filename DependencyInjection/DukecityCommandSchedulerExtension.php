@@ -9,6 +9,7 @@ use Dukecity\CommandSchedulerBundle\DependencyInjection\Compiler\ScheduledComman
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\FailureNotificationSubscriber;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
 use Dukecity\CommandSchedulerBundle\Service\DueCommands;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
@@ -25,6 +26,7 @@ use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
@@ -103,10 +105,37 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
             $this->configureExecutionHistory($container, $history['keep'], $history['output_length']);
         }
 
+        $failureNotification = $config['failure_notification'];
+        if (is_array($failureNotification) && true === $failureNotification['enabled']) {
+            $this->configureFailureNotification($container, $failureNotification, $config['monitor_mail']);
+        }
+
         $symfonyScheduler = $config['symfony_scheduler'];
         if (is_array($symfonyScheduler) && true === $symfonyScheduler['enabled'] && is_string($symfonyScheduler['name'])) {
             $this->configureSymfonyScheduler($container, $symfonyScheduler['name']);
         }
+    }
+
+    /**
+     * Option "failure_notification": FailureNotificationSubscriber (the recipients default to "monitor_mail").
+     *
+     * @param array<mixed> $options
+     */
+    private function configureFailureNotification(ContainerBuilder $container, array $options, mixed $monitorMail): void
+    {
+        if (!interface_exists(NotifierInterface::class)) {
+            throw new \LogicException('The option "dukecity_command_scheduler.failure_notification" requires symfony/notifier: composer require symfony/notifier.');
+        }
+
+        $container->register(FailureNotificationSubscriber::class, FailureNotificationSubscriber::class)
+            ->setArguments([
+                new Reference('logger'),
+                new Reference('notifier', ContainerBuilder::NULL_ON_INVALID_REFERENCE),
+                [] !== $options['recipients'] ? $options['recipients'] : $monitorMail,
+                $options['channels'],
+                $options['subject'],
+            ])
+            ->addTag('kernel.event_subscriber');
     }
 
     /**

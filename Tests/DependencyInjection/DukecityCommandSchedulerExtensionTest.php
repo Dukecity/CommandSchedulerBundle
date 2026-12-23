@@ -6,6 +6,7 @@ use Dukecity\CommandSchedulerBundle\DependencyInjection\DukecityCommandScheduler
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\FailureNotificationSubscriber;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,6 +91,23 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
             [['event' => 'preRemove']],
             $builder->getDefinition(ExecutionHistoryCleanupListener::class)->getTag('doctrine.event_listener')
         );
+    }
+
+    public function testFailureNotification(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([[]], $builder);
+        $this->assertFalse($builder->hasDefinition(FailureNotificationSubscriber::class));
+
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['monitor_mail' => ['monitor@example.com'], 'failure_notification' => true]], $builder);
+        $definition = $builder->getDefinition(FailureNotificationSubscriber::class);
+        $this->assertSame([['monitor@example.com'], ['email'], 'Scheduled command "{name}" failed on {host}'], array_slice($definition->getArguments(), 2));
+        $this->assertTrue($definition->hasTag('kernel.event_subscriber'));
+
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['monitor_mail' => ['monitor@example.com'], 'failure_notification' => ['recipients' => ['ops@example.com'], 'channels' => []]]], $builder);
+        $this->assertSame([['ops@example.com'], []], array_slice($builder->getDefinition(FailureNotificationSubscriber::class)->getArguments(), 2, 2));
     }
 
     public function testExecutionHistoryKeepMustBePositive(): void

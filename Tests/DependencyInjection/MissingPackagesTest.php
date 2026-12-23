@@ -46,6 +46,16 @@ class MissingPackagesTest extends TestCase
         $this->assertNull($builder->getDefinition(PingBackSubscriber::class)->getArgument(1));
     }
 
+    public function testFailureNotificationRequiresSymfonyNotifier(): void
+    {
+        self::hide('Symfony\\Component\\Notifier\\');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('composer require symfony/notifier');
+
+        new DukecityCommandSchedulerExtension()->load([['failure_notification' => true]], new ContainerBuilder());
+    }
+
     public function testProcessIsolationRequiresSymfonyProcess(): void
     {
         self::hide('Symfony\\Component\\Process\\');
