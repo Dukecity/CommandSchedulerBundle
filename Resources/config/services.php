@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dukecity\CommandSchedulerBundle\Command\AddCommand;
 use Dukecity\CommandSchedulerBundle\Command\DisableCommand;
+use Dukecity\CommandSchedulerBundle\Command\EnableCommand;
 use Dukecity\CommandSchedulerBundle\Command\ExecuteImmediatelyCommand;
 use Dukecity\CommandSchedulerBundle\Command\ExecuteCommand;
 use Dukecity\CommandSchedulerBundle\Command\MonitorCommand;
@@ -311,6 +312,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('console.command');
 
     $services->set(DisableCommand::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+            ]
+        )
+        ->tag('console.command');
+
+    $services->set(EnableCommand::class)
         ->args(
             [
                 service(ScheduledCommandStore::class),

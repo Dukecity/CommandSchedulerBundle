@@ -37,7 +37,7 @@ class MonitorNotificationSubscriber implements EventSubscriberInterface
 
     public function onScheduledCommandFailed(SchedulerCommandFailedEvent $event): void
     {
-        $this->notify(new CronMonitorNotification($event->getFailedCommands(), $this->subject));
+        $this->notify(new CronMonitorNotification($event->getFailedCommands(), $this->subject, $event->getReasons()));
 
         $this->logger->warning('SchedulerCommandFailedEvent', ['details' => $event->getMessage()]);
     }

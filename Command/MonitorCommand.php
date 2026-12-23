@@ -4,10 +4,9 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
-use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
-use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
+use Dukecity\CommandSchedulerBundle\Service\MonitorReport;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -92,7 +91,7 @@ HELP);
             }
         } else {
             $this->writeSubject($output);
-            $this->dump($output, $report->failedCommands);
+            $this->dump($output, $report);
         }
 
         return Command::SUCCESS;
@@ -109,17 +108,15 @@ HELP);
     /**
      * Print a table of locked Commands to console.
      *
-     * @param ScheduledCommandInterface[] $failedCommands
-     *
      * @throws \Exception
      */
-    private function dump(OutputInterface $output, array $failedCommands): void
+    private function dump(OutputInterface $output, MonitorReport $report): void
     {
         $table = new Table($output);
         $table->setStyle('box');
         $table->setHeaders(['Name', 'Reason', 'LastReturnCode', 'Locked', 'LastExecution', 'NextExecution']);
 
-        foreach ($failedCommands as $command) {
+        foreach ($report->failedCommands as $command) {
             $lockedInfo = match ($command->isLocked()) {
                 true => '<error>LOCKED</error>',
                 default => '',
@@ -152,7 +149,7 @@ HELP);
 
             $table->addRow([
                 $command->getName(),
-                '<error>'.MonitorReason::of($command)->label().'</error>',
+                '<error>'.$report->reasonOf($command)->label().'</error>',
                 $lastReturnInfo,
                 $lockedInfo,
                 $lastRunDateText,

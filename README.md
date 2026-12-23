@@ -144,7 +144,7 @@ are always excluded, independent of these options:
 commands that change the configuration or code of the application (`dotenv:dump`, `importmap:require` /
 `remove` / `update`, `doctrine:migrations:diff` / `generate` / `dump-schema`), `server:dump` (never returns),
 the scheduler commands that start / stop the daemon or manage other scheduled commands (`scheduler:start`,
-`scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:unlock`,
+`scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:enable`, `scheduler:unlock`,
 `scheduler:execute`, `scheduler:execute-immediately`) and the namespaces `secrets` and `make`
 (`CommandPolicy::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
 run arbitrary SQL or delete files. Only if every GUI user may do that:
@@ -163,7 +163,7 @@ The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: f
 
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
-to `monitor_mail` if commands failed, are locked longer than `lock_timeout` or have an invalid schedule (they would
+to `monitor_mail` if commands failed, are locked longer than `lock_timeout` (one day without it) or have an invalid schedule (they would
 never run); the notification gives the reason for each command. Use `--dump` to print the result instead.
 
 ```yaml

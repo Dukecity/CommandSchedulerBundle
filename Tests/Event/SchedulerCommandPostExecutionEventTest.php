@@ -26,6 +26,7 @@ class SchedulerCommandPostExecutionEventTest extends TestCase
         $this->assertSame($log, $event->getLog());
         $this->assertSame($profile, $event->getProfile());
         $this->assertSame(5, $event->getRuntime()?->s);
+        $this->assertSame(5.0, $event->getDuration());
         $this->assertSame($exception, $event->getException());
     }
 
@@ -36,6 +37,7 @@ class SchedulerCommandPostExecutionEventTest extends TestCase
         $this->assertNull($event->getLog());
         $this->assertNull($event->getProfile());
         $this->assertNull($event->getRuntime());
+        $this->assertNull($event->getDuration());
         $this->assertNull($event->getException());
     }
 }

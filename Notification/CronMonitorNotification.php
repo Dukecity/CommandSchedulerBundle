@@ -17,9 +17,13 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
 {
     /**
      * @param ScheduledCommandInterface[] $scheduledCommands
+     * @param array<int, MonitorReason>   $reasons           why each command is reported, by command id
      */
-    public function __construct(private readonly array $scheduledCommands, private readonly string $subject)
-    {
+    public function __construct(
+        private readonly array $scheduledCommands,
+        private readonly string $subject,
+        private readonly array $reasons = [],
+    ) {
         parent::__construct(self::formatSubject($subject));
     }
 
@@ -64,7 +68,7 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
         }
 
         $failedCommands = array_map(
-            static fn (ScheduledCommandInterface $command): string => sprintf('%s (%s)', $command->getName(), MonitorReason::of($command)->label()),
+            fn (ScheduledCommandInterface $command): string => sprintf('%s (%s)', $command->getName(), $this->reasonOf($command)->label()),
             $this->scheduledCommands
         );
 
@@ -79,10 +83,15 @@ class CronMonitorNotification extends Notification implements EmailNotificationI
 
         $message = '';
         foreach ($this->scheduledCommands as $command) {
-            $message .= MonitorReason::describe($command)."\n\n";
+            $message .= MonitorReason::describe($command, $this->reasonOf($command))."\n\n";
         }
 
         return "CronMonitoring: The following commands need to be checked.\n\n".$message;
+    }
+
+    private function reasonOf(ScheduledCommandInterface $command): MonitorReason
+    {
+        return $this->reasons[$command->getId() ?? -1] ?? MonitorReason::of($command);
     }
 
     public function asEmailMessage(

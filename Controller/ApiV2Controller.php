@@ -8,7 +8,6 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
-use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Lorisleiva\CronTranslator\CronTranslator;
@@ -117,7 +116,7 @@ class ApiV2Controller extends AbstractBaseController
                     'name' => $command->getName(),
                     'command' => $command->getCommand(),
                     'tags' => $command->getTags(),
-                    'reason' => MonitorReason::of($command)->value,
+                    'reason' => $report->reasonOf($command)->value,
                     'last_return_code' => $command->getLastReturnCode(),
                     'last_execution' => self::date($command->getLastExecution()),
                 ],

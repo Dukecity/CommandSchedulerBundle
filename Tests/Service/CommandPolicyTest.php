@@ -63,7 +63,7 @@ class CommandPolicyTest extends TestCase
             'error:dump', 'doctrine:schema:update', 'doctrine:migrations:migrate', 'doctrine:migrations:execute',
             'session:clear', 'translation:push', 'scheduler:start', 'scheduler:stop',
             'translation:pull', 'dotenv:dump', 'importmap:require', 'doctrine:migrations:diff', 'server:dump',
-            'scheduler:add', 'scheduler:remove', 'scheduler:delete', 'scheduler:disable', 'scheduler:unlock',
+            'scheduler:add', 'scheduler:remove', 'scheduler:delete', 'scheduler:disable', 'scheduler:enable', 'scheduler:unlock',
             'scheduler:execute', 'scheduler:execute-immediately',
         ] as $name) {
             $this->assertFalse($policy->isCommandAllowed($name), $name);

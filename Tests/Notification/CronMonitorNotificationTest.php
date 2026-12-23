@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Notification;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Notification\CronMonitorNotification;
+use Dukecity\CommandSchedulerBundle\Service\MonitorReason;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Notifier\Notification\Notification;
@@ -71,6 +72,19 @@ class CronMonitorNotificationTest extends TestCase
         $this->assertStringContainsString('failing: failed, last return code: 1', $content);
         $this->assertStringContainsString('hanging: lock timed out, last return code: 0', $content);
         $this->assertStringContainsString('february-30th: invalid schedule, last return code: 0', $content);
+    }
+
+    /**
+     * The reasons of the monitor win over the guess from the command state.
+     */
+    public function testReasonsOfTheMonitor(): void
+    {
+        $command = (new ScheduledCommand())->setName('hanging')->setCronExpression('@daily')->setLocked(true)->setLastReturnCode(1);
+        $id = new \ReflectionProperty($command, 'id');
+        $id->setValue($command, 7);
+
+        $this->assertStringContainsString('hanging: failed', new CronMonitorNotification([$command], 's')->getContent(), 'guess: may simply be running');
+        $this->assertStringContainsString('hanging: lock timed out', new CronMonitorNotification([$command], 's', [7 => MonitorReason::LockTimeout])->getContent());
     }
 
     public function testFailedChatMessageListsCommandNames(): void

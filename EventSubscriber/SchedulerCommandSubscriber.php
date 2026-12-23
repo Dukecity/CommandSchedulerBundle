@@ -44,7 +44,8 @@ class SchedulerCommandSubscriber implements EventSubscriberInterface
             'name' => $event->getCommand()->getName(),
             'result' => $event->getResult(),
             'status' => $event->getExecutionResult()?->status->value,
-            'runtime' => $event->getRuntime()?->format('%S seconds'),
+            // seconds; not getRuntime()->format('%S'): that is only the seconds part of the interval
+            'runtime' => $event->getDuration(),
         ]);
     }
 }
