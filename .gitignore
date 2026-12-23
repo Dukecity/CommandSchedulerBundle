@@ -10,3 +10,5 @@ rector.php
 .idea/
 _gsdata_/
 .php-cs-fixer.cache
+# log files written into the project root by Infection mutants of the log path
+/*.log
