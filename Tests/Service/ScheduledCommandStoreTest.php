@@ -43,30 +43,6 @@ class ScheduledCommandStoreTest extends WebTestCase
         $this->databaseTool->loadFixtures([]);
     }
 
-    public function testServiceIsRegistered(): void
-    {
-    }
-
-    public function testFindEnabledCommandReturnsArray(): void
-    {
-        $result = $this->store->findEnabledCommand();
-    }
-
-    public function testFindLockedCommandReturnsArray(): void
-    {
-        $result = $this->store->findLockedCommand();
-    }
-
-    public function testFindFailedCommandReturnsArray(): void
-    {
-        $result = $this->store->findFailedCommand();
-    }
-
-    public function testFindCommandsToExecuteReturnsArray(): void
-    {
-        $result = $this->store->findCommandsToExecute();
-    }
-
     /**
      * Regression: a command that never ran was scheduled from "now" on every run and never became due.
      */
@@ -181,11 +157,6 @@ class ScheduledCommandStoreTest extends WebTestCase
         $this->store->remove($command);
         $this->store->clear();
         $this->assertNull($this->store->find($id));
-    }
-
-    public function testFindFailedAndTimeoutCommandsReturnsArray(): void
-    {
-        $result = $this->store->findFailedAndTimeoutCommands(3600);
     }
 
     public function testFindEnabledCommandExcludesDisabled(): void
