@@ -42,8 +42,18 @@ class ScheduledCommandStore
         return $this->scheduledCommandClass;
     }
 
+    /**
+     * Ids are stored in a 32-bit INTEGER column: a larger id (e.g. from a URL) can't exist. PostgreSQL would fail with
+     * "out of range" instead of finding nothing.
+     */
+    public const int MAX_ID = 2147483647;
+
     public function find(int $id): ?ScheduledCommandInterface
     {
+        if ($id < 1 || $id > self::MAX_ID) {
+            return null;
+        }
+
         return $this->em->find($this->scheduledCommandClass, $id);
     }
 

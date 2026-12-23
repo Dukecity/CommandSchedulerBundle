@@ -2,6 +2,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Migrations;
 
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Schema\ComparatorConfig;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Schema;
@@ -18,6 +19,16 @@ use Doctrine\Migrations\AbstractMigration;
  */
 abstract class AbstractSchedulerMigration extends AbstractMigration
 {
+    /**
+     * MySQL commits implicitly after every DDL statement (CREATE / ALTER TABLE): a transaction around them would be
+     * committed already when Doctrine Migrations commits it (deprecated by doctrine/migrations). PostgreSQL and SQLite
+     * run DDL in transactions: a failing migration leaves no half-changed table.
+     */
+    public function isTransactional(): bool
+    {
+        return !$this->platform instanceof AbstractMySQLPlatform;
+    }
+
     protected function createOrCompleteTable(Schema $schema, Table $target): void
     {
         $tableName = $target->getObjectName()->toString();

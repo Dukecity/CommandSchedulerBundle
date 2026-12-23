@@ -8,6 +8,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
+use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseTools\AbstractDatabaseTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -251,7 +252,7 @@ class DetailControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
         $form = $crawler->selectButton('Save')->form();
 
-        self::entityManager()->getConnection()->executeStatement('UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = 1');
+        self::entityManager()->getConnection()->executeStatement('UPDATE scheduled_command SET disabled = TRUE, version = version + 1 WHERE id = 1');
 
         $form['command_scheduler_detail[notes]'] = 'edited';
         $crawler = $this->client->submit($form);
@@ -402,6 +403,9 @@ class DetailControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
 
         $this->client->request('GET', '/command-scheduler/detail/edit/abc');
+        self::assertResponseStatusCodeSame(404);
+        // larger than the INTEGER column: PostgreSQL failed with "out of range" (500)
+        $this->client->request('GET', '/command-scheduler/detail/edit/'.(ScheduledCommandStore::MAX_ID + 1));
         self::assertResponseStatusCodeSame(404);
     }
 

@@ -2,18 +2,23 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Service;
 
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\UnlockResult;
+use Dukecity\CommandSchedulerBundle\Tests\RefusingTrigger;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 class ScheduledCommandLockerTest extends KernelTestCase
 {
+    use RefusingTrigger;
     use TypedTestHelpers;
 
     private ScheduledCommandStore $store;
@@ -56,7 +61,7 @@ class ScheduledCommandLockerTest extends KernelTestCase
 
         // another process locks it after we loaded it
         $this->store->getEntityManager()->getConnection()->executeStatement(
-            'UPDATE scheduled_command SET locked = 1 WHERE id = ?',
+            'UPDATE scheduled_command SET locked = TRUE WHERE id = ?',
             [$command->getId()]
         );
 
@@ -69,7 +74,7 @@ class ScheduledCommandLockerTest extends KernelTestCase
         $command = $this->reload('CommandTestOne');
         $connection = $this->store->getEntityManager()->getConnection();
 
-        $connection->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = ?', [$command->getId()]);
+        $connection->executeStatement('UPDATE scheduled_command SET locked = TRUE WHERE id = ?', [$command->getId()]);
         $this->assertSame(ExecutionStatus::Locked, $this->locker->tryAcquire($command, onlyIfDue: true));
 
         $connection->executeStatement('DELETE FROM scheduled_command WHERE id = ?', [$command->getId()]);
@@ -83,7 +88,7 @@ class ScheduledCommandLockerTest extends KernelTestCase
     {
         $command = $this->reload('CommandTestFour');
         $this->store->getEntityManager()->getConnection()->executeStatement(
-            'UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = ?',
+            'UPDATE scheduled_command SET disabled = TRUE, version = version + 1 WHERE id = ?',
             [$command->getId()]
         );
 
@@ -99,7 +104,7 @@ class ScheduledCommandLockerTest extends KernelTestCase
     {
         $command = $this->reload('CommandTestFour');
         $this->store->getEntityManager()->getConnection()->executeStatement(
-            "UPDATE scheduled_command SET cron_expression = '0 0 30 2 *', execute_immediately = 0, version = version + 1 WHERE id = ?",
+            "UPDATE scheduled_command SET cron_expression = '0 0 30 2 *', execute_immediately = FALSE, version = version + 1 WHERE id = ?",
             [$command->getId()]
         );
 
@@ -167,11 +172,45 @@ class ScheduledCommandLockerTest extends KernelTestCase
     {
         $command = $this->reload('CommandTestOne');
         $connection = $this->store->getEntityManager()->getConnection();
-        $connection->executeStatement("CREATE TRIGGER refuse_lock BEFORE UPDATE ON scheduled_command BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->refuseWrites($connection, 'scheduled_command', 'UPDATE');
 
         $this->assertSame(ExecutionStatus::Locked, $this->locker->tryAcquire($command));
 
         $this->assertFalse($connection->isTransactionActive(), 'rolled back');
         $this->assertEquals(0, $connection->fetchOne('SELECT locked FROM scheduled_command WHERE id = ?', [$command->getId()]));
+    }
+
+    /**
+     * The row lock (SELECT ... FOR UPDATE) of another process: the command is not locked a second time. SQLite has no
+     * row locks (the whole database is locked): the test runs on MySQL and PostgreSQL.
+     */
+    public function testRowLockedByAnotherConnectionIsNotAcquired(): void
+    {
+        $connection = $this->store->getEntityManager()->getConnection();
+        $platform = $connection->getDatabasePlatform();
+        if ($platform instanceof SQLitePlatform) {
+            $this->markTestSkipped('SQLite has no row locks: run with TEST_DATABASE_URL (MySQL, PostgreSQL).');
+        }
+
+        $command = $this->reload('CommandTestOne');
+        $other = DriverManager::getConnection($connection->getParams());
+        $other->beginTransaction();
+
+        try {
+            $other->fetchOne('SELECT id FROM scheduled_command WHERE id = ? FOR UPDATE', [$command->getId()]);
+
+            // wait 1 second for the row lock instead of the server default (50 s on MySQL, forever on PostgreSQL)
+            $connection->executeStatement($platform instanceof PostgreSQLPlatform ? "SET lock_timeout = '1s'" : 'SET SESSION innodb_lock_wait_timeout = 1');
+
+            $this->assertSame(ExecutionStatus::Locked, $this->locker->tryAcquire($command));
+        } finally {
+            $other->rollBack();
+            $other->close();
+            $connection->executeStatement($platform instanceof PostgreSQLPlatform ? 'RESET lock_timeout' : 'SET SESSION innodb_lock_wait_timeout = DEFAULT');
+        }
+
+        // free again: it is locked now
+        $this->store->clear();
+        $this->assertInstanceOf(ScheduledCommandInterface::class, $this->locker->tryAcquire($this->reload('CommandTestOne')));
     }
 }

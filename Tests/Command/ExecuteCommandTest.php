@@ -83,7 +83,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
         // when the first command starts, another scheduler locks "CommandTestFour" (id 4)
         $connection = $this->em->getConnection();
         self::service(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
-            $connection->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = 4');
+            $connection->executeStatement('UPDATE scheduled_command SET locked = TRUE WHERE id = 4');
         });
 
         // a command locked by another process is no failure: exit code 0
@@ -108,7 +108,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
         // when the first command starts, "CommandTestFour" (id 4) is disabled in the GUI
         $connection = $this->em->getConnection();
         self::service(ExecutionEventRecorder::class)->on(SchedulerCommandPreExecutionEvent::class, static function () use ($connection): void {
-            $connection->executeStatement('UPDATE scheduled_command SET disabled = 1, version = version + 1 WHERE id = 4');
+            $connection->executeStatement('UPDATE scheduled_command SET disabled = TRUE, version = version + 1 WHERE id = 4');
         });
 
         $output = $this->normalize($this->executeCommand(ExecuteCommand::class)->getDisplay());

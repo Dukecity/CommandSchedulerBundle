@@ -15,6 +15,7 @@ use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use Dukecity\CommandSchedulerBundle\Tests\RefusingTrigger;
 use Dukecity\CommandSchedulerBundle\Tests\TypedTestHelpers;
 use Liip\TestFixturesBundle\Services\DatabaseToolCollection;
 use Psr\Log\AbstractLogger;
@@ -27,6 +28,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  */
 class ExecutionHistoryTest extends KernelTestCase
 {
+    use RefusingTrigger;
     use TypedTestHelpers;
 
     private EntityManagerInterface $em;
@@ -204,7 +206,7 @@ class ExecutionHistoryTest extends KernelTestCase
      */
     public function testEntityManagerClosedByTheHistoryIsReset(): void
     {
-        $this->em->getConnection()->executeStatement("CREATE TRIGGER refuse_history BEFORE INSERT ON scheduled_command_execution BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->refuseWrites($this->em->getConnection(), 'scheduled_command_execution', 'INSERT');
 
         $this->execute(1);
 
