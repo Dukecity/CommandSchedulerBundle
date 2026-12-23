@@ -5,8 +5,10 @@ namespace Dukecity\CommandSchedulerBundle\Service;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Schedule\LockTimeout;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * Every change of the "locked" state of a scheduled command: locked when an execution starts, unlocked when it
@@ -22,6 +24,7 @@ class ScheduledCommandLocker
     public function __construct(
         private readonly ScheduledCommandStore $store,
         ?LoggerInterface $logger = null,
+        private readonly ClockInterface $clock = new NativeClock(),
     ) {
         $this->logger = $logger ?? new NullLogger();
     }
@@ -59,7 +62,7 @@ class ScheduledCommandLocker
         try {
             // http://dev.mysql.com/doc/refman/5.7/en/innodb-locking-reads.html
             $currentCommand = $this->store->findForUpdate($command);
-            $now = $this->store->now();
+            $now = $this->clock->now();
 
             if (null === $currentCommand || $currentCommand->isLocked() || ($onlyIfDue && !$this->isDue($currentCommand, $now))) {
                 $connection->rollBack();
@@ -131,7 +134,7 @@ class ScheduledCommandLocker
             return UnlockResult::NotLocked;
         }
 
-        if (null !== $timeout && !LockTimeout::isExpired($command, $timeout, $this->store->now())) {
+        if (null !== $timeout && !LockTimeout::isExpired($command, $timeout, $this->clock->now())) {
             return UnlockResult::NotExpired;
         }
 

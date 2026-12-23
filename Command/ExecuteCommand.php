@@ -6,8 +6,8 @@
 namespace Dukecity\CommandSchedulerBundle\Command;
 
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\DueCommands;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
-use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\LockableTrait;
@@ -32,7 +32,7 @@ class ExecuteCommand extends Command
 
     public function __construct(
         private readonly CommandSchedulerExecution $commandSchedulerExecution,
-        private readonly ScheduledCommandStore $store,
+        private readonly DueCommands $dueCommands,
         private readonly string $environment,
     ) {
         parent::__construct();
@@ -105,7 +105,7 @@ HELP
             $progressOutput = $output;
         }
 
-        $commandsToExecute = $this->store->findCommandsToExecute();
+        $commandsToExecute = $this->dueCommands->find();
         $amountCommands = count($commandsToExecute);
 
         $io->title('Start : '.($dumpMode ? 'Dump' : 'Execute').' of '.$amountCommands.' scheduled command(s)');

@@ -5,8 +5,11 @@ namespace Dukecity\CommandSchedulerBundle\Service;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandFailedEvent;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandMonitorOkEvent;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Schedule\LockTimeout;
+use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * The health check of the scheduled commands, shared by scheduler:monitor and the /monitor endpoint.
@@ -27,6 +30,7 @@ final class SchedulerMonitor
         private readonly ScheduledCommandStore $store,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly int|false $lockTimeout = false,
+        private readonly ClockInterface $clock = new NativeClock(),
     ) {
     }
 
@@ -37,7 +41,7 @@ final class SchedulerMonitor
      */
     public function check(): MonitorReport
     {
-        $now = $this->store->now();
+        $now = $this->clock->now();
         $lockTimeout = false === $this->lockTimeout ? self::DEFAULT_STALE_LOCK : $this->lockTimeout;
 
         $timedOut = array_filter(
@@ -49,7 +53,7 @@ final class SchedulerMonitor
         $reasons = [];
         foreach ([
             MonitorReason::Failed->value => $this->store->findFailedCommand(),
-            MonitorReason::InvalidSchedule->value => $this->store->findInvalidScheduleCommands(),
+            MonitorReason::InvalidSchedule->value => $this->invalidSchedules(),
             MonitorReason::LockTimeout->value => $timedOut,
         ] as $reason => $found) {
             foreach ($found as $command) {
@@ -60,6 +64,20 @@ final class SchedulerMonitor
         }
 
         return new MonitorReport(array_values($commands), $now, $reasons);
+    }
+
+    /**
+     * Enabled commands whose cron expression is invalid or never matches a date (see CronSchedule::isValid()):
+     * scheduler:execute skips them, they would never run.
+     *
+     * @return list<ScheduledCommandInterface>
+     */
+    private function invalidSchedules(): array
+    {
+        return array_values(array_filter(
+            $this->store->findAll(false),
+            static fn (ScheduledCommandInterface $command): bool => !CronSchedule::isValid($command->getCronExpression())
+        ));
     }
 
     /**

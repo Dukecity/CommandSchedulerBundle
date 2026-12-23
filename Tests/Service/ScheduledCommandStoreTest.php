@@ -43,61 +43,6 @@ class ScheduledCommandStoreTest extends WebTestCase
         $this->databaseTool->loadFixtures([]);
     }
 
-    /**
-     * Regression: a command that never ran was scheduled from "now" on every run and never became due.
-     */
-    public function testFindCommandsToExecuteIncludesNeverExecutedCommandAfterItsFirstCronMatch(): void
-    {
-        $command = $this->factory->create();
-        $command->setName('test-never-executed-'.uniqid());
-        $command->setCommand('cache:clear');
-        $command->setCronExpression('@hourly');
-        $command->setCreatedAt(new \DateTimeImmutable('-2 hours'));
-
-        $this->em->persist($command);
-        $this->em->flush();
-
-        $this->assertContains($command->getId(), $this->idsOf($this->store->findCommandsToExecute()));
-    }
-
-    public function testFindCommandsToExecuteExcludesNewCommandBeforeItsFirstCronMatch(): void
-    {
-        $command = $this->factory->create();
-        $command->setName('test-new-'.uniqid());
-        $command->setCommand('cache:clear');
-        // created now: the next 1st of January is always ahead
-        $command->setCronExpression('0 0 1 1 *');
-
-        $this->em->persist($command);
-        $this->em->flush();
-
-        $this->assertNotContains($command->getId(), $this->idsOf($this->store->findCommandsToExecute()));
-    }
-
-    public function testFindCommandsToExecuteSkipsInvalidCronExpression(): void
-    {
-        $command = $this->factory->create();
-        $command->setName('test-invalid-cron-'.uniqid());
-        $command->setCommand('cache:clear');
-        $command->setCronExpression('not a cron');
-        $command->setCreatedAt(new \DateTimeImmutable('-2 days'));
-
-        $this->em->persist($command);
-        $this->em->flush();
-
-        $this->assertNotContains($command->getId(), $this->idsOf($this->store->findCommandsToExecute()));
-    }
-
-    /**
-     * @param ScheduledCommandInterface[] $commands
-     *
-     * @return list<int|null>
-     */
-    private function idsOf(array $commands): array
-    {
-        return array_values(array_map(static fn (ScheduledCommandInterface $command): ?int => $command->getId(), $commands));
-    }
-
     public function testFindAndFindByName(): void
     {
         $command = $this->factory->create();
@@ -261,44 +206,50 @@ class ScheduledCommandStoreTest extends WebTestCase
         $this->assertTrue($foundFailed, 'Failed command should be found');
     }
 
-    public function testGetNotLockedCommandReturnsNullForLockedCommand(): void
+    /**
+     * SELECT ... FOR UPDATE returns the command locked or not (the caller decides), with the values of the row.
+     */
+    public function testFindForUpdateReturnsLockedAndUnlockedCommands(): void
     {
-        // Create a locked command
-        $command = $this->factory->create();
-        $command->setName('test-not-locked-'.uniqid());
-        $command->setCommand('cache:clear');
-        $command->setCronExpression('@daily');
-        $command->setLocked(true);
+        foreach ([true, false] as $locked) {
+            $command = $this->factory->create();
+            $command->setName('test-for-update-'.uniqid());
+            $command->setCommand('cache:clear');
+            $command->setCronExpression('@daily');
+            $command->setLocked($locked);
+            $this->em->persist($command);
+            $this->em->flush();
 
-        $this->em->persist($command);
-        $this->em->flush();
-
-        $this->em->beginTransaction();
-        try {
-            $result = $this->store->getNotLockedCommand($command);
-            $this->assertNull($result, 'Locked command should return null');
-        } finally {
-            $this->em->rollback();
+            $this->em->beginTransaction();
+            try {
+                $result = $this->store->findForUpdate($command);
+                $this->assertNotNull($result);
+                $this->assertSame($command->getId(), $result->getId());
+                $this->assertSame($locked, $result->isLocked());
+            } finally {
+                $this->em->rollback();
+            }
         }
     }
 
-    public function testGetNotLockedCommandReturnsCommandForUnlockedCommand(): void
+    /**
+     * The managed entity is refreshed: another process may have locked the command since it was loaded.
+     */
+    public function testFindForUpdateRefreshesAManagedCommand(): void
     {
-        // Create an unlocked command
         $command = $this->factory->create();
-        $command->setName('test-unlocked-'.uniqid());
+        $command->setName('test-refresh-'.uniqid());
         $command->setCommand('cache:clear');
         $command->setCronExpression('@daily');
-        $command->setLocked(false);
-
         $this->em->persist($command);
         $this->em->flush();
 
+        $this->em->getConnection()->executeStatement('UPDATE scheduled_command SET locked = 1 WHERE id = ?', [$command->getId()]);
+        $this->assertFalse($command->isLocked(), 'the loaded entity still has the old value');
+
         $this->em->beginTransaction();
         try {
-            $result = $this->store->getNotLockedCommand($command);
-            $this->assertInstanceOf(ScheduledCommandInterface::class, $result);
-            $this->assertSame($command->getId(), $result->getId());
+            $this->assertTrue($this->store->findForUpdate($command)?->isLocked());
         } finally {
             $this->em->rollback();
         }
