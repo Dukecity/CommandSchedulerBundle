@@ -18,7 +18,7 @@
     "require": {
         "php": ">=8.5",
         "doctrine/dbal": "^4.6",
-        "doctrine/doctrine-bundle": " ^3.4",
+        "doctrine/doctrine-bundle": "^3.4",
         "doctrine/orm": "^3.8",
         "doctrine/persistence": "^4.1",
         "dragonmantank/cron-expression": "^3.6",
@@ -60,7 +60,6 @@
         "symfony/http-client": "^8.2",
         "symfony/maker-bundle": "^1.68",
         "symfony/notifier": "^8.2",
-        "symfony/phpunit-bridge": "^8.2",
         "symfony/process": "^8.2",
         "symfony/security-bundle": "^8.2",
         "symfony/var-dumper": "^8.2"

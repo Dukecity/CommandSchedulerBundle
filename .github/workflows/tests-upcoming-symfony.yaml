@@ -10,17 +10,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-env:
-  fail-fast: true
-
 jobs:
   tests:
     runs-on: 'ubuntu-latest'
     timeout-minutes: 30
+    # the upcoming version may deprecate or break things: the job shows as failed, the workflow still passes
     continue-on-error: true
     strategy:
+      fail-fast: false
       matrix:
-        symfony-version: ['8.3.x@dev']
+        symfony-version: ['8.3.*']
     steps:
       - name: 'Checkout code'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,22 +32,19 @@ jobs:
           coverage: none
           php-version: '8.6'
           tools: composer:v2
-          extensions: pcov, curl, libxml, pcntl, pdo
+          extensions: curl, libxml, pcntl, pdo
           ini-values: date.timezone=UTC
 
       - name: 'Install project dependencies'
-        #env:
-          #SYMFONY_REQUIRE: ${{ matrix.symfony-version }}
+        env:
+          SYMFONY_REQUIRE: ${{ matrix.symfony-version }}
         run: |
           composer global config --no-plugins allow-plugins.symfony/flex true
           composer global require --no-progress --no-scripts --no-plugins symfony/flex
           composer config minimum-stability dev
-          composer config prefer-stable false
-          composer update --no-interaction --optimize-autoloader
-          vendor/bin/simple-phpunit install
+          composer config prefer-stable true
+          composer update --no-interaction --no-progress --optimize-autoloader
+          composer show symfony/framework-bundle | grep -E '^versions'
 
       - name: 'Run tests'
-        env:
-          #SYMFONY_DEPRECATIONS_HELPER: 'max[indirect]=9999&max[direct]=0&max[self]=9999'
-          SYMFONY_DEPRECATIONS_HELPER: 'weak'
-        run: vendor/bin/simple-phpunit || exit 0
+        run: vendor/bin/phpunit --no-coverage
