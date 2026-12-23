@@ -291,6 +291,22 @@
                 <source>history.output</source>
                 <target>Uitvoer</target>
             </trans-unit>
+            <trans-unit id="525">
+                <source>detail.retries</source>
+                <target>Herhalingen</target>
+            </trans-unit>
+            <trans-unit id="526">
+                <source>detail.retries.help</source>
+                <target>Een mislukte taak opnieuw uitvoeren (returncode niet 0, exception, time-out), maximaal zo vaak. 0: geen herhalingen.</target>
+            </trans-unit>
+            <trans-unit id="527">
+                <source>detail.retryDelay</source>
+                <target>Wachttijd voor herhaling (seconden)</target>
+            </trans-unit>
+            <trans-unit id="528">
+                <source>detail.retryDelay.help</source>
+                <target>Seconden tussen een mislukte uitvoering en de herhaling ervan.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

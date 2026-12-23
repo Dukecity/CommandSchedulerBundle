@@ -32,6 +32,8 @@ final readonly class AsScheduledCommand
         public ?int $timeout = null,
         public bool $catchUp = true,
         public bool $enabled = true,
+        public int $retries = 0,
+        public int $retryDelay = 60,
     ) {
     }
 
@@ -52,6 +54,8 @@ final readonly class AsScheduledCommand
             'timeout' => $this->timeout,
             'catch_up' => $this->catchUp,
             'enabled' => $this->enabled,
+            'retries' => $this->retries,
+            'retry_delay' => $this->retryDelay,
         ];
     }
 }

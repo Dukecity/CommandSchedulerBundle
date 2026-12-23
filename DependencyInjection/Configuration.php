@@ -89,6 +89,8 @@ class Configuration implements ConfigurationInterface
                             ->arrayNode('tags')->scalarPrototype()->end()->end()
                             ->integerNode('timeout')->defaultNull()->min(1)->end()
                             ->booleanNode('catch_up')->defaultTrue()->end()
+                            ->integerNode('retries')->defaultValue(0)->min(0)->max(100)->end()
+                            ->integerNode('retry_delay')->defaultValue(60)->min(1)->end()
                             ->booleanNode('enabled')->defaultTrue()->info('The state of a new scheduled command: the sync never enables or disables an existing one.')->end()
                         ->end()
                     ->end()

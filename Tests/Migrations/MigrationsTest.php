@@ -30,6 +30,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261222000000;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261223000000;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261224000000;
+use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261225000000;
 use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261222000001;
 use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261224000001;
 use PHPUnit\Framework\TestCase;
@@ -306,6 +307,20 @@ class MigrationsTest extends TestCase
         $this->assertNotContains('timeout', $columns);
         $this->assertNotContains('catch_up', $columns);
         $this->assertSame('kept', $this->connection->fetchOne('SELECT name FROM scheduled_command'));
+    }
+
+    public function testRetryMigrationCanBeReverted(): void
+    {
+        $this->migrate();
+
+        $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
+        $tester->execute(['versions' => [Version20261225000000::class], '--down' => true], ['interactive' => false]);
+
+        $table = $this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command');
+        foreach (['retries', 'retry_delay', 'retry_count', 'retry_at'] as $column) {
+            $this->assertFalse($table->hasColumn($column), $column);
+        }
+        $this->assertTrue($table->hasColumn('defined_in_code'));
     }
 
     public function testDefinedInCodeMigrationCanBeReverted(): void

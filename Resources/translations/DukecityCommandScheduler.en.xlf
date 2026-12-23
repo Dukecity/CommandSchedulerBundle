@@ -291,6 +291,22 @@
                 <source>history.output</source>
                 <target>Output</target>
             </trans-unit>
+            <trans-unit id="524">
+                <source>detail.retries</source>
+                <target>Retries</target>
+            </trans-unit>
+            <trans-unit id="525">
+                <source>detail.retries.help</source>
+                <target>Run a failed command again (return code not 0, exception, timeout), up to this many times. 0: no retries.</target>
+            </trans-unit>
+            <trans-unit id="526">
+                <source>detail.retryDelay</source>
+                <target>Retry delay (seconds)</target>
+            </trans-unit>
+            <trans-unit id="527">
+                <source>detail.retryDelay.help</source>
+                <target>Seconds between a failed run and its retry.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

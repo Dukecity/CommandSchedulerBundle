@@ -292,6 +292,22 @@
                 <source>history.output</source>
                 <target>Saída</target>
             </trans-unit>
+            <trans-unit id="525">
+                <source>detail.retries</source>
+                <target>Novas tentativas</target>
+            </trans-unit>
+            <trans-unit id="526">
+                <source>detail.retries.help</source>
+                <target>Executar novamente uma tarefa que falhou (código de retorno diferente de 0, exceção, tempo limite), no máximo esse número de vezes. 0: nenhuma nova tentativa.</target>
+            </trans-unit>
+            <trans-unit id="527">
+                <source>detail.retryDelay</source>
+                <target>Intervalo antes da nova tentativa (segundos)</target>
+            </trans-unit>
+            <trans-unit id="528">
+                <source>detail.retryDelay.help</source>
+                <target>Segundos entre uma execução que falhou e sua nova tentativa.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

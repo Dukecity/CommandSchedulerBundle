@@ -50,6 +50,10 @@ final class SchedulerTables
                 self::column('timeout', Types::INTEGER)->setNotNull(false)->create(),
                 self::column('catch_up', Types::BOOLEAN)->setDefaultValue(true)->create(),
                 self::column('defined_in_code', Types::BOOLEAN)->setDefaultValue(false)->create(),
+                self::column('retries', Types::INTEGER)->setDefaultValue(0)->create(),
+                self::column('retry_delay', Types::INTEGER)->setDefaultValue(60)->create(),
+                self::column('retry_count', Types::INTEGER)->setDefaultValue(0)->create(),
+                self::column('retry_at', Types::DATETIME_IMMUTABLE)->setNotNull(false)->create(),
             )
             ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create())
             // the name Doctrine generates for the unique "name" column

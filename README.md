@@ -321,6 +321,22 @@ Every scheduled command has two more settings (GUI, `scheduler:add --timeout=SEC
 
 A command never runs twice in parallel, whatever the settings: it is locked while it runs.
 
+#### Retries
+
+A command that fails now and then (a remote API is down, a deadlock) can be retried (GUI, `scheduler:add --retries=3
+--retry-delay=300`, `#[AsScheduledCommand(retries: 3, retryDelay: 300)]`):
+
+- **Retries** (default 0): after a failed run (return code not 0, an exception, invalid arguments or a timeout) the
+  command runs again, up to this many times. A command that is not allowed or not found is not retried.
+- **Retry delay** (seconds, default 60): the time between a failed run and its retry.
+
+The retry is run by the scheduler like any due command (`scheduler:execute`, `scheduler:start` or
+`symfony_scheduler`): nothing waits in the meantime, and the next run date in the GUI, `scheduler:list` and the API
+shows it. A retry counts as a run: the cron schedule continues from it. A run that succeeds, or the last retry, resets
+the counter, so the next failure gets all retries again. A disabled command is not retried. Every attempt is a run of
+its own: in the execution history, for the monitor and the ping backs (each failed attempt calls
+`ping_back_failed_url`).
+
 #### Execution history
 
 `lastReturnCode` only tells how the last run ended. With `execution_history` every run is stored in the table

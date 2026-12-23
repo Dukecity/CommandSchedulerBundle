@@ -106,6 +106,8 @@ class DetailControllerTest extends WebTestCase
             'command_scheduler_detail[pingBackFailedUrl]' => '',
             'command_scheduler_detail[notes]' => '',
             'command_scheduler_detail[tags]' => 'billing, nightly',
+            'command_scheduler_detail[retries]' => '0',
+            'command_scheduler_detail[retryDelay]' => '60',
         ];
 
         // the name can't be changed: disabled, not submitted

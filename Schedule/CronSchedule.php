@@ -14,6 +14,9 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
  * A run that was missed (scheduler not running, command still running) is caught up once on the next
  * scheduler:execute, or skipped if the command does not catch up (ScheduledCommandInterface::isCatchUp()): it then
  * runs only in the minute of a cron match.
+ *
+ * A pending retry of a failed run (ScheduledCommandInterface::getRetryAt()) is due at its time, whatever the cron
+ * expression says.
  */
 final class CronSchedule
 {
@@ -97,6 +100,11 @@ final class CronSchedule
             return true;
         }
 
+        $retryAt = $command->getRetryAt();
+        if (null !== $retryAt && $retryAt <= $now) {
+            return true;
+        }
+
         $scheduledRunDate = self::getScheduledRunDate($command, $now);
 
         return null === $scheduledRunDate || $scheduledRunDate <= $now;
@@ -127,6 +135,10 @@ final class CronSchedule
         }
 
         $scheduledRunDate = self::getScheduledRunDate($command, $now);
+        $retryAt = $command->getRetryAt();
+        if (null !== $retryAt && (null === $scheduledRunDate || $retryAt < $scheduledRunDate)) {
+            $scheduledRunDate = $retryAt;
+        }
 
         return null === $scheduledRunDate || $scheduledRunDate < $now ? $now : $scheduledRunDate;
     }

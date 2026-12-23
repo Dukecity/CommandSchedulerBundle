@@ -1,5 +1,6 @@
 ### New in Version 7:
 
+- Retries per scheduled command (`retries`, `retry_delay`): a failed run is retried after the delay by the scheduler, up to N times; GUI, `scheduler:add --retries --retry-delay`, `#[AsScheduledCommand]`, `scheduled_commands`, API v2 (see UPGRADE)
 - Execution history: the end of the output of every execution is stored (`execution_history.output_length`, default 4000 characters, also without a log file), shown in the history page, by `scheduler:history --output` and by the API v2; new column `output` (see UPGRADE)
 - Scheduled commands defined in code: `#[AsScheduledCommand]` on console commands or the option `scheduled_commands`, created and updated by `scheduler:sync` (`--dry-run`, `--prune`); new column `defined_in_code` (see UPGRADE)
 - Translations: the validation messages of the bundle constraints are translated (the unused key `commandScheduler.validation.cron` was removed); missing and wrong translations fixed (nl, es, pt-br, de, fr); the remaining English texts of the list (titles, "Locked" column) and the log file help are translated; a test keeps the files complete

@@ -24,8 +24,8 @@ final class ScheduledCommandSynchronizer
     private array $definitions;
 
     /**
-     * @param list<array{name: string, command: string, cron: string, arguments?: string, priority?: int, log_file?: string|null, tags?: list<string>, timeout?: int|null, catch_up?: bool, enabled?: bool}> $definitions
-     *                                                                                                                                                                                                                    collected by ScheduledCommandDefinitionPass
+     * @param list<array{name: string, command: string, cron: string, arguments?: string, priority?: int, log_file?: string|null, tags?: list<string>, timeout?: int|null, catch_up?: bool, enabled?: bool, retries?: int, retry_delay?: int}> $definitions
+     *                                                                                                                                                                                                                                                      collected by ScheduledCommandDefinitionPass
      */
     public function __construct(
         private readonly ScheduledCommandStore $store,

@@ -292,6 +292,22 @@
                 <source>history.output</source>
                 <target>Ausgabe</target>
             </trans-unit>
+            <trans-unit id="524">
+                <source>detail.retries</source>
+                <target>Wiederholungen</target>
+            </trans-unit>
+            <trans-unit id="525">
+                <source>detail.retries.help</source>
+                <target>Eine fehlgeschlagene Aufgabe erneut ausführen (Rückgabewert nicht 0, Exception, Timeout), höchstens so oft. 0: keine Wiederholungen.</target>
+            </trans-unit>
+            <trans-unit id="526">
+                <source>detail.retryDelay</source>
+                <target>Wartezeit vor Wiederholung (Sekunden)</target>
+            </trans-unit>
+            <trans-unit id="527">
+                <source>detail.retryDelay.help</source>
+                <target>Sekunden zwischen einem fehlgeschlagenen Lauf und seiner Wiederholung.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

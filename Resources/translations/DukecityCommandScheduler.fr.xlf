@@ -289,6 +289,22 @@
                 <source>history.output</source>
                 <target>Sortie</target>
             </trans-unit>
+            <trans-unit id="524">
+                <source>detail.retries</source>
+                <target>Nouvelles tentatives</target>
+            </trans-unit>
+            <trans-unit id="525">
+                <source>detail.retries.help</source>
+                <target>Relancer une tâche en échec (code de retour différent de 0, exception, délai dépassé), au plus autant de fois. 0 : aucune nouvelle tentative.</target>
+            </trans-unit>
+            <trans-unit id="526">
+                <source>detail.retryDelay</source>
+                <target>Délai avant nouvelle tentative (secondes)</target>
+            </trans-unit>
+            <trans-unit id="527">
+                <source>detail.retryDelay.help</source>
+                <target>Secondes entre une exécution en échec et sa nouvelle tentative.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
