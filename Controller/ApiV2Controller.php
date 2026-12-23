@@ -231,6 +231,7 @@ class ApiV2Controller extends AbstractBaseController
             'log_file' => $command->getLogFile(),
             'timeout' => $command->getTimeout(),
             'catch_up' => $command->isCatchUp(),
+            'defined_in_code' => $command->isDefinedInCode(),
             'tags' => $command->getTags(),
             'notes' => $command->getNotes(),
         ];

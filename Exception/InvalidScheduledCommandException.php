@@ -14,12 +14,22 @@ class InvalidScheduledCommandException extends \InvalidArgumentException
         private readonly ScheduledCommandInterface $scheduledCommand,
         private readonly ConstraintViolationListInterface $violations,
     ) {
+        parent::__construct(sprintf('The scheduled command "%s" is invalid: %s', $scheduledCommand->getName(), implode(' ', self::messages($violations))));
+    }
+
+    /**
+     * "property: message" for every violation.
+     *
+     * @return list<string>
+     */
+    public static function messages(ConstraintViolationListInterface $violations): array
+    {
         $messages = [];
         foreach ($violations as $violation) {
             $messages[] = ('' !== $violation->getPropertyPath() ? $violation->getPropertyPath().': ' : '').$violation->getMessage();
         }
 
-        parent::__construct(sprintf('The scheduled command "%s" is invalid: %s', $scheduledCommand->getName(), implode(' ', $messages)));
+        return $messages;
     }
 
     public function getScheduledCommand(): ScheduledCommandInterface

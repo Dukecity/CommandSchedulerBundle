@@ -37,6 +37,8 @@ use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use Dukecity\CommandSchedulerBundle\Command\HistoryCommand;
+use Dukecity\CommandSchedulerBundle\Command\SyncCommand;
+use Dukecity\CommandSchedulerBundle\Sync\ScheduledCommandSynchronizer;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Doctrine\ORM\EntityManagerInterface;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
@@ -268,6 +270,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 service(ScheduledCommandManager::class),
                 service(ScheduledCommandFactory::class),
+            ]
+        )
+        ->tag('console.command');
+
+    $services->set(ScheduledCommandSynchronizer::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service(ScheduledCommandFactory::class),
+                service(ScheduledCommandManager::class),
+                // the definitions, set by ScheduledCommandDefinitionPass
+                [],
+            ]
+        );
+
+    $services->set(SyncCommand::class)
+        ->args(
+            [
+                service(ScheduledCommandSynchronizer::class),
             ]
         )
         ->tag('console.command');

@@ -49,6 +49,7 @@ final class SchedulerTables
                 self::column('tags', Types::JSON)->setNotNull(false)->create(),
                 self::column('timeout', Types::INTEGER)->setNotNull(false)->create(),
                 self::column('catch_up', Types::BOOLEAN)->setDefaultValue(true)->create(),
+                self::column('defined_in_code', Types::BOOLEAN)->setDefaultValue(false)->create(),
             )
             ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create())
             // the name Doctrine generates for the unique "name" column

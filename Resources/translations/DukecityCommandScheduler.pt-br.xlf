@@ -284,6 +284,10 @@
                 <source>detail.logFile.help</source>
                 <target>Salvo no diretório de logs do agendador; ".log" é adicionado se estiver faltando.</target>
             </trans-unit>
+            <trans-unit id="523">
+                <source>detail.definedInCode</source>
+                <target>Esta tarefa é definida no código (scheduler:sync): a próxima sincronização sobrescreve comando, argumentos, agendamento, prioridade, arquivo de saída, tags, tempo limite e recuperação. Altere-os no código.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

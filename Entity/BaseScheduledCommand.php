@@ -107,6 +107,14 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     protected bool $catchUp = true;
 
     /**
+     * Created by scheduler:sync from #[AsScheduledCommand] or the option "scheduled_commands": the next sync
+     * overwrites its definition (command, arguments, schedule, ...) and disables or removes it once its definition is
+     * gone. Commands created in the GUI or with scheduler:add are never touched by the sync.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    protected bool $definedInCode = false;
+
+    /**
      * Free-form labels to group and filter commands (e.g. "billing", "nightly").
      * Nullable so the column can be added to existing tables without a default value.
      *
@@ -326,6 +334,18 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     public function setCatchUp(bool $catchUp): static
     {
         $this->catchUp = $catchUp;
+
+        return $this;
+    }
+
+    public function isDefinedInCode(): bool
+    {
+        return $this->definedInCode;
+    }
+
+    public function setDefinedInCode(bool $definedInCode): static
+    {
+        $this->definedInCode = $definedInCode;
 
         return $this;
     }

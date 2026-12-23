@@ -4,6 +4,8 @@
 
 namespace Dukecity\CommandSchedulerBundle\DependencyInjection;
 
+use Dukecity\CommandSchedulerBundle\Attribute\AsScheduledCommand;
+use Dukecity\CommandSchedulerBundle\DependencyInjection\Compiler\ScheduledCommandDefinitionPass;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
@@ -16,6 +18,7 @@ use Dukecity\CommandSchedulerBundle\SymfonyScheduler\CommandSchedulerSchedulePro
 use Dukecity\CommandSchedulerBundle\SymfonyScheduler\RunDueCommandsHandler;
 use Dukecity\CommandSchedulerBundle\SymfonyScheduler\RunDueCommandsMessage;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
@@ -75,6 +78,14 @@ class DukecityCommandSchedulerExtension extends Extension implements PrependExte
         if ($useDefaultEntity) {
             $container->setParameter(self::DEFAULT_ENTITY_MAPPING_PARAMETER, true);
         }
+
+        // #[AsScheduledCommand] on autoconfigured console commands, collected by ScheduledCommandDefinitionPass
+        $container->registerAttributeForAutoconfiguration(
+            AsScheduledCommand::class,
+            static function (ChildDefinition $definition, AsScheduledCommand $attribute): void {
+                $definition->addTag(ScheduledCommandDefinitionPass::TAG, $attribute->toTagAttributes());
+            }
+        );
 
         // Configure ResolveTargetEntity to map interface to configured entity class
         $this->configureResolveTargetEntity($container, $entityClass);

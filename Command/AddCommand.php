@@ -48,8 +48,7 @@ class AddCommand extends Command
             ->addArgument('disabled', InputArgument::OPTIONAL, 'disabled', false)
             ->addOption('timeout', null, InputOption::VALUE_REQUIRED, 'Seconds after which the command counts as timed out (process stopped with "process_isolation", reported by the monitor)')
             ->addOption('no-catch-up', null, InputOption::VALUE_NONE, 'Skip runs missed while the scheduler was down or the command was still running, instead of running once as soon as possible')
-            // TODO Think about Update?
-            // ->addOption("--force", "-f", null, 'Force override', null)
+            // updating: define the command in code (#[AsScheduledCommand], scheduler:sync) or edit it in the GUI
         ;
     }
 

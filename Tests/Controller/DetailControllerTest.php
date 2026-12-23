@@ -460,4 +460,21 @@ class DetailControllerTest extends WebTestCase
 
         $this->assertStringContainsString('Der Wert "not a cron" ist kein gültiger Cron-Ausdruck.', $crawler->text());
     }
+
+    /**
+     * A command defined in code: the form says that the sync overwrites its definition.
+     */
+    public function testCommandDefinedInCodeShowsANote(): void
+    {
+        $this->databaseTool->loadFixtures([LoadScheduledCommandData::class]);
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $this->assertCount(0, $crawler->filter('.alert-info'));
+
+        self::findCommand(1)->setDefinedInCode(true);
+        self::entityManager()->flush();
+
+        $crawler = $this->client->request('GET', '/command-scheduler/detail/edit/1');
+        $this->assertStringContainsString('This command is defined in code (scheduler:sync)', $crawler->filter('.alert-info')->text());
+    }
 }

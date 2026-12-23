@@ -86,6 +86,13 @@ interface ScheduledCommandInterface extends \Stringable
 
     public function setCatchUp(bool $catchUp): static;
 
+    /**
+     * Managed by scheduler:sync (#[AsScheduledCommand], option "scheduled_commands").
+     */
+    public function isDefinedInCode(): bool;
+
+    public function setDefinedInCode(bool $definedInCode): static;
+
     public function getNotes(): string;
 
     public function setNotes(string $notes): static;
