@@ -47,11 +47,11 @@
             </trans-unit>
             <trans-unit id="104">
                 <source>confirm.delete</source>
-                <target>Permanently delete this task ?</target>
+                <target>Permanently delete this task?</target>
             </trans-unit>
             <trans-unit id="105">
                 <source>confirm.execute</source>
-                <target>Force an execution for this task ?</target>
+                <target>Force an execution of this task?</target>
             </trans-unit>
             <trans-unit id="106">
                 <source>action.unlock</source>
@@ -59,11 +59,7 @@
             </trans-unit>
             <trans-unit id="107">
                 <source>confirm.unlock</source>
-                <target>The task may be running. Are you sure you want to unlock it ?</target>
-            </trans-unit>
-            <trans-unit id="108">
-                <source>action.search</source>
-                <target>Search</target>
+                <target>The task may be running. Are you sure you want to unlock it?</target>
             </trans-unit>
             <trans-unit id="109">
                 <source>action.list</source>
@@ -75,7 +71,7 @@
             </trans-unit>
             <trans-unit id="111">
                 <source>confirm.disable</source>
-                <target>The task may be running. Are you sure you want to disable it ?</target>
+                <target>The task may be running. Are you sure you want to disable it?</target>
             </trans-unit>
             <trans-unit id="112">
                 <source>action.disable</source>
@@ -145,15 +141,15 @@
             </trans-unit>
             <trans-unit id="216">
                  <source>detail.pingBackUrl</source>
-                 <target>PingBackUrl</target>
+                 <target>Ping back URL (success)</target>
             </trans-unit>
             <trans-unit id="217">
                  <source>detail.pingBackFailedUrl</source>
-                 <target>PingBackFailedUrl</target>
+                 <target>Ping back URL (failure)</target>
             </trans-unit>
             <trans-unit id="218">
                  <source>detail.notes</source>
-                 <target>notes</target>
+                 <target>Notes</target>
             </trans-unit>
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
@@ -191,17 +187,13 @@
             </trans-unit>
 
             <!-- admin label -->
-            <trans-unit id="400">
-                <source>label.null</source>
-                <target>Null</target>
-            </trans-unit>
             <trans-unit id="401">
                 <source>label.true</source>
-                <target>True</target>
+                <target>Yes</target>
             </trans-unit>
             <trans-unit id="402">
                 <source>label.false</source>
-                <target>False</target>
+                <target>No</target>
             </trans-unit>
             <trans-unit id="500">
                 <source>action.history</source>
@@ -270,6 +262,26 @@
             <trans-unit id="516">
                 <source>detail.catchUp.help</source>
                 <target>Run once as soon as possible after runs missed while the scheduler was down or the command was still running. Unchecked: skip them, the command runs at its next schedule.</target>
+            </trans-unit>
+            <trans-unit id="517">
+                <source>action.enable</source>
+                <target>Enable task</target>
+            </trans-unit>
+            <trans-unit id="518">
+                <source>list.status.enabled</source>
+                <target>Command is enabled</target>
+            </trans-unit>
+            <trans-unit id="519">
+                <source>list.status.disabled</source>
+                <target>Command is disabled</target>
+            </trans-unit>
+            <trans-unit id="520">
+                <source>detail.namespace</source>
+                <target>Namespace</target>
+            </trans-unit>
+            <trans-unit id="521">
+                <source>detail.logFile.help</source>
+                <target>Stored in the log directory of the scheduler, ".log" is appended if missing.</target>
             </trans-unit>
         </body>
     </file>

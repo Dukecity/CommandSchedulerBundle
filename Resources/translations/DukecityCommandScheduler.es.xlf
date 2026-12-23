@@ -59,11 +59,7 @@
             </trans-unit>
             <trans-unit id="107">
                 <source>confirm.unlock</source>
-                <target>La tarea puede estar corriendo ¿Está seguro que desea desbloquearla?</target>
-            </trans-unit>
-            <trans-unit id="108">
-                <source>action.search</source>
-                <target>Buscar</target>
+                <target>Es posible que la tarea se esté ejecutando. ¿Está seguro de que desea desbloquearla?</target>
             </trans-unit>
             <trans-unit id="109">
                 <source>action.list</source>
@@ -75,7 +71,7 @@
             </trans-unit>
             <trans-unit id="111">
                 <source>confirm.disable</source>
-                <target>Es posible que la tarea se esté ejecutando. ¿Estás seguro de que quieres desactivarlo?</target>
+                <target>Es posible que la tarea se esté ejecutando. ¿Está seguro de que desea desactivarla?</target>
             </trans-unit>
             <trans-unit id="112">
                 <source>action.disable</source>
@@ -98,7 +94,7 @@
             </trans-unit>
             <trans-unit id="204">
                 <source>detail.arguments</source>
-                <target>Parametros</target>
+                <target>Parámetros</target>
             </trans-unit>
             <trans-unit id="205">
                 <source>detail.cronExpression</source>
@@ -118,7 +114,7 @@
             </trans-unit>
             <trans-unit id="209">
                 <source>detail.disabled</source>
-                <target>Deshabilitar</target>
+                <target>Desactivado</target>
             </trans-unit>
             <trans-unit id="210">
                 <source>action.save</source>
@@ -130,7 +126,7 @@
             </trans-unit>
             <trans-unit id="212">
                 <source>detail.lastReturnCode</source>
-                <target>Ultimo código retorno</target>
+                <target>Último código de retorno</target>
             </trans-unit>
             <trans-unit id="213">
                 <source>detail.actions</source>
@@ -142,15 +138,15 @@
             </trans-unit>
             <trans-unit id="216">
                 <source>detail.pingBackUrl</source>
-                <target>PingBackUrl</target>
+                <target>URL de ping back (éxito)</target>
             </trans-unit>
             <trans-unit id="217">
                  <source>detail.pingBackFailedUrl</source>
-                 <target>PingBackFailedUrl</target>
+                 <target>URL de ping back (error)</target>
             </trans-unit>
             <trans-unit id="218">
                  <source>detail.notes</source>
-                 <target>notes</target>
+                 <target>Notas</target>
             </trans-unit>
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
@@ -166,7 +162,7 @@
             </trans-unit>
             <trans-unit id="221">
                  <source>detail.card.header.title</source>
-                 <target>Dominio</target>
+                 <target>Comando</target>
             </trans-unit>
 
             <!-- Flashs messages -->
@@ -176,7 +172,7 @@
             </trans-unit>
             <trans-unit id="301">
                 <source>flash.deleted</source>
-                <target>Tarea eliminada exitosamente</target>
+                <target>Tarea eliminada exitosamente.</target>
             </trans-unit>
             <trans-unit id="302">
                 <source>flash.execute</source>
@@ -189,17 +185,13 @@
 
 
             <!-- admin label -->
-            <trans-unit id="400">
-                <source>label.null</source>
-                <target>Null</target>
-            </trans-unit>
             <trans-unit id="401">
                 <source>label.true</source>
-                <target>True</target>
+                <target>Sí</target>
             </trans-unit>
             <trans-unit id="402">
                 <source>label.false</source>
-                <target>False</target>
+                <target>No</target>
             </trans-unit>
             <trans-unit id="500">
                 <source>action.history</source>
@@ -268,6 +260,30 @@
             <trans-unit id="516">
                 <source>detail.catchUp.help</source>
                 <target>Ejecutar una vez lo antes posible tras ejecuciones perdidas porque el planificador estaba detenido o el comando seguía en ejecución. Desmarcado: se omiten, el comando se ejecuta en su próxima programación.</target>
+            </trans-unit>
+            <trans-unit id="517">
+                <source>action.enable</source>
+                <target>Activar tarea</target>
+            </trans-unit>
+            <trans-unit id="518">
+                <source>list.status.enabled</source>
+                <target>La tarea está activada</target>
+            </trans-unit>
+            <trans-unit id="519">
+                <source>list.status.disabled</source>
+                <target>La tarea está desactivada</target>
+            </trans-unit>
+            <trans-unit id="520">
+                <source>detail.namespace</source>
+                <target>Espacio de nombres</target>
+            </trans-unit>
+            <trans-unit id="521">
+                <source>detail.nextRun</source>
+                <target>Próxima ejecución</target>
+            </trans-unit>
+            <trans-unit id="522">
+                <source>detail.logFile.help</source>
+                <target>Se guarda en el directorio de logs del planificador; se añade ".log" si falta.</target>
             </trans-unit>
         </body>
     </file>

@@ -6,7 +6,7 @@
             <!-- Bundle -->
             <trans-unit id="1">
                 <source>name</source>
-                <target>Symfony's scheduler</target>
+                <target>Planificateur Symfony</target>
             </trans-unit>
             <trans-unit id="2">
                 <source>dateFormat</source>
@@ -33,7 +33,7 @@
             </trans-unit>
             <trans-unit id="101">
                 <source>action.execute</source>
-                <target>Executer</target>
+                <target>Exécuter</target>
             </trans-unit>
             <trans-unit id="102">
                 <source>action.edit</source>
@@ -57,11 +57,7 @@
             </trans-unit>
             <trans-unit id="107">
                 <source>confirm.unlock</source>
-                <target>Le traitement est peut-être en cours d'exécution. Etes-vous sur de vouloir le déverrouiller ?</target>
-            </trans-unit>
-            <trans-unit id="108">
-                <source>action.search</source>
-                <target>Rechercher</target>
+                <target>Le traitement est peut-être en cours d'exécution. Êtes-vous sûr de vouloir le déverrouiller ?</target>
             </trans-unit>
             <trans-unit id="109">
                 <source>action.list</source>
@@ -73,7 +69,7 @@
             </trans-unit>
             <trans-unit id="111">
                 <source>confirm.disable</source>
-                <target>La tâche est peut-être en cours d'exécution. Etes-vous sûr de vouloir le désactiver ?</target>
+                <target>La tâche est peut-être en cours d'exécution. Êtes-vous sûr de vouloir la désactiver ?</target>
             </trans-unit>
             <trans-unit id="112">
                 <source>action.disable</source>
@@ -115,7 +111,7 @@
             </trans-unit>
             <trans-unit id="209">
                 <source>detail.disabled</source>
-                <target>Désactiver</target>
+                <target>Désactivé</target>
             </trans-unit>
             <trans-unit id="210">
                 <source>action.save</source>
@@ -173,11 +169,11 @@
             <!-- Flashs messages -->
             <trans-unit id="300">
                 <source>flash.success</source>
-                <target>Planification sauvegardée avec succés.</target>
+                <target>Planification sauvegardée avec succès.</target>
             </trans-unit>
             <trans-unit id="301">
                 <source>flash.deleted</source>
-                <target>Planification supprimée avec succés.</target>
+                <target>Planification supprimée avec succès.</target>
             </trans-unit>
             <trans-unit id="302">
                 <source>flash.execute</source>
@@ -189,10 +185,6 @@
             </trans-unit>
 
             <!-- admin label -->
-            <trans-unit id="400">
-                <source>label.null</source>
-                <target>Aucun</target>
-            </trans-unit>
             <trans-unit id="401">
                 <source>label.true</source>
                 <target>Oui</target>
@@ -268,6 +260,26 @@
             <trans-unit id="516">
                 <source>detail.catchUp.help</source>
                 <target>Exécuter une fois dès que possible après des exécutions manquées (planificateur arrêté ou commande encore en cours). Décoché : elles sont ignorées, la commande s'exécute à sa prochaine planification.</target>
+            </trans-unit>
+            <trans-unit id="517">
+                <source>action.enable</source>
+                <target>Activer la tâche</target>
+            </trans-unit>
+            <trans-unit id="518">
+                <source>list.status.enabled</source>
+                <target>La tâche est activée</target>
+            </trans-unit>
+            <trans-unit id="519">
+                <source>list.status.disabled</source>
+                <target>La tâche est désactivée</target>
+            </trans-unit>
+            <trans-unit id="520">
+                <source>detail.namespace</source>
+                <target>Espace de noms</target>
+            </trans-unit>
+            <trans-unit id="521">
+                <source>detail.logFile.help</source>
+                <target>Enregistré dans le répertoire de logs du planificateur, ".log" est ajouté s'il manque.</target>
             </trans-unit>
         </body>
     </file>

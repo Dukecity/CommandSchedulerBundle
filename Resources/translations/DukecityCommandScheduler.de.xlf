@@ -6,7 +6,7 @@
             <!-- Bundle -->
             <trans-unit id="1">
                 <source>name</source>
-                <target>Symfony's Aufgaben-Planer</target>
+                <target>Symfony-Aufgabenplaner</target>
             </trans-unit>
 
             <trans-unit id="2">
@@ -61,17 +61,13 @@
                 <source>confirm.unlock</source>
                 <target>Die Aufgabe könnte gerade ausgeführt werden. Möchtest du sie wirklich entsperren?</target>
             </trans-unit>
-            <trans-unit id="108">
-                <source>action.search</source>
-                <target>Suche</target>
-            </trans-unit>
             <trans-unit id="109">
                 <source>action.list</source>
                 <target>Zurück zur Liste</target>
             </trans-unit>
             <trans-unit id="110">
                 <source>action.cancel</source>
-                <target>Stornieren</target>
+                <target>Abbrechen</target>
             </trans-unit>
             <trans-unit id="111">
                 <source>confirm.disable</source>
@@ -94,7 +90,7 @@
             </trans-unit>
             <trans-unit id="203">
                 <source>detail.command</source>
-                <target>Kommando</target>
+                <target>Befehl</target>
             </trans-unit>
             <trans-unit id="204">
                 <source>detail.arguments</source>
@@ -118,7 +114,7 @@
             </trans-unit>
             <trans-unit id="209">
                 <source>detail.disabled</source>
-                <target>Deaktivieren</target>
+                <target>Deaktiviert</target>
             </trans-unit>
             <trans-unit id="210">
                 <source>action.save</source>
@@ -130,7 +126,7 @@
             </trans-unit>
             <trans-unit id="212">
                 <source>detail.lastReturnCode</source>
-                <target>Letzter Status-Code</target>
+                <target>Letzter Rückgabewert</target>
             </trans-unit>
             <trans-unit id="213">
                 <source>detail.actions</source>
@@ -138,7 +134,7 @@
             </trans-unit>
             <trans-unit id="214">
                 <source>detail.locked</source>
-                <target>Verschlossen</target>
+                <target>Gesperrt</target>
             </trans-unit>
             <trans-unit id="215">
                 <source>detail.nextRun</source>
@@ -146,15 +142,15 @@
             </trans-unit>
             <trans-unit id="216">
                 <source>detail.pingBackUrl</source>
-                <target>PingBackUrl</target>
+                <target>Ping-back-URL (Erfolg)</target>
             </trans-unit>
             <trans-unit id="217">
                  <source>detail.pingBackFailedUrl</source>
-                 <target>PingBackFailedUrl</target>
+                 <target>Ping-back-URL (Fehler)</target>
             </trans-unit>
             <trans-unit id="218">
                  <source>detail.notes</source>
-                 <target>notes</target>
+                 <target>Notizen</target>
             </trans-unit>
             <trans-unit id="219">
                   <source>detail.executeImmediately.help</source>
@@ -192,17 +188,13 @@
             </trans-unit>
 
             <!-- admin label -->
-            <trans-unit id="400">
-                <source>label.null</source>
-                <target>Null</target>
-            </trans-unit>
             <trans-unit id="401">
                 <source>label.true</source>
-                <target>True</target>
+                <target>Ja</target>
             </trans-unit>
             <trans-unit id="402">
                 <source>label.false</source>
-                <target>False</target>
+                <target>Nein</target>
             </trans-unit>
             <trans-unit id="500">
                 <source>action.history</source>
@@ -271,6 +263,26 @@
             <trans-unit id="516">
                 <source>detail.catchUp.help</source>
                 <target>Nach Ausführungen, die verpasst wurden, weil der Scheduler nicht lief oder der Befehl noch lief, einmal so bald wie möglich ausführen. Nicht angehakt: überspringen, der Befehl läuft zum nächsten geplanten Zeitpunkt.</target>
+            </trans-unit>
+            <trans-unit id="517">
+                <source>action.enable</source>
+                <target>Aufgabe aktivieren</target>
+            </trans-unit>
+            <trans-unit id="518">
+                <source>list.status.enabled</source>
+                <target>Aufgabe ist aktiv</target>
+            </trans-unit>
+            <trans-unit id="519">
+                <source>list.status.disabled</source>
+                <target>Aufgabe ist deaktiviert</target>
+            </trans-unit>
+            <trans-unit id="520">
+                <source>detail.namespace</source>
+                <target>Namensraum</target>
+            </trans-unit>
+            <trans-unit id="521">
+                <source>detail.logFile.help</source>
+                <target>Wird im Log-Verzeichnis des Schedulers gespeichert, ".log" wird bei Bedarf angehängt.</target>
             </trans-unit>
         </body>
     </file>

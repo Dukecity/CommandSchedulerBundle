@@ -1,5 +1,6 @@
 ### New in Version 7:
 
+- Translations: the validation messages of the bundle constraints are translated (the unused key `commandScheduler.validation.cron` was removed); missing and wrong translations fixed (nl, es, pt-br, de, fr); the remaining English texts of the list (titles, "Locked" column) and the log file help are translated; a test keeps the files complete
 - Timeout and missed-run policy per scheduled command (columns `timeout`, `catch_up`): the process of a command is stopped after its timeout (`process_isolation`), the monitor uses it instead of `lock_timeout`; missed runs can be skipped instead of caught up (see UPGRADE)
 - Option `symfony_scheduler`: run the due commands with the Symfony Scheduler (`messenger:consume scheduler_command_scheduler`) instead of a cron job or `scheduler:start`
 - `createdAt` and `lastExecution` are `DateTimeImmutable` (mutable Doctrine `datetime` type is deprecated), see UPGRADE

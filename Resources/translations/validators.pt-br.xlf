@@ -1,10 +1,15 @@
-<?xml version="1.0"?>
-<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
-    <file source-language="en" datatype="plaintext" original="file.ext">
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+    <!-- the source is the message of the constraint (Validator\Constraints): Symfony translates violations with it -->
+    <file source-language="en" target-language="pt-BR" datatype="plaintext" original="file.ext">
         <body>
-            <trans-unit id="1">
-                <source>commandScheduler.validation.cron</source>
-                <target>Expressão cron não válida.</target>
+            <trans-unit id="cron_expression">
+                <source>The string "{{ string }}" is not a valid cron expression.</source>
+                <target>O texto "{{ string }}" não é uma expressão cron válida.</target>
+            </trans-unit>
+            <trans-unit id="allowed_command">
+                <source>The command "{{ command }}" is not allowed by the excluded/included commands configuration.</source>
+                <target>O comando "{{ command }}" não é permitido pela configuração de comandos excluídos/incluídos.</target>
             </trans-unit>
         </body>
     </file>

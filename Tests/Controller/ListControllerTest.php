@@ -332,11 +332,11 @@ class ListControllerTest extends WebTestCase
             ->filter(sprintf('form[action="/command-scheduler/action/%s/%d"]', $action, $id))
             ->attr('data-confirm');
 
-        $this->assertSame('Permanently delete this task ?', $message('remove', 1));
-        $this->assertSame('Force an execution for this task ?', $message('execute', 1));
-        $this->assertSame('The task may be running. Are you sure you want to unlock it ?', $message('unlock', 2));
+        $this->assertSame('Permanently delete this task?', $message('remove', 1));
+        $this->assertSame('Force an execution of this task?', $message('execute', 1));
+        $this->assertSame('The task may be running. Are you sure you want to unlock it?', $message('unlock', 2));
         // disabling an active command asks, enabling a disabled one (fixture 3) doesn't
-        $this->assertSame('The task may be running. Are you sure you want to disable it ?', $message('toggle', 1));
+        $this->assertSame('The task may be running. Are you sure you want to disable it?', $message('toggle', 1));
         $this->assertNull($message('toggle', 3));
     }
 
