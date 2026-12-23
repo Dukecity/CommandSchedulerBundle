@@ -14,7 +14,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 #[AsCommand(name: 'app:report', description: 'Writes a report')]
 #[AsScheduledCommand(cron: '0 6 * * *', arguments: '--period=daily', tags: ['reports'], timeout: 600)]
-#[AsScheduledCommand(cron: '0 7 * * 1', name: 'weekly-report', arguments: '--period=weekly', priority: 5, catchUp: false, enabled: false)]
+#[AsScheduledCommand(cron: '0 7 * * 1', name: 'weekly-report', arguments: '--period=weekly', priority: 5, catchUp: false, enabled: false, retries: 2, retryDelay: 600)]
 class ReportCommand extends Command
 {
     protected function configure(): void

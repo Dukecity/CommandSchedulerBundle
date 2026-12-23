@@ -47,6 +47,8 @@ class AddCommand extends Command
             ->addArgument('executeImmediately', InputArgument::OPTIONAL, 'executeImmediately', false)
             ->addArgument('disabled', InputArgument::OPTIONAL, 'disabled', false)
             ->addOption('timeout', null, InputOption::VALUE_REQUIRED, 'Seconds after which the command counts as timed out (process stopped with "process_isolation", reported by the monitor)')
+            ->addOption('retries', null, InputOption::VALUE_REQUIRED, 'Retries of a failed run (0-100)', '0')
+            ->addOption('retry-delay', null, InputOption::VALUE_REQUIRED, 'Seconds between a failed run and its retry', '60')
             ->addOption('no-catch-up', null, InputOption::VALUE_NONE, 'Skip runs missed while the scheduler was down or the command was still running, instead of running once as soon as possible')
             // updating: define the command in code (#[AsScheduledCommand], scheduler:sync) or edit it in the GUI
         ;
@@ -80,7 +82,9 @@ class AddCommand extends Command
             ->setDisabled($disabled)
             // validated by the entity (positive); a non-numeric value is rejected the same way
             ->setTimeout(null === $timeout ? null : (is_numeric($timeout) ? (int) $timeout : -1))
-            ->setCatchUp(!$input->getOption('no-catch-up'));
+            ->setCatchUp(!$input->getOption('no-catch-up'))
+            ->setRetries(self::integerOption($input, 'retries'))
+            ->setRetryDelay(self::integerOption($input, 'retry-delay'));
 
         try {
             // validates like the GUI: cron expression, allowed command, log file name, unique name, ...
@@ -99,5 +103,15 @@ class AddCommand extends Command
         $io->success(sprintf('The Command %s is added successfully', $commandName));
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * An integer option; anything else becomes -1, rejected by the validation of the entity.
+     */
+    private static function integerOption(InputInterface $input, string $name): int
+    {
+        $value = $input->getOption($name);
+
+        return is_string($value) && 1 === preg_match('/^\d+$/', $value) ? (int) $value : -1;
     }
 }

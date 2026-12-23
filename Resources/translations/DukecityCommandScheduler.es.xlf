@@ -293,6 +293,22 @@
                 <source>history.output</source>
                 <target>Salida</target>
             </trans-unit>
+            <trans-unit id="525">
+                <source>detail.retries</source>
+                <target>Reintentos</target>
+            </trans-unit>
+            <trans-unit id="526">
+                <source>detail.retries.help</source>
+                <target>Ejecutar de nuevo una tarea fallida (código de retorno distinto de 0, excepción, tiempo límite), como máximo tantas veces. 0: sin reintentos.</target>
+            </trans-unit>
+            <trans-unit id="527">
+                <source>detail.retryDelay</source>
+                <target>Espera antes del reintento (segundos)</target>
+            </trans-unit>
+            <trans-unit id="528">
+                <source>detail.retryDelay.help</source>
+                <target>Segundos entre una ejecución fallida y su reintento.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

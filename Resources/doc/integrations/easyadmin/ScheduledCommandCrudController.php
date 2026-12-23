@@ -119,6 +119,11 @@ class ScheduledCommandCrudController extends AbstractCrudController
             ->setHelp('Seconds after which the command counts as timed out (process stopped with "process_isolation", reported by the monitor). Empty: the options "process_timeout" / "lock_timeout".');
         $catchUp = BooleanField::new('catchUp')
             ->setHelp('Run once as soon as possible after missed runs (scheduler down, command still running). Off: skip them.');
+        $retries = IntegerField::new('retries')->setEmptyData('0')
+            ->setHelp('Run a failed command again (return code not 0, exception, timeout), up to this many times. 0: no retries.');
+        $retryDelay = IntegerField::new('retryDelay')->setEmptyData('60')
+            ->setHelp('Seconds between a failed run and its retry.');
+        $retryAt = DateTimeField::new('retryAt')->setFormat('short', 'short');
         $lastExecution = DateTimeField::new('lastExecution')->setFormat('short', 'short');
         $lastReturnCode = IntegerField::new('lastReturnCode');
         $disabled = BooleanField::new('disabled')->renderAsSwitch(false);
@@ -149,7 +154,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
         if (Crud::PAGE_DETAIL === $pageName) {
             return [
                 $id, $name, $command, $arguments, $tags, $cronExpression, $priority, $timeout, $catchUp, $logFile,
-                $disabled, $locked, $executeImmediately, $lastExecution, $lastReturnCode,
+                $retries, $retryDelay, $retryAt, $disabled, $locked, $executeImmediately, $lastExecution, $lastReturnCode,
                 $pingBackUrl, $pingBackFailedUrl, $notes,
             ];
         }
@@ -164,6 +169,8 @@ class ScheduledCommandCrudController extends AbstractCrudController
             $priority,
             $timeout,
             $catchUp,
+            $retries,
+            $retryDelay,
             $logFile,
             $tags,
             $disabled,

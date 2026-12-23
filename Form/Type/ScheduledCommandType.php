@@ -52,6 +52,8 @@ class ScheduledCommandType extends AbstractType
             $command->getTags(),
             $command->getTimeout(),
             $command->isCatchUp(),
+            $command->getRetries(),
+            $command->getRetryDelay(),
         ]));
     }
 
@@ -168,6 +170,30 @@ class ScheduledCommandType extends AbstractType
                 'label' => 'detail.timeout',
                 'required' => false,
                 'help' => 'detail.timeout.help',
+                'attr' => ['min' => 1],
+            ]
+        );
+
+        $builder->add(
+            'retries',
+            IntegerType::class,
+            [
+                'label' => 'detail.retries',
+                'required' => false,
+                'empty_data' => '0',
+                'help' => 'detail.retries.help',
+                'attr' => ['min' => 0, 'max' => 100],
+            ]
+        );
+
+        $builder->add(
+            'retryDelay',
+            IntegerType::class,
+            [
+                'label' => 'detail.retryDelay',
+                'required' => false,
+                'empty_data' => '60',
+                'help' => 'detail.retryDelay.help',
                 'attr' => ['min' => 1],
             ]
         );

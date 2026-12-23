@@ -107,6 +107,33 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     protected bool $catchUp = true;
 
     /**
+     * Retries of a failed run (return code not 0, exception, timeout; not for a command that is not allowed or not
+     * found): the command runs again "retryDelay" seconds later, up to this many times. 0: no retries.
+     */
+    #[Assert\Range(min: 0, max: 100)]
+    #[ORM\Column(type: Types::INTEGER, options: ['default' => 0])]
+    protected int $retries = 0;
+
+    /**
+     * Seconds between a failed run and its retry.
+     */
+    #[Assert\Positive]
+    #[ORM\Column(name: 'retry_delay', type: Types::INTEGER, options: ['default' => 60])]
+    protected int $retryDelay = 60;
+
+    /**
+     * State: retries made since the last run that succeeded (or used up all retries).
+     */
+    #[ORM\Column(name: 'retry_count', type: Types::INTEGER, options: ['default' => 0])]
+    protected int $retryCount = 0;
+
+    /**
+     * State: when the pending retry is due, null: none (see CronSchedule).
+     */
+    #[ORM\Column(name: 'retry_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    protected ?\DateTimeImmutable $retryAt = null;
+
+    /**
      * Created by scheduler:sync from #[AsScheduledCommand] or the option "scheduled_commands": the next sync
      * overwrites its definition (command, arguments, schedule, ...) and disables or removes it once its definition is
      * gone. Commands created in the GUI or with scheduler:add are never touched by the sync.
@@ -334,6 +361,54 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     public function setCatchUp(bool $catchUp): static
     {
         $this->catchUp = $catchUp;
+
+        return $this;
+    }
+
+    public function getRetries(): int
+    {
+        return $this->retries;
+    }
+
+    public function setRetries(int $retries): static
+    {
+        $this->retries = $retries;
+
+        return $this;
+    }
+
+    public function getRetryDelay(): int
+    {
+        return $this->retryDelay;
+    }
+
+    public function setRetryDelay(int $retryDelay): static
+    {
+        $this->retryDelay = $retryDelay;
+
+        return $this;
+    }
+
+    public function getRetryCount(): int
+    {
+        return $this->retryCount;
+    }
+
+    public function setRetryCount(int $retryCount): static
+    {
+        $this->retryCount = $retryCount;
+
+        return $this;
+    }
+
+    public function getRetryAt(): ?\DateTimeImmutable
+    {
+        return $this->retryAt;
+    }
+
+    public function setRetryAt(?\DateTimeImmutable $retryAt): static
+    {
+        $this->retryAt = $retryAt;
 
         return $this;
     }

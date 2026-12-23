@@ -75,6 +75,8 @@ class ScheduledCommandLocker
             // cleared when the run starts, not when it ends: "execute immediately" requested during the run (GUI,
             // scheduler:execute-immediately) is kept and runs the command once more
             $currentCommand->setExecuteImmediately(false);
+            // this run is the retry (or a regular run before it): release() schedules the next one if it fails
+            $currentCommand->setRetryAt(null);
             $this->store->flush();
             $connection->commit();
         } catch (\Throwable $e) {
@@ -105,8 +107,11 @@ class ScheduledCommandLocker
     /**
      * End an execution: store the return code and unlock the command ("execute immediately" was reset by tryAcquire()).
      * The command is reloaded: the executed command may have cleared or reset the entity manager.
+     *
+     * @param bool $retryable the run failed in a way a retry may fix (see ExecutionStatus::isRetryable()): schedule a
+     *                        retry if the command has retries left
      */
-    public function release(int $id, int $returnCode): void
+    public function release(int $id, int $returnCode, bool $retryable = false): void
     {
         $command = $this->store->find($id);
 
@@ -119,6 +124,22 @@ class ScheduledCommandLocker
 
         $command->setLastReturnCode($returnCode);
         $command->setLocked(false);
+
+        if ($retryable && $command->getRetryCount() < $command->getRetries()) {
+            $command->setRetryCount($command->getRetryCount() + 1);
+            $command->setRetryAt($this->clock->now()->modify(sprintf('+%d seconds', $command->getRetryDelay())));
+            $this->logger->notice('ScheduledCommand failed, retry scheduled', [
+                'name' => $command->getName(),
+                'retry' => $command->getRetryCount(),
+                'retries' => $command->getRetries(),
+                'retry_at' => $command->getRetryAt()?->format(\DateTimeInterface::ATOM),
+            ]);
+        } else {
+            // succeeded, not retryable or no retries left: the next failure starts over
+            $command->setRetryCount(0);
+            $command->setRetryAt(null);
+        }
+
         $this->store->flush();
     }
 

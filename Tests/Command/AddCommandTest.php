@@ -276,4 +276,38 @@ class AddCommandTest extends AbstractCommandTestCase
 
         $this->assertStringContainsString('timeout', $output);
     }
+
+    public function testAddWithRetries(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $this->executeCommand(AddCommand::class, [
+            'name' => 'with-retries',
+            'cmd' => 'debug:router',
+            'arguments' => '',
+            'cronExpression' => '@daily',
+            '--retries' => '3',
+            '--retry-delay' => '120',
+        ]);
+
+        $command = self::findCommandByName('with-retries');
+        $this->assertSame([3, 120], [$command->getRetries(), $command->getRetryDelay()]);
+    }
+
+    public function testAddRejectsInvalidRetries(): void
+    {
+        $this->loadScheduledCommandFixtures();
+
+        $output = $this->executeCommand(AddCommand::class, [
+            'name' => 'bad-retries',
+            'cmd' => 'debug:router',
+            'arguments' => '',
+            'cronExpression' => '@daily',
+            '--retries' => 'many',
+            '--retry-delay' => '0',
+        ], [], 1)->getDisplay();
+
+        $this->assertStringContainsString('retries', $output);
+        $this->assertStringContainsString('retryDelay', $output);
+    }
 }

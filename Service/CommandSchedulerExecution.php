@@ -93,7 +93,7 @@ class CommandSchedulerExecution
         // The command may have been edited meanwhile (GUI, CLI): flushing the stale entity would fail on its
         // #[ORM\Version] (OptimisticLockException) and the command would stay locked.
         $this->store->clear();
-        $this->locker->release($id, $result->getReturnCode());
+        $this->locker->release($id, $result->getReturnCode(), $result->status->isRetryable());
 
         // after release(): a failing history (e.g. its table is missing) must not leave the command locked
         $this->recordHistory($lockedCommand, $result, $profile, $output);

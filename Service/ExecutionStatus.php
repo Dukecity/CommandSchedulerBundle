@@ -27,4 +27,13 @@ enum ExecutionStatus: string
 
     /** The command threw an exception, or its arguments are invalid. */
     case Error = 'error';
+
+    /**
+     * Can a retry fix it (ScheduledCommandInterface::getRetries())? A failed run or an exception (also a timeout)
+     * may be temporary; a command that is not allowed or not found fails again.
+     */
+    public function isRetryable(): bool
+    {
+        return self::Failed === $this || self::Error === $this;
+    }
 }

@@ -13,6 +13,22 @@ are now mapped as `datetime_immutable`; the database schema does not change.
 Pass `\DateTimeImmutable` instances (e.g. `\DateTimeImmutable::createFromMutable($date)`) and update the signatures
 of custom entities overriding these methods. The signature of `getNextRunDate()` is unchanged (see below for its result).
 
+## New columns for retries
+
+Scheduled commands can be retried after a failure (see the README). The table `scheduled_command` got the columns
+`retries` (int, default 0), `retry_delay` (int, default 60), `retry_count` (int, default 0) and `retry_at`
+(datetime_immutable, nullable); `register_migrations` runs `Migrations\Core\Version20261225000000`:
+
+```sh
+php bin/console doctrine:migrations:migrate
+# or: php bin/console doctrine:schema:update --force
+```
+
+`ScheduledCommandInterface` has the new methods `get/setRetries()`, `get/setRetryDelay()`, `get/setRetryCount()` and
+`get/setRetryAt()` (custom entities extending `BaseScheduledCommand` inherit them).
+`ScheduledCommandLocker::release()` got an optional parameter `$retryable`. Existing commands keep running as before
+(0 retries).
+
 ## New column `output` of the execution history
 
 With `execution_history` the end of the output of every execution is stored (option `output_length`, default 4000

@@ -8,7 +8,8 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
  * A scheduled command defined in code (#[AsScheduledCommand] or the option "scheduled_commands"), see
  * ScheduledCommandSynchronizer.
  *
- * It owns the definition of the command (command, arguments, schedule, priority, log file, tags, timeout, catch-up).
+ * It owns the definition of the command (command, arguments, schedule, priority, log file, tags, timeout, catch-up,
+ * retries).
  * The state (enabled, last execution, lock, "execute immediately") and the operator fields (ping back URLs, notes)
  * stay as they are in the database.
  */
@@ -28,11 +29,13 @@ final readonly class ScheduledCommandDefinition
         public ?int $timeout = null,
         public bool $catchUp = true,
         public bool $enabled = true,
+        public int $retries = 0,
+        public int $retryDelay = 60,
     ) {
     }
 
     /**
-     * @param array{name: string, command: string, cron: string, arguments?: string, priority?: int, log_file?: string|null, tags?: list<string>, timeout?: int|null, catch_up?: bool, enabled?: bool} $values
+     * @param array{name: string, command: string, cron: string, arguments?: string, priority?: int, log_file?: string|null, tags?: list<string>, timeout?: int|null, catch_up?: bool, enabled?: bool, retries?: int, retry_delay?: int} $values
      */
     public static function fromArray(array $values): self
     {
@@ -47,6 +50,8 @@ final readonly class ScheduledCommandDefinition
             $values['timeout'] ?? null,
             $values['catch_up'] ?? true,
             $values['enabled'] ?? true,
+            $values['retries'] ?? 0,
+            $values['retry_delay'] ?? 60,
         );
     }
 
@@ -66,6 +71,8 @@ final readonly class ScheduledCommandDefinition
             'tags' => $command->getTags(),
             'timeout' => $command->getTimeout(),
             'catchUp' => $command->isCatchUp(),
+            'retries' => $command->getRetries(),
+            'retryDelay' => $command->getRetryDelay(),
             'definedInCode' => $command->isDefinedInCode(),
         ];
 
@@ -96,6 +103,8 @@ final readonly class ScheduledCommandDefinition
             ->setTags($this->tags)
             ->setTimeout($this->timeout)
             ->setCatchUp($this->catchUp)
+            ->setRetries($this->retries)
+            ->setRetryDelay($this->retryDelay)
             ->setDefinedInCode(true);
     }
 
@@ -114,6 +123,8 @@ final readonly class ScheduledCommandDefinition
             'tags' => array_values(array_unique(array_filter(array_map('trim', $this->tags), static fn (string $tag): bool => '' !== $tag))),
             'timeout' => $this->timeout,
             'catchUp' => $this->catchUp,
+            'retries' => $this->retries,
+            'retryDelay' => $this->retryDelay,
             'definedInCode' => true,
         ];
     }

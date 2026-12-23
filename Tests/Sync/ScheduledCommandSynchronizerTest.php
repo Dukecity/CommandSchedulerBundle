@@ -58,6 +58,7 @@ class ScheduledCommandSynchronizerTest extends KernelTestCase
 
         $weekly = $this->stored('weekly-report');
         $this->assertSame([5, false, true], [$weekly->getPriority(), $weekly->isCatchUp(), $weekly->isDisabled()], 'enabled: false');
+        $this->assertSame([2, 600], [$weekly->getRetries(), $weekly->getRetryDelay()]);
     }
 
     public function testSecondSyncChangesNothing(): void

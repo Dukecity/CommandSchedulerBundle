@@ -87,6 +87,34 @@ interface ScheduledCommandInterface extends \Stringable
     public function setCatchUp(bool $catchUp): static;
 
     /**
+     * Retries of a failed run, 0: none. See BaseScheduledCommand::$retries.
+     */
+    public function getRetries(): int;
+
+    public function setRetries(int $retries): static;
+
+    /**
+     * Seconds between a failed run and its retry.
+     */
+    public function getRetryDelay(): int;
+
+    public function setRetryDelay(int $retryDelay): static;
+
+    /**
+     * Retries made since the last run that succeeded (or used up all retries).
+     */
+    public function getRetryCount(): int;
+
+    public function setRetryCount(int $retryCount): static;
+
+    /**
+     * When the pending retry is due, null: none.
+     */
+    public function getRetryAt(): ?\DateTimeImmutable;
+
+    public function setRetryAt(?\DateTimeImmutable $retryAt): static;
+
+    /**
      * Managed by scheduler:sync (#[AsScheduledCommand], option "scheduled_commands").
      */
     public function isDefinedInCode(): bool;

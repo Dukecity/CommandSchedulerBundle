@@ -32,6 +32,8 @@
                 {{ form_row( scheduledCommandForm.logFile, {'attr': styleConfiguration|merge({'placeholder': 'myFile.log'}) } ) }}
                 {{ form_row( scheduledCommandForm.priority, {'attr': styleConfiguration } ) }}
                 {{ form_row( scheduledCommandForm.timeout, {'attr': styleConfiguration|merge({'min': 1, 'placeholder': '3600'}) } ) }}
+                {{ form_row( scheduledCommandForm.retries, {'attr': styleConfiguration|merge({'min': 0, 'max': 100}) } ) }}
+                {{ form_row( scheduledCommandForm.retryDelay, {'attr': styleConfiguration|merge({'min': 1}) } ) }}
                 {{ form_row( scheduledCommandForm.tags, {'attr': styleConfiguration|merge({'placeholder': 'billing, nightly'}) } ) }}
                 <div>
                     {{ form_row(scheduledCommandForm.executeImmediately, {label_attr: {class: 'checkbox-custom'} }) }}

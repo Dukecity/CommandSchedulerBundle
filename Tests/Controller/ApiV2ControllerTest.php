@@ -75,7 +75,7 @@ class ApiV2ControllerTest extends WebTestCase
         $one = $data[(int) array_search('CommandTestOne', array_column($data, 'name'), true)];
         $this->assertSame([
             'id', 'name', 'command', 'arguments', 'cron_expression', 'priority', 'enabled', 'locked',
-            'execute_immediately', 'last_execution', 'last_return_code', 'next_execution', 'invalid_schedule', 'log_file', 'timeout', 'catch_up', 'defined_in_code', 'tags', 'notes',
+            'execute_immediately', 'last_execution', 'last_return_code', 'next_execution', 'invalid_schedule', 'log_file', 'timeout', 'catch_up', 'retries', 'retry_delay', 'retry_count', 'retry_at', 'defined_in_code', 'tags', 'notes',
         ], array_keys($one));
         $this->assertSame('debug:container', $one['command']);
         $this->assertSame('--help', $one['arguments']);

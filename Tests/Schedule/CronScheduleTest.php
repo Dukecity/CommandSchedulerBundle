@@ -93,6 +93,33 @@ class CronScheduleTest extends TestCase
         $this->assertFalse(CronSchedule::isDue($command, $this->now));
     }
 
+    public function testPendingRetryIsDueAtItsTime(): void
+    {
+        $command = $this->command(lastExecution: '2026-06-15 12:00:02');
+
+        $command->setRetryAt(new \DateTimeImmutable('2026-06-15 12:31:00'));
+        $this->assertFalse(CronSchedule::isDue($command, $this->now));
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 12:31:00'), CronSchedule::getNextRunDate($command, $this->now));
+
+        $command->setRetryAt(new \DateTimeImmutable('2026-06-15 12:30:00'));
+        $this->assertTrue(CronSchedule::isDue($command, $this->now));
+        $this->assertEquals($this->now, CronSchedule::getNextRunDate($command, $this->now));
+
+        // the next cron match comes first
+        $command->setRetryAt(new \DateTimeImmutable('2026-06-15 14:00:00'));
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 13:00:00'), CronSchedule::getNextRunDate($command, $this->now));
+
+        $command->setDisabled(true)->setRetryAt(new \DateTimeImmutable('2026-06-15 12:00:00'));
+        $this->assertFalse(CronSchedule::isDue($command, $this->now), 'a disabled command is not retried');
+    }
+
+    public function testPendingRetryOfACommandWithoutAnchor(): void
+    {
+        $command = $this->command(createdAt: null)->setRetryAt(new \DateTimeImmutable('2026-06-15 13:00:00'));
+
+        $this->assertEquals(new \DateTimeImmutable('2026-06-15 13:00:00'), CronSchedule::getNextRunDate($command, $this->now));
+    }
+
     public function testExecuteImmediatelyIsDue(): void
     {
         $command = $this->command(lastExecution: '2026-06-15 12:00:02')->setExecuteImmediately(true);
