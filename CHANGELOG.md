@@ -70,6 +70,12 @@
 - New option `execution_history`: every execution (start, end, status, return code, error message, host) is stored in `scheduled_command_execution`, shown on `/command-scheduler/history/{id}` (link in the list) and by the new `scheduler:history` command; the latest `keep` entries per command are kept (see README)
 - New option `register_migrations`: the bundle ships Doctrine migrations (portable schema API) that create its tables or complete those of older versions, the history table only with `execution_history` (see README)
 - New read-only JSON API v2 (`/command-scheduler/api/v2/...`): commands, executions, monitor (503), console commands, cron translation; snake_case, ISO 8601 dates, RFC 9457 problem details. API v1 is deprecated (`Deprecation` / `Link` headers), see UPGRADE
+- Fix: a cron expression that never matches (e.g. `0 0 30 2 *`) was accepted and then stopped `scheduler:execute` before any command ran; it is rejected by the validation, skipped by the scheduler, and the list page, `/api/list`, `scheduler:list` and `scheduler:monitor` show "invalid schedule" instead of failing (also for invalid expressions stored without validation)
+- `scheduler:monitor` and the monitor endpoint report enabled commands with an invalid schedule (they would never run)
+- `scheduler:execute` exits with 1 if a scheduled command failed, was not allowed or not found (a command locked by another process is no failure), see UPGRADE
+- `/api/list` returns `B_INVALID_SCHEDULE`
+- Fix: `/command-scheduler/detail/edit/{id}` with an unknown id showed an empty form, saving created a new command; it returns 404
+- Security: new option `access_role`: the bundle checks the role itself on every page and API endpoint except the monitor endpoints (v1 and v2), in addition to the `access_control` rules of the application (see README)
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

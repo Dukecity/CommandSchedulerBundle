@@ -4,6 +4,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Command;
 
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -57,7 +58,9 @@ class ListCommand extends Command
                 default => '<error>'.$command->getName().'</error>',
             };
 
-            if ($nextRunDate = $command->getNextRunDate()) {
+            if (!CronSchedule::isValid($command->getCronExpression())) {
+                $nextRunDateText = '<error>invalid schedule</error>';
+            } elseif ($nextRunDate = $command->getNextRunDate()) {
                 $nextRunDateText = $this->dateTimeFormatter->formatDiff($nextRunDate);
             } else {
                 $nextRunDateText = '';

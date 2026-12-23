@@ -235,7 +235,8 @@ class CustomEntityManagerIntegrationTest extends WebTestCase
 
     public function testExecuteCommandStoresResultInConfiguredManager(): void
     {
-        $tester = $this->executeCommand(ExecuteCommand::class);
+        // the fixture "CommandTestFive" (scheduler:test) is excluded by the test configuration: the run fails
+        $tester = $this->executeCommand(ExecuteCommand::class, [], Command::FAILURE);
 
         $this->assertStringContainsString('CommandTestOne', $tester->getDisplay());
 

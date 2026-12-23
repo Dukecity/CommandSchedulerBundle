@@ -13,6 +13,10 @@ framework:
 twig_component:
     anonymous_template_directory: 'components/'
 
+# the bundle's own access check (Tests/Integration/AccessRoleIntegrationTest.php)
+dukecity_command_scheduler:
+    access_role: ROLE_ADMIN
+
 security:
     password_hashers:
         Symfony\Component\Security\Core\User\InMemoryUser: plaintext

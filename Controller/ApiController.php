@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Controller;
 
 use Cron\CronExpression as CronExpressionLib;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Dukecity\CommandSchedulerBundle\Service\CommandParser;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
 use Dukecity\CommandSchedulerBundle\Service\SchedulerMonitor;
@@ -64,6 +65,8 @@ class ApiController extends AbstractBaseController
                 'B_LOCKED' => $command->isLocked(),
                 'DH_LAST_EXECUTION' => $command->getLastExecution(),
                 'DH_NEXT_EXECUTION' => $command->getNextRunDate(),
+                // the command can never run (see CronSchedule::isValid()), DH_NEXT_EXECUTION is null
+                'B_INVALID_SCHEDULE' => !CronSchedule::isValid($command->getCronExpression()),
                 'TAGS' => $command->getTags(),
             ];
 

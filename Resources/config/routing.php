@@ -59,7 +59,8 @@ return static function (RoutingConfigurator $routingConfigurator): void {
         ->methods(['POST']);
 
     $routingConfigurator->add('dukecity_command_scheduler_detail_edit', '/command-scheduler/detail/edit/{id}')
-        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit']);
+        ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit'])
+        ->requirements(['id' => '\d+']);
 
     $routingConfigurator->add('dukecity_command_scheduler_detail_new', '/command-scheduler/detail/edit')
         ->defaults(['_controller' => 'Dukecity\CommandSchedulerBundle\Controller\DetailController::edit']);

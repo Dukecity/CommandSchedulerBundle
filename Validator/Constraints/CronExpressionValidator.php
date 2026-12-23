@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Validator\Constraints;
 
 use Cron\CronExpression as CronExpressionLib;
+use Dukecity\CommandSchedulerBundle\Schedule\CronSchedule;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 
@@ -29,6 +30,15 @@ class CronExpressionValidator extends ConstraintValidator
             new CronExpressionLib($value);
         } catch (\InvalidArgumentException) {
             $this->context->buildViolation($constraint->message)
+                ->setParameter('{{ string }}', $value)
+                ->addViolation();
+
+            return;
+        }
+
+        // parses, but could never run: scheduler:execute would skip it forever
+        if (!CronSchedule::isValid($value)) {
+            $this->context->buildViolation($constraint->neverMatchesMessage)
                 ->setParameter('{{ string }}', $value)
                 ->addViolation();
         }

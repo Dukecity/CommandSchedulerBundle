@@ -41,8 +41,12 @@ class DetailController extends AbstractBaseController
     {
         // the "new" group (unique name of the bundle entity) adds to the entity constraints, it doesn't replace them
         $validationGroups = ['Default'];
-        $scheduledCommand = $id ? $this->getStore()->find($id) : null;
-        if (!$scheduledCommand) {
+
+        if (null !== $id) {
+            // an unknown id is an error, not a "new" form: saving it would create another command
+            $scheduledCommand = $this->getStore()->find($id)
+                ?? throw $this->createNotFoundException(sprintf('Scheduled command "%d" not found.', $id));
+        } else {
             $scheduledCommand = $this->scheduledCommandFactory->create();
             $validationGroups[] = 'new';
         }

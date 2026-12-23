@@ -88,5 +88,8 @@ interface ScheduledCommandInterface extends \Stringable
 
     public function hasTag(string $tag): bool;
 
+    /**
+     * @return \DateTime|null null if the command is disabled, locked (running) or its cron expression is invalid
+     */
     public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime;
 }

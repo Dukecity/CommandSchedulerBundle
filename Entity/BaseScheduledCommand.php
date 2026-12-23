@@ -338,13 +338,17 @@ abstract class BaseScheduledCommand implements ScheduledCommandInterface
     /**
      * The next execution, as scheduler:execute will do it (see CronSchedule): overdue commands return now.
      *
-     * @return \DateTime|null null if the command is disabled or locked (running)
-     *
-     * @throws \InvalidArgumentException if the cron expression is invalid
+     * @return \DateTime|null null if the command is disabled, locked (running) or its cron expression is invalid
+     *                        (see CronSchedule::isValid())
      */
     public function getNextRunDate(bool $checkExecuteImmediately = true): ?\DateTime
     {
-        $nextRunDate = CronSchedule::getNextRunDate($this, new \DateTimeImmutable(), $checkExecuteImmediately);
+        try {
+            $nextRunDate = CronSchedule::getNextRunDate($this, new \DateTimeImmutable(), $checkExecuteImmediately);
+        } catch (\InvalidArgumentException) {
+            // a display helper: one invalid row (SQL, old data, cron library upgrade) must not break a whole list
+            return null;
+        }
 
         return null === $nextRunDate ? null : \DateTime::createFromImmutable($nextRunDate);
     }

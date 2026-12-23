@@ -91,4 +91,17 @@ class SchedulerMonitorTest extends KernelTestCase
         $this->assertTrue($monitor->notify($report, true));
         $this->assertInstanceOf(SchedulerCommandMonitorOkEvent::class, $this->events[0]);
     }
+
+    /**
+     * A command with an invalid schedule is skipped by scheduler:execute forever: the monitor reports it.
+     */
+    public function testInvalidScheduleIsReported(): void
+    {
+        // 1: never matches, 4: failed and never matches (reported once), 3: disabled (ignored)
+        $this->em->getConnection()->executeStatement("UPDATE scheduled_command SET cron_expression = '0 0 30 2 *' WHERE id IN (1, 3, 4)");
+
+        $report = new SchedulerMonitor($this->store, $this->dispatcher)->check();
+
+        $this->assertEqualsCanonicalizing([1, 4], array_map(static fn ($command) => $command->getId(), $report->failedCommands));
+    }
 }

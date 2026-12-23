@@ -21,12 +21,18 @@ final class SchedulerMonitor
     ) {
     }
 
+    /**
+     * Failed commands, timed out (locked) commands and commands with an invalid schedule (they would never run).
+     */
     public function check(): MonitorReport
     {
-        return new MonitorReport(
-            array_values($this->store->findFailedAndTimeoutCommands($this->lockTimeout)),
-            $this->store->now(),
-        );
+        $commands = [];
+        foreach ([...$this->store->findFailedAndTimeoutCommands($this->lockTimeout), ...$this->store->findInvalidScheduleCommands()] as $command) {
+            // a command can be both failed and invalid: report it once
+            $commands[spl_object_id($command)] = $command;
+        }
+
+        return new MonitorReport(array_values($commands), $this->store->now());
     }
 
     /**

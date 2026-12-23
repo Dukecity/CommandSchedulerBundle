@@ -308,4 +308,16 @@ class DetailControllerTest extends WebTestCase
         $this->assertInstanceOf(ScheduledCommandInterface::class, $updatedEntity);
         $this->assertSame('--updated', $updatedEntity->getArguments());
     }
+
+    /**
+     * An unknown id is not a "new" form (saving it would create another command).
+     */
+    public function testUnknownIdIsNotFound(): void
+    {
+        $this->client->request('GET', '/command-scheduler/detail/edit/999');
+        self::assertResponseStatusCodeSame(404);
+
+        $this->client->request('GET', '/command-scheduler/detail/edit/abc');
+        self::assertResponseStatusCodeSame(404);
+    }
 }

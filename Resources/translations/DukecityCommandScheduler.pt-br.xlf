@@ -236,6 +236,10 @@
                 <source>history.message</source>
                 <target>Mensagem</target>
             </trans-unit>
+            <trans-unit id="509">
+                <source>detail.invalidSchedule</source>
+                <target>Agendamento inválido</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
