@@ -298,6 +298,13 @@ allowed or not found; previously it always exited with `0`. A command skipped be
 process is no failure. If a wrapper (cron, systemd, CI) treats a non-zero exit code as an error of the scheduler
 itself, adjust it, or rely on it to get notified about failed commands.
 
+### `scheduler:execute` lock per application
+
+The lock against parallel `scheduler:execute` runs had the same name for every application on a server: they blocked
+each other ("The command is already running in another process."). It now belongs to the application and environment
+(`%kernel.cache_dir%`). A scheduled command is still never run twice at the same time: it has its own lock in the
+database.
+
 ### Scheduler daemon and monitor
 
 - `scheduler:start` stops after the current run on SIGTERM / SIGINT (`scheduler:stop` sends SIGINT, which used to
@@ -628,7 +635,7 @@ Only relevant if you extend or instantiate these classes yourself (the bundle's 
   (`$scheduledCommandClass` and the former last argument `ScheduledCommandQueryService` were removed).
   A command locked by another process is not run (`RESULT_LOCKED`, -2); unknown commands, invalid arguments and
   exceptions give `RESULT_ERROR` (-1).
-- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, DueCommands, string $environment)`. The scheduled
+- `ExecuteCommand`: now `__construct(CommandSchedulerExecution, DueCommands, string $environment, string $cacheDir)`. The scheduled
   commands run in `%kernel.environment%` (the environment of `scheduler:execute`); previously the environment fell back
   to `test` when the `--env` option was not available (e.g. a command tester or a custom console application).
 - `MonitorCommand`: removed `ManagerRegistry`, `$managerName` and `$scheduledCommandClass`; `ScheduledCommandStore` (last argument) is required.
