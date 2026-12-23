@@ -1,5 +1,8 @@
 ### New in Version 7:
 
+- Fix: unknown ids larger than the INTEGER column (e.g. `/command-scheduler/detail/edit/2147483648`) return 404 instead of a database error on PostgreSQL
+- Fix: the migrations of the bundle are not transactional on MySQL (implicit commit of DDL, deprecated by doctrine/migrations)
+- Dev: CI runs the tests against MySQL 8.4 and PostgreSQL 17 as well (`TEST_DATABASE_URL`)
 - Timeout and missed-run policy per scheduled command (columns `timeout`, `catch_up`): the process of a command is stopped after its timeout (`process_isolation`), the monitor uses it instead of `lock_timeout`; missed runs can be skipped instead of caught up (see UPGRADE)
 - Option `symfony_scheduler`: run the due commands with the Symfony Scheduler (`messenger:consume scheduler_command_scheduler`) instead of a cron job or `scheduler:start`
 - `createdAt` and `lastExecution` are `DateTimeImmutable` (mutable Doctrine `datetime` type is deprecated), see UPGRADE

@@ -65,6 +65,64 @@ jobs:
         run: vendor/bin/phpunit --no-coverage
 
 
+  # the suite against MySQL and PostgreSQL: row locks (SELECT ... FOR UPDATE), the migrations and the SQL of the
+  # tests behave differently than on SQLite (TEST_DATABASE_URL, see Tests/App/config/config_test.yml)
+  databases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: mysql
+            url: 'mysql://root:root@127.0.0.1:3306/scheduler_test?serverVersion=8.4.0'
+          - database: postgresql
+            url: 'postgresql://postgres:postgres@127.0.0.1:5432/scheduler_test?serverVersion=17&charset=utf8'
+
+    services:
+      mysql:
+        image: ${{ matrix.database == 'mysql' && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: scheduler_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+      postgres:
+        image: ${{ matrix.database == 'postgresql' && 'postgres:17' || '' }}
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: scheduler_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd=pg_isready --health-interval=5s --health-timeout=5s --health-retries=20
+
+    name: PHP 8.6 - ${{ matrix.database }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.composer/cache/files
+          key: dependencies-php-8.6-highest-composer-${{ hashFiles('composer.json') }}
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.6'
+          extensions: curl, libxml, pcntl, pdo, pdo_mysql, pdo_pgsql
+          coverage: none
+
+      - run: composer update --no-interaction --no-progress --prefer-dist --prefer-stable
+
+      - name: Execute tests
+        env:
+          TEST_DATABASE_URL: ${{ matrix.url }}
+        run: vendor/bin/phpunit --no-coverage
+
+
   cs:
     runs-on: ubuntu-latest
     timeout-minutes: 30

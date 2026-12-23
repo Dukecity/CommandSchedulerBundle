@@ -372,6 +372,21 @@ php bin/console doctrine:migrations:migrate
 - `ScheduledCommand` - Default concrete entity (used if no custom class configured)
 - `ScheduledCommandFactory` - Service for creating entity instances
 
+## Development
+
+```bash
+vendor/bin/phpunit --no-coverage      # SQLite
+composer phpstan && composer cscheck
+```
+
+CI also runs the tests against MySQL and PostgreSQL. To do that locally, point `TEST_DATABASE_URL` at an empty
+database (the migration tests create and use `<dbname>_migrations` next to it):
+
+```bash
+TEST_DATABASE_URL='mysql://root:root@127.0.0.1:3306/scheduler_test?serverVersion=8.4.0' vendor/bin/phpunit --no-coverage
+TEST_DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:5432/scheduler_test?serverVersion=17' vendor/bin/phpunit --no-coverage
+```
+
 ## Documentation
 
 See the [documentation here](https://github.com/Dukecity/CommandSchedulerBundle/wiki).
