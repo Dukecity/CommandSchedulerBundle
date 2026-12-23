@@ -10,17 +10,17 @@ See [Wiki](https://github.com/Dukecity/CommandSchedulerBundle/wiki) for Details
 
 ## Versions & Dependencies
 
-Please read [Upgrade-News for Version 7](UPGRADE.md)
+Upgrading from 6.x? Start with the [upgrade checklist](UPGRADE.md#checklist); the [changelog](CHANGELOG.md) lists
+everything new in 7.0.
 
-Version 7.x has the goal to use modern Php and Symfony features and low maintenance.
-So only PHP >= 8.5 and Symfony ^8.2 are supported at the moment.
+Version 7.x uses modern PHP and Symfony features and aims at low maintenance: it requires PHP >= 8.5 and Symfony ^8.2.
 
 The following table shows the compatibilities of different versions of the bundle :
 
 | Version                                                                    | Symfony        | PHP   |
 |----------------------------------------------------------------------------|----------------|-------|
-| [7.x (main)](https://github.com/Dukecity/CommandSchedulerBundle/tree/main) | ^8.2    | >=8.5 |
-| [6.x](https://github.com/Dukecity/CommandSchedulerBundle/tree/6.x) | ^7.0 + ^8.0    | >=8.2 |
+| [7.x (main)](https://github.com/Dukecity/CommandSchedulerBundle/tree/main) | ^8.2           | >=8.5 |
+| [6.x](https://github.com/Dukecity/CommandSchedulerBundle/tree/6.x)         | ^7.4 + ^8.0    | >=8.2 |
 | [5.x](https://github.com/Dukecity/CommandSchedulerBundle/tree/5.x)         | ^5.4 + ^6.0    | >=8.0 |
 | [4.x](https://github.com/Dukecity/CommandSchedulerBundle/tree/4.x)         | ^4.4.20 + ^5.3 | >=8.0 |
 | [3.x](https://github.com/Dukecity/CommandSchedulerBundle/tree/3.x)         | ^4.4.20 + ^5.3 | >=7.3 |
@@ -276,6 +276,9 @@ php bin/console scheduler:start --blocking --time-limit=3600 --memory-limit=128M
 dropped by the database server. Combine it with `process_isolation` (below): otherwise a fatal error of a scheduled
 command stops the daemon.
 
+The PID file is `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`; keep it out of shared directories
+like `/tmp`).
+
 #### Symfony Scheduler
 
 Apps that already run Messenger workers can let the [Symfony Scheduler](https://symfony.com/doc/current/scheduler.html)
@@ -362,6 +365,8 @@ Each scheduled command can have a ping back URL (called with POST after a succes
 (after a failed run), e.g. for a heartbeat service like healthchecks.io. Requests to private networks are blocked
 unless `ping_back_allow_private_network` is enabled; the URLs are never logged in full.
 
+`ping_back: false` / `ping_back_failed: false` turn the pings after successful / failed runs off for all commands.
+
 By default the request is sent by the scheduler right after the run, before the next command (10 seconds at most).
 With `ping_back_async` it is dispatched as a Messenger message instead, so a slow endpoint never delays the
 scheduler, and a failed request is retried by the retry strategy of the transport:
@@ -409,6 +414,18 @@ print secrets.
 Create the table before enabling it (`doctrine:migrations:migrate` with `register_migrations`, see above, or your own migration). The bundle maps the
 entity only while the option is enabled, also with a custom `scheduled_command_class`. Removing a scheduled command
 removes its history; a failure to store an execution is logged and doesn't affect the scheduler.
+
+#### Configuration reference
+
+All options with their defaults and descriptions:
+
+```bash
+php bin/console config:dump-reference dukecity_command_scheduler
+```
+
+The output of the scheduled commands is written to the log file chosen per command, in `log_path` (default
+`%kernel.logs_dir%/command-scheduler`, `false`: no log files). Keep it apart from the application logs: the file name
+is chosen in the GUI.
 
 ## Features and Changelog
 
