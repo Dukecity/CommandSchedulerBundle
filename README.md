@@ -86,8 +86,20 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; f
 ```
 
 #### Secure your route
-The bundle has no access control of its own: everybody who reaches `/command-scheduler` can schedule and run
-console commands. Add this line to your security config (`access_control`).
+Everybody who reaches `/command-scheduler` can schedule and run console commands. The bundle therefore requires the
+role `ROLE_ADMIN` on every page and API endpoint except the monitor endpoint (`/command-scheduler/api/v2/monitor`).
+This needs `symfony/security-bundle` and a firewall covering `/command-scheduler`; without the security bundle the
+pages fail with an exception instead of being served unprotected. Use another role with:
+
+```yaml
+dukecity_command_scheduler:
+    access_role: ROLE_OPS       # default: ROLE_ADMIN
+```
+
+`access_role: null` turns the check off. Only do that if your application protects the routes in another way
+(`access_control`, an upstream proxy, ...): otherwise the GUI is open to everybody.
+
+We recommend an `access_control` rule in your security config as well, it also covers the monitor endpoint:
 
     - { path: ^/command-scheduler, role: ROLE_ADMIN }
 
@@ -97,16 +109,6 @@ the arguments of all commands.
 
     - { path: ^/command-scheduler/api/v2/monitor$, roles: PUBLIC_ACCESS }
     - { path: ^/command-scheduler, role: ROLE_ADMIN }
-
-As an additional safeguard (e.g. if the rule above is missing or broken by another rule), the bundle can check a role
-itself, on every page and API endpoint except the monitor endpoint
-(`/command-scheduler/api/v2/monitor`; requires `symfony/security-bundle` and a
-firewall covering `/command-scheduler`):
-
-```yaml
-dukecity_command_scheduler:
-    access_role: ROLE_ADMIN
-```
 
 The list actions (toggle, remove, execute, unlock) are protected against CSRF and need
 `symfony/security-csrf` with `framework.csrf_protection: true`.
@@ -140,12 +142,14 @@ are always excluded, independent of these options:
 `doctrine:query:sql` / `dbal:run-sql`, `doctrine:query:dql`, `doctrine:database:drop`,
 `doctrine:schema:drop`, `doctrine:schema:update`, `doctrine:fixtures:load`, `doctrine:migrations:migrate`,
 `doctrine:migrations:execute`, `doctrine:migrations:rollup`, `doctrine:migrations:version`, `translation:push`,
-`translation:pull`, `error:dump` (`--force` deletes any directory), `session:clear`,
+`translation:pull`, `translation:extract`, `error:dump` (`--force` deletes any directory), `assets:install` (writes
+into any directory), `session:clear`, `messenger:failed:remove`, commands that print secrets (`debug:container`,
+`debug:config`, `debug:dotenv`), `mailer:test` (sends any mail),
 commands that change the configuration or code of the application (`dotenv:dump`, `importmap:require` /
-`remove` / `update`, `doctrine:migrations:diff` / `generate` / `dump-schema`), `server:dump` (never returns),
+`remove` / `update`, `doctrine:migrations:diff` / `generate` / `dump-schema`), `server:dump` / `server:log` (never return),
 the scheduler commands that start / stop the daemon or manage other scheduled commands (`scheduler:start`,
 `scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:enable`, `scheduler:unlock`,
-`scheduler:execute`, `scheduler:execute-immediately`) and the namespaces `secrets` and `make`
+`scheduler:execute`, `scheduler:execute-immediately`, `scheduler:sync`) and the namespaces `secrets` and `make`
 (`CommandPolicy::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
 run arbitrary SQL or delete files. Only if every GUI user may do that:
 
@@ -203,7 +207,7 @@ access rule if you need to, and only this route (see [Secure your route](#secure
 
 #### JSON API
 
-Read only, `GET` under `/command-scheduler/api/v2` (protected by your `^/command-scheduler` access rule):
+Read only, `GET` under `/command-scheduler/api/v2` (protected by `access_role` and your `^/command-scheduler` access rule):
 
 | Endpoint | Returns |
 |---|---|

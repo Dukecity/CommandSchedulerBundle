@@ -56,6 +56,8 @@ doctrine:
                 # no explicit mapping: the bundle registers its entity for the configured doctrine_manager
 
 dukecity_command_scheduler:
+    # no security-bundle in this application
+    access_role: ~
     doctrine_manager: scheduler
     lock_timeout: 300
     # the integration test checks which commands the monitor endpoint reports

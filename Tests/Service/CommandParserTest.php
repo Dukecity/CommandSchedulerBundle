@@ -48,7 +48,7 @@ class CommandParserTest extends WebTestCase
 
         // Multiple parameters
         $commandDetails = $this->commandParser->getCommandDetails(
-            ['about', 'assets:install', 'cache:clear']
+            ['about', 'cache:warmup', 'cache:clear']
         );
 
         $this->assertArrayHasKey('about', $commandDetails);
@@ -77,7 +77,7 @@ class CommandParserTest extends WebTestCase
         $commands = $this->commandParser->getCommands();
 
         $this->assertArrayHasKey('about', $commands);
-        $this->assertSame('assets:install', $commands['assets']['assets:install']);
+        $this->assertSame('cache:warmup', $commands['cache']['cache:warmup']);
     }
 
     /**
@@ -90,7 +90,7 @@ class CommandParserTest extends WebTestCase
         $this->assertArrayHasKey('about', $commands);
         $this->assertSame('about', $commands['about']['name']);
 
-        $this->assertArrayHasKey('assets:install', $commands);
+        $this->assertArrayHasKey('cache:warmup', $commands);
         $this->assertArrayHasKey('cache:clear', $commands);
     }
 
@@ -117,8 +117,8 @@ class CommandParserTest extends WebTestCase
         $commands = $this->parser(new CommandPolicy(includedNamespaces: ['cache', 'debug']))->getCommands();
 
         $this->assertEqualsCanonicalizing(['cache', 'debug'], array_keys($commands));
-        $this->assertSame('debug:config', $commands['debug']['debug:config']);
-        $this->assertSame('debug:container', $commands['debug']['debug:container']);
+        $this->assertSame('debug:router', $commands['debug']['debug:router']);
+        $this->assertSame('debug:event-dispatcher', $commands['debug']['debug:event-dispatcher']);
     }
 
     /**
@@ -128,13 +128,13 @@ class CommandParserTest extends WebTestCase
     {
         $parser = $this->parser(new CommandPolicy(excludedNamespaces: ['debug']));
 
-        $details = $parser->getCommandDetails(['about', 'debug:container']);
+        $details = $parser->getCommandDetails(['about', 'debug:event-dispatcher']);
         $this->assertArrayHasKey('about', $details);
-        $this->assertArrayNotHasKey('debug:container', $details);
+        $this->assertArrayNotHasKey('debug:event-dispatcher', $details);
 
         $allowed = $parser->getAllowedCommandDetails();
         $this->assertArrayHasKey('cache:clear', $allowed);
-        $this->assertArrayNotHasKey('debug:container', $allowed);
+        $this->assertArrayNotHasKey('debug:event-dispatcher', $allowed);
     }
 
     /**
@@ -147,10 +147,10 @@ class CommandParserTest extends WebTestCase
         $allowed = $parser->getAllowedCommandDetails();
         $this->assertArrayHasKey('cache:clear', $allowed);
         $this->assertArrayNotHasKey('about', $allowed);
-        $this->assertArrayNotHasKey('debug:container', $allowed);
+        $this->assertArrayNotHasKey('debug:event-dispatcher', $allowed);
 
         $this->expectException(CommandNotFoundException::class);
-        $parser->getCommandDetails(['debug:container']);
+        $parser->getCommandDetails(['debug:event-dispatcher']);
     }
 
     /**

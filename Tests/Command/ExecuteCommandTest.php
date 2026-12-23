@@ -33,7 +33,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
 
         $this->assertStringContainsString('Start : Execute', $output);
         $this->assertStringContainsString('CommandTestFive: NOT ALLOWED', $this->normalize($output));
-        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:event-dispatcher', $output);
         $this->assertStringContainsString('CommandTestFour: debug:router', $output);
 
         // the second call should show that no commands needs exceution
@@ -90,7 +90,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
         $output = $this->executeCommand(ExecuteCommand::class)->getDisplay();
 
         $this->assertStringContainsString('CommandTestFour: SKIPPED (locked by another process)', $output);
-        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:event-dispatcher', $output);
 
         $this->em->clear();
         $this->assertTrue(self::findCommand(4, $this->em)->isLocked(), 'lock of the other process is kept');
@@ -114,7 +114,7 @@ class ExecuteCommandTest extends AbstractCommandTestCase
         $output = $this->normalize($this->executeCommand(ExecuteCommand::class)->getDisplay());
 
         $this->assertStringContainsString('CommandTestFour: SKIPPED (no longer due', $output);
-        $this->assertStringContainsString('CommandTestOne: debug:container', $output);
+        $this->assertStringContainsString('CommandTestOne: debug:event-dispatcher', $output);
 
         $this->em->clear();
         $command = self::findCommand(4, $this->em);
@@ -195,12 +195,12 @@ class ExecuteCommandTest extends AbstractCommandTestCase
     {
         $this->loadScheduledCommandFixtures();
         $this->disableNotAllowedFixture();
-        self::findCommand(1, $this->em)->setCommand('debug:container')->setArguments('--unknown-option')->setExecuteImmediately(true);
+        self::findCommand(1, $this->em)->setCommand('debug:event-dispatcher')->setArguments('--unknown-option')->setExecuteImmediately(true);
         $this->em->flush();
 
         $output = $this->executeCommand(ExecuteCommand::class, [], expectedExitCode: Command::FAILURE)->getDisplay();
 
-        $this->assertStringContainsString('CommandTestOne: ERROR -1: debug:container', $this->normalize($output));
+        $this->assertStringContainsString('CommandTestOne: ERROR -1: debug:event-dispatcher', $this->normalize($output));
     }
 
     /**

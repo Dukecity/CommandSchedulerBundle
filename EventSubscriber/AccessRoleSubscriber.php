@@ -11,9 +11,9 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
- * Option "access_role": every page and API endpoint of the bundle requires this role, in addition to (or instead of)
- * an access_control rule of the application. Without such a rule anyone could schedule commands and read their
- * arguments.
+ * Option "access_role" (default ROLE_ADMIN): every page and API endpoint of the bundle requires this role, in
+ * addition to (or instead of) an access_control rule of the application. Without such a rule anyone could schedule
+ * commands and read their arguments.
  *
  * The monitor endpoint (/command-scheduler/api/v2/monitor) is exempt: it is meant for external uptime checks and reveals
  * only the number of failed commands (see "monitor_endpoint_details").
@@ -53,7 +53,7 @@ final class AccessRoleSubscriber implements EventSubscriberInterface
         }
 
         if (null === $this->authorizationChecker) {
-            throw new \LogicException('The option "dukecity_command_scheduler.access_role" requires symfony/security-bundle with a firewall covering /command-scheduler.');
+            throw new \LogicException('The option "dukecity_command_scheduler.access_role" requires symfony/security-bundle with a firewall covering /command-scheduler. Set it to null only if the application protects these routes otherwise.');
         }
 
         if (!$this->authorizationChecker->isGranted($this->role)) {

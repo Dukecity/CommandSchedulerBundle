@@ -23,9 +23,9 @@ class LoadScheduledCommandData implements FixtureInterface
         $today = new \DateTimeImmutable();
         $beforeYesterday = $today->modify('-2 days');
 
-        $this->createScheduledCommand('CommandTestOne', 'debug:container', '--help', '@daily', 'one.log', 100, $beforeYesterday, tags: ['billing', 'nightly']);
-        $this->createScheduledCommand('CommandTestTwo', 'debug:container', '', '@daily', 'two.log', 80, $beforeYesterday, true);
-        $this->createScheduledCommand('CommandTestThree', 'debug:container', '', '@daily', 'three.log', 60, $today, false, true, tags: ['nightly']);
+        $this->createScheduledCommand('CommandTestOne', 'debug:event-dispatcher', '--help', '@daily', 'one.log', 100, $beforeYesterday, tags: ['billing', 'nightly']);
+        $this->createScheduledCommand('CommandTestTwo', 'debug:event-dispatcher', '', '@daily', 'two.log', 80, $beforeYesterday, true);
+        $this->createScheduledCommand('CommandTestThree', 'debug:event-dispatcher', '', '@daily', 'three.log', 60, $today, false, true, tags: ['nightly']);
         $this->createScheduledCommand('CommandTestFour', 'debug:router', '', '@daily', 'four.log', 40, $today, false, false, true, -1);
         $this->createScheduledCommand('CommandTestFive', 'scheduler:test', '0 true', '@daily', 'five.log', 39, $today, false, false, true);
     }
