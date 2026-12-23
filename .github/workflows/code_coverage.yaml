@@ -26,8 +26,6 @@ jobs:
       - run: composer install --no-progress
 
       - name: Get Code-Coverage
-        env:
-          SYMFONY_DEPRECATIONS_HELPER: 'weak'
         run: vendor/bin/phpunit --coverage-clover build/logs/clover.xml
 
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
