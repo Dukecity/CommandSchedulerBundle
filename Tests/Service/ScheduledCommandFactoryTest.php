@@ -23,15 +23,6 @@ class ScheduledCommandFactoryTest extends WebTestCase
         $this->factory = self::service(ScheduledCommandFactory::class);
     }
 
-    public function testFactoryIsRegisteredAsService(): void
-    {
-    }
-
-    public function testCreateReturnsScheduledCommandInterface(): void
-    {
-        $entity = $this->factory->create();
-    }
-
     public function testCreateReturnsDefaultClass(): void
     {
         $entity = $this->factory->create();

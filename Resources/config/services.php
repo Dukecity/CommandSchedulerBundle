@@ -30,6 +30,7 @@ use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandManager;
 use Dukecity\CommandSchedulerBundle\Validator\Constraints\AllowedCommandValidator;
 use Dukecity\CommandSchedulerBundle\Command\ListCommand;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\DueCommands;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandFactory;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
@@ -69,7 +70,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 $entityManager(),
                 '%dukecity_command_scheduler.scheduled_command_class%',
-                service('clock')->nullOnInvalid(),
+            ]
+        );
+
+    $services->set(DueCommands::class)
+        ->args(
+            [
+                service(ScheduledCommandStore::class),
+                service('clock'),
             ]
         );
 
@@ -78,6 +86,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             [
                 service(ScheduledCommandStore::class),
                 service('logger'),
+                service('clock'),
             ]
         );
 
@@ -215,7 +224,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args(
             [
                 service(CommandSchedulerExecution::class),
-                service(ScheduledCommandStore::class),
+                service(DueCommands::class),
                 '%kernel.environment%',
             ]
         )
@@ -227,6 +236,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
                 service(ScheduledCommandStore::class),
                 service('event_dispatcher'),
                 '%dukecity_command_scheduler.lock_timeout%',
+                service('clock'),
             ]
         );
 

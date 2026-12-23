@@ -31,6 +31,8 @@ class ScheduledCommandTypeTest extends WebTestCase
     {
         $entity = $this->entityFactory->create();
         $form = $this->formFactory->create(ScheduledCommandType::class, $entity);
+
+        $this->assertInstanceOf(ScheduledCommandType::class, $form->getConfig()->getType()->getInnerType());
     }
 
     public function testFormHasCorrectFields(): void

@@ -73,6 +73,7 @@
 - Routes: read-only pages and API endpoints (list, monitor, API v1) are GET/HEAD only, the edit form GET/HEAD/POST; other methods get 405 (see UPGRADE)
 - Dev: CI also tests the lowest dependency versions allowed by composer.json; the tests fail on deprecations, notices and warnings; the upcoming Symfony version is really tested (it ran PHPUnit 9 and ignored the result); `symfony/phpunit-bridge` removed
 - Dev: phpstan (level max, with phpstan-phpunit) also checks the tests, the fixtures, `Resources/config` (was excluded by mistake) and the documented integrations; `LoadScheduledCommandData` no longer swallows errors
+- `ScheduledCommandStore` only stores: due commands moved to `DueCommands`, the failed/timeout/invalid-schedule checks to `SchedulerMonitor`, the clock to the services that need it; `getNotLockedCommand()` removed (see UPGRADE)
 - Fix: a cron expression that never matches (e.g. `0 0 30 2 *`) was accepted and then stopped `scheduler:execute` before any command ran; it is rejected by the validation, skipped by the scheduler, and the list page, `/api/list`, `scheduler:list` and `scheduler:monitor` show "invalid schedule" instead of failing (also for invalid expressions stored without validation)
 - `scheduler:monitor` and the monitor endpoint report enabled commands with an invalid schedule (they would never run)
 - `scheduler:execute` exits with 1 if a scheduled command failed, was not allowed or not found (a command locked by another process is no failure), see UPGRADE
