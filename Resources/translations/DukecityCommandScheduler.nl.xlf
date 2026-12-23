@@ -287,6 +287,10 @@
                 <source>detail.definedInCode</source>
                 <target>Deze taak is in de code gedefinieerd (scheduler:sync): de volgende synchronisatie overschrijft commando, argumenten, schema, prioriteit, uitvoerbestand, tags, time-out en inhalen. Wijzig ze in de code.</target>
             </trans-unit>
+            <trans-unit id="524">
+                <source>history.output</source>
+                <target>Uitvoer</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

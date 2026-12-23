@@ -71,7 +71,7 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $builder = new ContainerBuilder();
         new DukecityCommandSchedulerExtension()->load([[]], $builder);
 
-        $this->assertSame(['enabled' => false, 'keep' => 100], $builder->getParameter('dukecity_command_scheduler.execution_history'));
+        $this->assertSame(['enabled' => false, 'keep' => 100, 'output_length' => 4000], $builder->getParameter('dukecity_command_scheduler.execution_history'));
         $this->assertFalse($builder->hasDefinition(ExecutionHistory::class));
         $this->assertFalse($builder->hasDefinition(ExecutionHistoryCleanupListener::class));
         // the presence of the parameter enables the mapping of the history entity
@@ -81,10 +81,11 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
     public function testExecutionHistoryCanBeEnabled(): void
     {
         $builder = new ContainerBuilder();
-        new DukecityCommandSchedulerExtension()->load([['execution_history' => ['keep' => 10]]], $builder);
+        new DukecityCommandSchedulerExtension()->load([['execution_history' => ['keep' => 10, 'output_length' => 0]]], $builder);
 
         $this->assertTrue($builder->hasParameter(DukecityCommandSchedulerExtension::HISTORY_MAPPING_PARAMETER));
         $this->assertSame(10, $builder->getDefinition(ExecutionHistory::class)->getArgument(1));
+        $this->assertSame(0, $builder->getDefinition(ExecutionHistory::class)->getArgument(3));
         $this->assertSame(
             [['event' => 'preRemove']],
             $builder->getDefinition(ExecutionHistoryCleanupListener::class)->getTag('doctrine.event_listener')

@@ -46,6 +46,9 @@ class ScheduledCommandExecution
         private ?string $message = null,
         #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
         private ?string $hostname = null,
+        // the end of the output (option "execution_history.output_length")
+        #[ORM\Column(type: Types::TEXT, nullable: true)]
+        private ?string $output = null,
     ) {
         if (null !== $this->message && mb_strlen($this->message) > self::MAX_MESSAGE_LENGTH) {
             $this->message = mb_substr($this->message, 0, self::MAX_MESSAGE_LENGTH - 1).'…';
@@ -57,6 +60,7 @@ class ScheduledCommandExecution
         ExecutionResult $result,
         ExecutionProfile $profile,
         ?string $hostname = null,
+        ?string $output = null,
     ): self {
         $id = $scheduledCommand->getId();
         if (null === $id) {
@@ -73,6 +77,7 @@ class ScheduledCommandExecution
             $result->getReturnCode(),
             $result->exception?->getMessage(),
             $hostname,
+            $output,
         );
     }
 
@@ -132,6 +137,14 @@ class ScheduledCommandExecution
     public function getMessage(): ?string
     {
         return $this->message;
+    }
+
+    /**
+     * The end of the output of the command (option "execution_history.output_length").
+     */
+    public function getOutput(): ?string
+    {
+        return $this->output;
     }
 
     public function getHostname(): ?string

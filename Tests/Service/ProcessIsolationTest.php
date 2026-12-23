@@ -7,6 +7,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPostExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
@@ -49,6 +50,19 @@ class ProcessIsolationTest extends KernelTestCase
         $this->assertSame(ExecutionStatus::Failed, $result->status);
         $this->assertSame(7, $result->getReturnCode());
         $this->assertCommandState('exit', 7);
+    }
+
+    /**
+     * The output of the child process goes into the execution history as well.
+     */
+    public function testOutputIsRecordedInTheHistory(): void
+    {
+        $command = $this->createCommand('exit', 'app:exit', '3');
+        $history = self::service(ExecutionHistory::class);
+
+        $this->executor(history: $history)->execute($command, 'test');
+
+        $this->assertSame('exiting with 3', $history->findLatest($command->getId())[0]->getOutput());
     }
 
     public function testSuccessfulCommand(): void
@@ -104,7 +118,7 @@ class ProcessIsolationTest extends KernelTestCase
         $this->assertNotNull($event->getRuntime());
     }
 
-    private function executor(?int $timeout = null, ?CommandPolicy $policy = null): CommandSchedulerExecution
+    private function executor(?int $timeout = null, ?CommandPolicy $policy = null, ?ExecutionHistory $history = null): CommandSchedulerExecution
     {
         return new CommandSchedulerExecution(
             self::bootedKernel(),
@@ -117,6 +131,7 @@ class ProcessIsolationTest extends KernelTestCase
             self::service(ScheduledCommandLocker::class),
             $policy ?? new CommandPolicy(),
             new ProcessCommandRunner(__DIR__.'/../App/process-console', $timeout),
+            $history,
         );
     }
 

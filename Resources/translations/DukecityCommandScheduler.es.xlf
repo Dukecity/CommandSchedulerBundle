@@ -289,6 +289,10 @@
                 <source>detail.definedInCode</source>
                 <target>Esta tarea está definida en el código (scheduler:sync): la próxima sincronización sobrescribe comando, parámetros, programación, prioridad, archivo de log, etiquetas, tiempo límite y recuperación. Cámbielos en el código.</target>
             </trans-unit>
+            <trans-unit id="524">
+                <source>history.output</source>
+                <target>Salida</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

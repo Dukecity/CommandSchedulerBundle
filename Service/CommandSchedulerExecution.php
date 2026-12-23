@@ -81,7 +81,7 @@ class CommandSchedulerExecution
             return ExecutionResult::skipped();
         }
 
-        [$result, $profile] = $this->doExecution($lockedCommand, $env, $commandsVerbosity);
+        [$result, $profile, $output] = $this->doExecution($lockedCommand, $env, $commandsVerbosity);
 
         // A failing command (e.g. a database error) can close the entity manager: reset it (in place)
         if (!$this->store->getEntityManager()->isOpen()) {
@@ -96,7 +96,7 @@ class CommandSchedulerExecution
         $this->locker->release($id, $result->getReturnCode());
 
         // after release(): a failing history (e.g. its table is missing) must not leave the command locked
-        $this->recordHistory($lockedCommand, $result, $profile);
+        $this->recordHistory($lockedCommand, $result, $profile, $output);
 
         /*
          * This clear() is necessary to avoid conflict between commands and to be sure that none entity are managed
@@ -119,14 +119,14 @@ class CommandSchedulerExecution
     /**
      * Option "execution_history": store the execution. Failures are logged, they never stop the scheduler.
      */
-    private function recordHistory(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile): void
+    private function recordHistory(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile, ?string $output): void
     {
         if (null === $this->history) {
             return;
         }
 
         try {
-            $this->history->record($scheduledCommand, $result, $profile);
+            $this->history->record($scheduledCommand, $result, $profile, $output);
         } catch (\Throwable $e) {
             $this->logger->error('ScheduledCommand execution could not be stored in the execution history', [
                 'name' => $scheduledCommand->getName(),
@@ -142,11 +142,17 @@ class CommandSchedulerExecution
     /**
      * Run the command. Every failure (not allowed, unknown command, invalid arguments, exception) is caught.
      *
-     * @return array{ExecutionResult, ExecutionProfile}
+     * @return array{ExecutionResult, ExecutionProfile, string|null} the result, the profile and the end of the output
+     *                                                               (option "execution_history.output_length")
      */
     private function doExecution(ScheduledCommandInterface $scheduledCommand, string $env, int $commandsVerbosity): array
     {
         $logOutput = $this->getLog($scheduledCommand, $commandsVerbosity);
+
+        // the output goes to the log file (if any) and its end into the history
+        $outputLength = $this->history?->getOutputLength() ?? 0;
+        $tail = $outputLength > 0 ? new TailOutput($logOutput, $outputLength, $commandsVerbosity) : null;
+        $output = $tail ?? $logOutput;
 
         $startRun = new \DateTimeImmutable();
 
@@ -164,10 +170,10 @@ class CommandSchedulerExecution
             if (null !== $this->processRunner) {
                 // option "process_isolation": the arguments were validated above, the command runs in its own process,
                 // stopped after the timeout of the scheduled command (else option "process_timeout")
-                $exitCode = $this->processRunner->run((string) $command->getName(), $scheduledCommand->getArguments(), $env, $logOutput, $scheduledCommand->getTimeout());
+                $exitCode = $this->processRunner->run((string) $command->getName(), $scheduledCommand->getArguments(), $env, $output, $scheduledCommand->getTimeout());
             } else {
                 $command->ignoreValidationErrors();
-                $exitCode = $command->run($input, $logOutput);
+                $exitCode = $command->run($input, $output);
             }
 
             $result = ExecutionResult::fromExitCode($exitCode);
@@ -176,7 +182,8 @@ class CommandSchedulerExecution
         } catch (\Throwable $e) {
             $result = ExecutionResult::fromThrowable($e);
 
-            $logOutput->writeln($e->getMessage());
+            $output->writeln($e->getMessage());
+            // the trace only into the log file: it would push the end of the output out of the history
             $logOutput->writeln($e->getTraceAsString());
 
             $this->logger->error('ScheduledCommand failed', [
@@ -198,7 +205,7 @@ class CommandSchedulerExecution
             $result,
         ));
 
-        return [$result, $profile];
+        return [$result, $profile, $tail?->getTail()];
     }
 
     /**

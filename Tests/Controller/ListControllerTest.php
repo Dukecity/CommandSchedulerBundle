@@ -405,6 +405,8 @@ class ListControllerTest extends WebTestCase
         $this->assertStringContainsString('CommandTestOne', $crawler->filter('.card-header')->text());
         $this->assertCount(1, $crawler->filter('#duketown-history tbody tr'));
         $this->assertSame('succeeded', $crawler->filter('#duketown-history tbody tr .badge')->text());
+        $this->assertSame('Output', $crawler->filter('.duketown-history-output summary')->text());
+        $this->assertStringStartsWith('…', $crawler->filter('.duketown-history-output pre')->text());
     }
 
     public function testHistoryPageWithoutExecutions(): void

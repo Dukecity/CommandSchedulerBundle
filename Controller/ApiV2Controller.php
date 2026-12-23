@@ -251,6 +251,7 @@ class ApiV2Controller extends AbstractBaseController
             'return_code' => $execution->getReturnCode(),
             'message' => $execution->getMessage(),
             'hostname' => $execution->getHostname(),
+            'output' => $execution->getOutput(),
         ];
     }
 

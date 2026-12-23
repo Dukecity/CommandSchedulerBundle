@@ -31,6 +31,7 @@ use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261222000000;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261223000000;
 use Dukecity\CommandSchedulerBundle\Migrations\Core\Version20261224000000;
 use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261222000001;
+use Dukecity\CommandSchedulerBundle\Migrations\History\Version20261224000001;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -316,6 +317,18 @@ class MigrationsTest extends TestCase
 
         $this->assertFalse($this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command')->hasColumn('defined_in_code'));
         $this->assertTrue($this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command')->hasColumn('catch_up'));
+    }
+
+    public function testHistoryOutputMigrationCanBeReverted(): void
+    {
+        $this->migrate();
+
+        $tester = new CommandTester(new ExecuteCommand($this->dependencyFactory(true)));
+        $tester->execute(['versions' => [Version20261224000001::class], '--down' => true], ['interactive' => false]);
+
+        $table = $this->connection->createSchemaManager()->introspectTableByUnquotedName('scheduled_command_execution');
+        $this->assertFalse($table->hasColumn('output'));
+        $this->assertTrue($table->hasColumn('hostname'));
     }
 
     public function testHistoryMigrationCanBeReverted(): void

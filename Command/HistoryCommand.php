@@ -31,6 +31,7 @@ class HistoryCommand extends Command
         $this
             ->addArgument('name', InputArgument::OPTIONAL, 'Name of the scheduled command, all commands if omitted')
             ->addOption('limit', 'l', InputOption::VALUE_REQUIRED, 'Number of executions', '20')
+            ->addOption('output', 'o', InputOption::VALUE_NONE, 'Show the end of the output of each execution (option "execution_history.output_length")')
             ->setHelp('Requires the option "execution_history" of the bundle.');
     }
 
@@ -93,6 +94,15 @@ class HistoryCommand extends Command
         }
 
         $table->render();
+
+        if (true === $input->getOption('output')) {
+            foreach ($executions as $execution) {
+                $io->section(sprintf('%s %s', $execution->getStartedAt()->format('Y-m-d H:i:s'), $execution->getName()));
+                // raw: the output is not console markup
+                $output->writeln($execution->getOutput() ?? '(no output)', OutputInterface::OUTPUT_RAW);
+                $io->newLine();
+            }
+        }
 
         return Command::SUCCESS;
     }

@@ -15,28 +15,45 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 class ExecutionHistory
 {
     /**
-     * @param int $keep entries kept per scheduled command, older ones are removed when a new one is recorded
+     * @param int $keep         entries kept per scheduled command, older ones are removed when a new one is recorded
+     * @param int $outputLength characters of the end of the output stored with each execution, 0: none
      */
     public function __construct(
         private readonly ScheduledCommandStore $store,
         private readonly int $keep = 100,
         private readonly ?string $hostname = null,
+        private readonly int $outputLength = 0,
     ) {
         if ($keep < 1) {
             throw new \InvalidArgumentException('The execution history must keep at least one entry per command.');
         }
+
+        if ($outputLength < 0) {
+            throw new \InvalidArgumentException('The output length of the execution history must not be negative.');
+        }
     }
 
     /**
-     * Store an execution and remove the entries of the command beyond "keep".
+     * Characters of the end of the output stored with each execution (option "execution_history.output_length"), 0:
+     * none.
      */
-    public function record(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile): ScheduledCommandExecution
+    public function getOutputLength(): int
+    {
+        return $this->outputLength;
+    }
+
+    /**
+     * Store an execution (with the end of its output, see TailOutput) and remove the entries of the command beyond
+     * "keep".
+     */
+    public function record(ScheduledCommandInterface $scheduledCommand, ExecutionResult $result, ExecutionProfile $profile, ?string $output = null): ScheduledCommandExecution
     {
         $execution = ScheduledCommandExecution::fromResult(
             $scheduledCommand,
             $result,
             $profile,
             $this->hostname ?? (gethostname() ?: null),
+            $output,
         );
 
         $em = $this->em();

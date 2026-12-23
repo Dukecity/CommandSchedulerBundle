@@ -288,6 +288,10 @@
                 <source>detail.definedInCode</source>
                 <target>Diese Aufgabe ist im Code definiert (scheduler:sync): die nächste Synchronisierung überschreibt Befehl, Argumente, Zeitplan, Priorität, Ausgabedatei, Tags, Timeout und Nachholen. Ändere sie im Code.</target>
             </trans-unit>
+            <trans-unit id="523">
+                <source>history.output</source>
+                <target>Ausgabe</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

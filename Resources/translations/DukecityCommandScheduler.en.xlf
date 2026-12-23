@@ -287,6 +287,10 @@
                 <source>detail.definedInCode</source>
                 <target>This command is defined in code (scheduler:sync): the next sync overwrites command, arguments, schedule, priority, log file, tags, timeout and catch-up. Change them in the code.</target>
             </trans-unit>
+            <trans-unit id="523">
+                <source>history.output</source>
+                <target>Output</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
