@@ -45,6 +45,8 @@
     },
     "own": [
         "css/custom.css",
-        "js/command-select.js"
+        "js/command-select.js",
+        "js/confirm.js",
+        "js/list.js"
     ]
 }

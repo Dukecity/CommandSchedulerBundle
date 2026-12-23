@@ -87,6 +87,7 @@
 - Fix: "Execute" in the list on a disabled command set a flag that ran it as soon as it was enabled; it is refused (and not shown). "Execute immediately" requested while the command runs is no longer lost: the flag is reset when a run starts, not when it ends
 - API v2: commands have an `invalid_schedule` field (`next_execution` is `null` for disabled, running and invalid commands alike)
 - GUI: drop jQuery, select2 and Popper (the command select gets a vanilla search field), remove unused Bootstrap files and source maps (Resources/public: 3.2 MB → 1.0 MB), Bootstrap 5.3.9 and Bootstrap Icons 1.13.2; versions, licenses and checksums of the vendored assets in `Resources/vendor-assets.json` (see UPGRADE)
+- GUI: no inline scripts, event handlers or style attributes, works with a Content-Security-Policy without `'unsafe-inline'` (`js/list.js`, `js/confirm.js` with `data-confirm`), see UPGRADE
 - Remove all deprecated code: `CommandParser::DANGEROUS_*` / `isNamespacingValid()`, `SchedulerCommandSubscriber::redactUrl()` (see UPGRADE)
 - Remove `ScheduledCommandMappingPass`: the bundle entity mapping is only registered without a custom `scheduled_command_class` (`DoctrineOrmMappingsPass` enabled parameter)
 

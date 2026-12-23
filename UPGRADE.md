@@ -333,6 +333,18 @@ source maps). The command select of the edit form gets its search field from `js
 If you override the bundle templates and use `$`, `jQuery` or `.select2()` in them, load jQuery yourself or switch to
 plain JavaScript. The layout has a new block `javascript_files` for script tags.
 
+## GUI without inline JavaScript and styles (Content-Security-Policy)
+
+The templates no longer contain inline scripts, `onsubmit` handlers or `style` attributes, so the GUI works with a
+Content-Security-Policy without `'unsafe-inline'` (see the README). The list page script moved to `js/list.js`, the
+confirm dialogs of the list actions are `data-confirm` attributes handled by `js/confirm.js` (loaded by the layout),
+the inline styles became classes in `css/custom.css`. Run `assets:install` again.
+
+Template overrides: the `javascript` block of the layout still works but is rendered as an inline script, which
+needs `'unsafe-inline'` or a nonce; put your code in a file and load it in the `javascript_files` block instead.
+An override of `List/index.html.twig` that kept the old `onsubmit="return confirm(...)"` attributes keeps working
+only with `'unsafe-inline'`; use `data-confirm="..."`.
+
 ## API v2, API v1 deprecated
 
 New read-only JSON API under `/command-scheduler/api/v2` (`ApiV2Controller`), see the README. The v1 endpoints keep
