@@ -75,14 +75,23 @@ php bin/console assets:install --symlink --relative public
 ```
 
 The GUI uses Bootstrap, Bootstrap Icons and DataTables (no jQuery), shipped in `Resources/public`. Their versions,
-licenses and sources are listed in `Resources/vendor-assets.json`; `php bin/update-vendor-assets.php` (in a clone of
-the repository) downloads them again after a version change, `--check` compares the files with the manifest.
+licenses and sources are listed in `Resources/vendor-assets.json`. To update one (in a clone of the repository), change
+its `version`, remove the `sha256` of its files and run `php bin/update-vendor-assets.php`; a download that doesn't match
+an existing `sha256` is refused. `--check` compares the files with the manifest.
 
-The GUI has no inline scripts, event handlers or style attributes and loads everything from your host, so it works
-with a strict Content-Security-Policy, e.g. for `/command-scheduler` (Bootstrap uses `data:` images for form controls):
+The GUI has no inline scripts, event handlers or style attributes and loads everything from your host. Its pages send
+this strict Content-Security-Policy (Bootstrap uses `data:` images for form controls), unless your application already
+sets one:
 
 ```
 default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'
+```
+
+If your assets come from another host (CDN) or your template overrides use inline scripts, change it:
+
+```yaml
+dukecity_command_scheduler:
+    content_security_policy: "default-src 'self' https://cdn.example.com; frame-ancestors 'self'"   # null: only frame-ancestors 'self'
 ```
 
 #### Secure your route
@@ -151,19 +160,29 @@ the scheduler commands that start / stop the daemon or manage other scheduled co
 `scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:enable`, `scheduler:unlock`,
 `scheduler:execute`, `scheduler:execute-immediately`, `scheduler:sync`) and the namespaces `secrets` and `make`
 (`CommandPolicy::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
-run arbitrary SQL or delete files. Only if every GUI user may do that:
+run arbitrary SQL or delete files. If you need some of them, allow exactly those:
 
 ```yaml
 dukecity_command_scheduler:
-    allow_dangerous_commands: true
+    allowed_dangerous_commands: [ 'assets:install' ]
 ```
+
+GUI users can run them with any arguments. The names must be exact (no namespaces), exclusions still win, and with
+`included_commands` / `included_command_namespaces` the command has to be listed there as well.
+`allow_dangerous_commands: true` allows all of them: only if every GUI user may run arbitrary SQL, read secrets and
+delete files.
 
 The deny list can't know the commands of your application and other bundles (e.g. `messenger:consume` without
 `--time-limit` blocks the scheduler as well). The safest setup is an allow list of the commands you actually
 schedule (`included_commands`, `included_command_namespaces`).
 
-The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`
-(clickjacking), unless your application already sets these headers.
+The GUI pages send `X-Frame-Options: SAMEORIGIN` (clickjacking) and a strict `Content-Security-Policy` (see above, option
+`content_security_policy`), unless your application already sets these headers.
+
+Credentials in the messages of exceptions (passwords in DSNs, `token=...`, authorization headers) are masked in the log
+files, the execution history, the API and the failure notifications. This is a best effort for the usual formats, and the
+output of the commands themselves is stored as it is: don't print secrets. New log files and directories are not
+accessible for other users of the host.
 
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))
@@ -419,6 +438,32 @@ Create the table before enabling it (`doctrine:migrations:migrate` with `registe
 entity only while the option is enabled, also with a custom `scheduled_command_class`. Removing a scheduled command
 removes its history; a failure to store an execution is logged and doesn't affect the scheduler.
 
+#### Audit log
+
+Every change of a scheduled command is logged: created, updated, enabled, disabled, unlocked, removed and "execution
+requested", with the user (and the impersonator with `switch_user`) and the source `web` or `console`. It covers the GUI,
+the console commands, EasyAdmin and your own code, as long as they use Doctrine entities (no SQL or DQL updates). For
+updates only the names of the changed fields are logged, as arguments and ping back URLs can contain secrets. What the
+scheduler writes with every run is not logged.
+
+The entries have the level `notice` and the channel `command_scheduler_audit`. The usual production configuration of
+`symfony/monolog-bundle` (`fingers_crossed`) drops them unless an error follows, so give the channel its own handler:
+
+```yaml
+# config/packages/monolog.yaml
+when@prod:
+    monolog:
+        handlers:
+            command_scheduler_audit:
+                type: rotating_file
+                path: '%kernel.logs_dir%/command_scheduler_audit.log'
+                level: notice
+                channels: [ command_scheduler_audit ]
+                max_files: 365
+```
+
+Console commands have no user: whoever has shell access is not identified.
+
 #### Configuration reference
 
 All options with their defaults and descriptions:
@@ -505,6 +550,7 @@ php bin/console doctrine:migrations:migrate
 ```bash
 vendor/bin/phpunit --no-coverage      # SQLite
 composer phpstan && composer cscheck
+composer depcheck                     # composer.json lists exactly the packages the code uses
 composer mutation                     # mutation testing of Service/ and Schedule/ (Infection, a few minutes)
 ```
 

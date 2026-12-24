@@ -97,7 +97,9 @@ class EasyAdminIntegrationTest extends WebTestCase
 
         // execute + toggle for every command, rendered as POST forms with a CSRF token in the URL
         foreach ([1, 2, 3, 4, 5] as $id) {
-            foreach (['execute', 'toggle'] as $action) {
+            // fixture 3 is disabled: no "execute"
+            $this->assertCount(3 === $id ? 0 : 1, $this->actionForm($crawler, 'execute', $id));
+            foreach (3 === $id ? ['toggle'] : ['execute', 'toggle'] as $action) {
                 $form = $this->actionForm($crawler, $action, $id);
                 $this->assertCount(1, $form, sprintf('%s form for command %d', $action, $id));
                 $this->assertSame('post', strtolower((string) $form->attr('method')));
@@ -140,6 +142,45 @@ class EasyAdminIntegrationTest extends WebTestCase
 
         $this->submitAction('toggle', 1);
         $this->assertFalse($this->reload(1)->isDisabled());
+    }
+
+    /**
+     * Disabled after the page was loaded: the flag would run the command as soon as somebody enables it.
+     */
+    public function testExecuteOfADisabledCommandIsRefused(): void
+    {
+        $url = (string) $this->actionForm($this->index(), 'execute', 1)->attr('action');
+        $this->reload(1)->setDisabled(true);
+        $this->em->flush();
+
+        $this->client->request('POST', $url);
+
+        $this->assertResponseRedirects();
+        $this->assertFalse($this->reload(1)->isExecuteImmediately());
+    }
+
+    /**
+     * The tokens are part of the URL (access logs): each is only valid for its action and command.
+     */
+    public function testCsrfTokenIsOnlyValidForItsActionAndCommand(): void
+    {
+        $crawler = $this->index();
+        $token = static function (Crawler $form): string {
+            parse_str((string) parse_url((string) $form->attr('action'), PHP_URL_QUERY), $query);
+
+            return is_string($query['_token'] ?? null) ? $query['_token'] : '';
+        };
+        $execute = (string) $this->actionForm($crawler, 'execute', 1)->attr('action');
+
+        foreach ([['toggle', 1], ['execute', 2]] as [$action, $id]) {
+            $other = $token($this->actionForm($crawler, $action, $id));
+            $this->assertNotSame('', $other);
+
+            $this->client->request('POST', (string) preg_replace('/_token=[^&]+/', '_token='.rawurlencode($other), $execute));
+
+            $this->assertResponseStatusCodeSame(403);
+        }
+        $this->assertFalse($this->reload(1)->isExecuteImmediately());
     }
 
     public function testInvalidCsrfTokenIsRejected(): void

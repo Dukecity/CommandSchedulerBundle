@@ -12,6 +12,9 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  */
 class Configuration implements ConfigurationInterface
 {
+    /** The GUI loads everything from the own host, without inline scripts and styles (Bootstrap uses data: images). */
+    public const string DEFAULT_CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'";
+
     /**
      * {@inheritdoc}
      */
@@ -133,6 +136,14 @@ class Configuration implements ConfigurationInterface
                         ->thenInvalid('"access_role" must be a role name like "ROLE_ADMIN" or null, got %s.')
                     ->end()
                 ->end()
+                ->scalarNode('content_security_policy')
+                    ->info('Content-Security-Policy header of the GUI pages, unless the application sets one itself. Change it if the assets come from another host (CDN) or your template overrides use inline scripts. null: only "frame-ancestors \'self\'" (clickjacking).')
+                    ->defaultValue(self::DEFAULT_CONTENT_SECURITY_POLICY)
+                    ->validate()
+                        ->ifTrue(static fn (mixed $policy): bool => null !== $policy && (!is_string($policy) || '' === trim($policy)))
+                        ->thenInvalid('"content_security_policy" must be a policy or null, got %s.')
+                    ->end()
+                ->end()
                 ->booleanNode('monitor_endpoint_details')
                     ->info('/command-scheduler/api/v2/monitor also returns name, command, tags and state of the failed commands. Disabled: only the number of failed commands (the endpoint is often exposed to external uptime checks).')
                     ->defaultValue(false)
@@ -184,8 +195,15 @@ class Configuration implements ConfigurationInterface
                     ->info('Allow scheduling commands with direct database / secrets / file system access or that destroy data (doctrine:query:sql, doctrine:schema:update, error:dump, session:clear, mailer:test, secrets:*, make:*, ..., see CommandPolicy::DANGEROUS_COMMANDS). Anyone with access to the GUI could run them.')
                     ->defaultValue(false)
                 ->end()
+                ->variableNode('allowed_dangerous_commands')
+                    ->info('Allow single dangerous commands instead of all of them ("allow_dangerous_commands"), e.g. ["assets:install"]. Exact names, no namespaces. With "included_commands" / "included_command_namespaces" they have to be listed there as well.')
+                    ->defaultValue([])
+                    ->validate()
+                        ->always(self::normalizeList(...))
+                    ->end()
+                ->end()
                 ->variableNode('included_commands')
-                    ->info('Allow list of command names, e.g. ["app:report", "cache:pool:prune"]. If set, only these commands (and those of "included_command_namespaces") can be scheduled. Dangerous commands still need "allow_dangerous_commands".')
+                    ->info('Allow list of command names, e.g. ["app:report", "cache:pool:prune"]. If set, only these commands (and those of "included_command_namespaces") can be scheduled. Dangerous commands still need "allowed_dangerous_commands" or "allow_dangerous_commands".')
                     ->defaultValue([])
                     ->validate()
                         ->always(self::normalizeList(...))

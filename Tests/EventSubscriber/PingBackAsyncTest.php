@@ -72,7 +72,7 @@ class PingBackAsyncTest extends KernelTestCase
             {
                 \assert($message instanceof PingBackMessage);
 
-                throw new \RuntimeException('Transport down for '.$message->url);
+                throw new \RuntimeException('Transport down for '.$message->url.' (https://hc-ping.com:443/s3cret/fail)');
             }
         };
         $logger = new class extends AbstractLogger {
@@ -95,7 +95,7 @@ class PingBackAsyncTest extends KernelTestCase
         $this->assertSame(0, $client->getRequestsCount(), 'not sent by the scheduler');
         $this->assertCount(1, $logger->records);
         $this->assertStringContainsString('PingBack could not be dispatched', $logger->records[0]);
-        $this->assertStringContainsString('Transport down for https://hc-ping.com/***', $logger->records[0]);
+        $this->assertStringContainsString('Transport down for https://hc-ping.com/*** (https://hc-ping.com:443/***', $logger->records[0]);
         $this->assertStringNotContainsString('s3cret', $logger->records[0]);
     }
 

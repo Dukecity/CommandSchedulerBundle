@@ -33,6 +33,8 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - Translations: the validation messages of the bundle constraints are translated (the unused key `commandScheduler.validation.cron` was removed); missing and wrong translations fixed (nl, es, pt-br, de, fr); the remaining English texts of the list (titles, "Locked" column) and the log file help are translated; a test keeps the files complete
 - Timeout and missed-run policy per scheduled command (columns `timeout`, `catch_up`): the process of a command is stopped after its timeout (`process_isolation`), the monitor uses it instead of `lock_timeout`; missed runs can be skipped instead of caught up (see UPGRADE)
 - Option `symfony_scheduler`: run the due commands with the Symfony Scheduler (`messenger:consume scheduler_command_scheduler`) instead of a cron job or `scheduler:start`
+- Audit log: who created, updated, enabled, disabled, unlocked, removed or requested the execution of a scheduled command (log channel `command_scheduler_audit`, see README)
+- Add option `allowed_dangerous_commands`: allow single dangerous commands instead of all of them (`allow_dangerous_commands`)
 - Add option `included_commands`: allow list of single commands (adds up with `included_command_namespaces`)
 - Implement option `send_ok`: `scheduler:monitor` also notifies if no command failed (new `SchedulerCommandMonitorOkEvent`)
 - Add option `excluded_commands` to hide single commands in the UI and API (combinable with the namespace options)
@@ -48,6 +50,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 
 #### Changes
 
+- New `RetryPolicy`: the one place that decides whether and when a failed run is retried; `ScheduledCommandLocker::release()` and `ExecutionResult::willBeRetried()` each had their own copy of that rule
 - List UI: the tooltip of the cron expression is shown in the language of the user again (#168); `cron_translate` falls back from the region (`pt_BR`) to the language, then to English
 - List UI: the unlock / disable confirm dialogs show the confirmation question instead of the button label; enabling a command no longer asks to "disable" it
 - `scheduler:monitor --dump` shows the mail subject built from `monitor_mail_subject`
@@ -80,12 +83,17 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - More commands are excluded by default: `translation:pull`, `dotenv:dump`, `importmap:require|remove|update`, `doctrine:migrations:diff|generate|dump-schema`, `server:dump` and the `scheduler:*` commands that manage other scheduled commands (`add`, `remove`, `delete`, `disable`, `unlock`, `execute`, `execute-immediately`), see UPGRADE
 - Also excluded by default: `debug:container`, `debug:config`, `debug:dotenv` (print secrets), `mailer:test`, `assets:install`, `translation:extract`, `messenger:failed:remove`, `server:log`, `scheduler:sync`, see UPGRADE
 - The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (clickjacking)
+- The GUI pages send a strict `Content-Security-Policy` (own host only, no inline scripts); new option `content_security_policy` (BC break for template overrides with inline scripts and assets on another host, see UPGRADE)
+- Credentials in exception messages (DSNs, `token=...`, authorization headers) are masked in the log files, the execution history, the API and the failure notifications; the traces in the log files no longer contain arguments
+- New log files and directories are not accessible for other users of the host (see UPGRADE)
+- EasyAdmin template: the CSRF tokens (part of the URL) are only valid for one action and command; disabled commands can't be executed. Copy the template again
 - The create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - The PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
 - Ping back URLs (which usually contain a secret token) are redacted in log entries, including HTTP client error messages
 - Default `log_path` is `%kernel.logs_dir%/command-scheduler` (created on demand), so a scheduled command can't write into the application log (BC break, see UPGRADE)
 - Neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
 - New option `access_role`, default `ROLE_ADMIN`: the bundle checks the role itself on every page and API endpoint except the monitor endpoint, in addition to the `access_control` rules of the application; `null` turns it off (BC break, see UPGRADE)
+- Requires `twig/twig` ^3.32.1 (security fixes: `autoescape` was ignored inside macros and `embed`)
 
 #### Fixes
 
@@ -131,6 +139,8 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 
 #### Development
 
+- `SECURITY.md`: how to report a vulnerability; a weekly `composer audit` in CI; Dependabot also updates the Composer constraints; `bin/update-vendor-assets.php` refuses a download that doesn't match the recorded SHA-256
+- `composer depcheck` (shipmonk/composer-dependency-analyser, run in CI): composer.json lists exactly the packages the code uses. Removed the unused `symfony/lock`, `symfony/finder`, `symfony/yaml` (now dev dependencies of the tests) and `symfony/property-access`; added the packages the code used without requiring them (`symfony/http-foundation`, `symfony/event-dispatcher`, `symfony/options-resolver`, `symfony/string`, `symfony/doctrine-bridge`, `symfony/translation-contracts`, `symfony/polyfill-php86` (`\SortDirection` on PHP 8.5), `psr/log`, `psr/event-dispatcher`, `ext-filter`)
 - Mutation testing with Infection (`composer mutation`, CI: Mutation_Testing): `Service/` and `Schedule/`, about 80% covered-code MSI, the build fails below 78%. Tests that let mutants escape were fixed (a cron expression that never matches without an anchor, the rollback of a skipped lock, `release()` not retrying by default, the order-dependent `RemoveCommandTest::testComplete`). The test databases, caches and logs moved to `Tests/App/TestPaths::buildDir()` (one directory per Infection process), and the test kernels log to a file instead of stderr
 - Remove the unused `Resources/config/validation.php` (never loaded; constraints are attributes on `BaseScheduledCommand`)
 - CI runs the tests against MySQL 8.4 and PostgreSQL 17 as well (`TEST_DATABASE_URL`)

@@ -11,6 +11,7 @@ use Dukecity\CommandSchedulerBundle\Event\SchedulerCommandPreExecutionEvent;
 use Dukecity\CommandSchedulerBundle\Exception\CommandNotAllowedException;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
+use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandLocker;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
@@ -372,6 +373,49 @@ class CommandSchedulerExecutionTest extends KernelTestCase
 
         $this->assertSame(0, $this->execute(1));
         $this->assertFileExists($this->logDir().'/coverage-missing-dir.log');
+    }
+
+    /**
+     * The output can contain sensitive data: no access for other users of the host, whatever the umask is.
+     */
+    public function testLogFilesAreNotAccessibleForOthers(): void
+    {
+        (new Filesystem())->remove($this->logDir());
+        $this->setLogFile(1, 'coverage-permissions.log');
+        $file = $this->logDir().'/coverage-permissions.log';
+
+        $umask = umask(0022);
+        try {
+            $this->assertSame(0, $this->execute(1));
+            $this->assertSame(0022, umask(), 'the umask of the process is restored');
+        } finally {
+            umask($umask);
+        }
+
+        $this->assertSame(0750, fileperms($this->logDir()) & 0777);
+        $this->assertSame(0640, fileperms($file) & 0777);
+    }
+
+    /**
+     * Credentials in the message of an exception and arguments in its trace are neither logged nor stored.
+     */
+    public function testSecretsOfExceptionsAreRedacted(): void
+    {
+        $command = self::findCommand(1, $this->em);
+        $command->setCommand('app:fail')->setArguments('');
+        $this->setLogFile(1, 'coverage-secrets.log');
+        $file = $this->logDir().'/coverage-secrets.log';
+        @unlink($file);
+
+        $this->assertSame(CommandSchedulerExecution::RESULT_ERROR, $this->execute(1));
+
+        $log = (string) file_get_contents($file);
+        $execution = self::service(ExecutionHistory::class)->findLatest(1)[0];
+        $this->assertSame('No connection to mysql://***@db/app (12 characters)', $execution->getMessage());
+        $this->assertStringContainsString('mysql://***@db/app', $log);
+        $this->assertStringContainsString('FailCommand->connect()', $log);
+        $this->assertStringNotContainsString('s3cret', $log);
+        $this->assertStringNotContainsString('s3cret', (string) $execution->getOutput());
     }
 
     /**

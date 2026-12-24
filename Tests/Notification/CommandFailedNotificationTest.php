@@ -32,6 +32,19 @@ class CommandFailedNotificationTest extends TestCase
         $this->assertNotNull($email);
     }
 
+    /**
+     * Notifications leave the host (mail, chat): no credentials.
+     */
+    public function testCredentialsAreMasked(): void
+    {
+        $command = new ScheduledCommand()->setName('report')->setCommand('app:report')->setArguments('--token=s3cret --limit=5');
+        $notification = new CommandFailedNotification($command, ExecutionResult::fromThrowable(new \RuntimeException('no connection to mysql://app:s3cret@db')), '{name}');
+
+        $this->assertStringContainsString('app:report --token=*** --limit=5', $notification->getContent());
+        $this->assertStringContainsString('mysql://***@db', $notification->getContent());
+        $this->assertStringNotContainsString('s3cret', $notification->getContent().$notification->asChatMessage(new NoRecipient())?->getSubject());
+    }
+
     public function testFailedRunWithoutHost(): void
     {
         $notification = new CommandFailedNotification(new ScheduledCommand()->setName('report')->setCommand('app:report'), ExecutionResult::fromExitCode(2), '{name}');

@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Dukecity\CommandSchedulerBundle\DependencyInjection\Configuration;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
 use Dukecity\CommandSchedulerBundle\Service\CommandSchedulerExecution;
@@ -94,7 +95,7 @@ class ListControllerTest extends WebTestCase
         $this->client->request('GET', '/command-scheduler/list');
 
         self::assertResponseHeaderSame('X-Frame-Options', 'SAMEORIGIN');
-        self::assertResponseHeaderSame('Content-Security-Policy', "frame-ancestors 'self'");
+        self::assertResponseHeaderSame('Content-Security-Policy', Configuration::DEFAULT_CONTENT_SECURITY_POLICY);
     }
 
     /**

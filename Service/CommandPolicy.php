@@ -6,7 +6,8 @@ use Dukecity\CommandSchedulerBundle\Exception\CommandNotAllowedException;
 
 /**
  * Which console commands may be scheduled and executed: the dangerous commands, "excluded_commands",
- * "excluded_command_namespaces", "included_command_namespaces", "included_commands" and "allow_dangerous_commands".
+ * "excluded_command_namespaces", "included_command_namespaces", "included_commands",
+ * "allow_dangerous_commands" and "allowed_dangerous_commands".
  *
  * Used by the GUI (command select), the API, the AllowedCommand constraint (any write path) and scheduler:execute.
  * Immutable: the configuration can't be relaxed at runtime.
@@ -16,7 +17,8 @@ class CommandPolicy
     /**
      * Commands that give whoever can schedule them (GUI / API users) direct access to the database, secrets or the
      * file system, destroy data or disrupt the application / the scheduler itself.
-     * Always excluded unless "allow_dangerous_commands" is enabled, independent of "excluded_commands".
+     * Always excluded unless "allow_dangerous_commands" is enabled or the command is listed in
+     * "allowed_dangerous_commands", independent of "excluded_commands".
      */
     public const array DANGEROUS_COMMANDS = [
         // arbitrary SQL / DQL
@@ -75,7 +77,7 @@ class CommandPolicy
     ];
 
     /**
-     * Namespaces that read/write secrets or generate PHP code. Always excluded unless "allow_dangerous_commands" is enabled.
+     * Namespaces that read/write secrets or generate PHP code. Always excluded, with the same exceptions as DANGEROUS_COMMANDS.
      */
     public const array DANGEROUS_NAMESPACES = [
         'secrets',
@@ -85,8 +87,9 @@ class CommandPolicy
     /**
      * @param string[] $excludedNamespaces
      * @param string[] $includedNamespaces
-     * @param string[] $excludedCommands   command names that are never allowed
-     * @param string[] $includedCommands   allow list of command names (adds up with $includedNamespaces)
+     * @param string[] $excludedCommands         command names that are never allowed
+     * @param string[] $includedCommands         allow list of command names (adds up with $includedNamespaces)
+     * @param string[] $allowedDangerousCommands dangerous commands that are allowed anyway (exact names)
      *
      * @throws \InvalidArgumentException if excluded and included namespaces are combined
      */
@@ -96,6 +99,7 @@ class CommandPolicy
         private readonly array $excludedCommands = [],
         private readonly bool $allowDangerousCommands = false,
         private readonly array $includedCommands = [],
+        private readonly array $allowedDangerousCommands = [],
     ) {
         if (!self::isNamespacingValid($excludedNamespaces, $includedNamespaces)) {
             throw new \InvalidArgumentException('Cannot combine excludedNamespaces with includedNamespaces');
@@ -125,6 +129,7 @@ class CommandPolicy
         $namespaceId = explode(':', $commandName)[0];
 
         if (!$this->allowDangerousCommands
+            && !in_array($commandName, $this->allowedDangerousCommands, true)
             && (in_array($commandName, self::DANGEROUS_COMMANDS, true) || in_array($namespaceId, self::DANGEROUS_NAMESPACES, true))
         ) {
             return false;

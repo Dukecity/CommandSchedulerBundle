@@ -8,6 +8,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionProfile;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionStatus;
+use Dukecity\CommandSchedulerBundle\Service\SecretRedactor;
 
 /**
  * One execution of a scheduled command (option "execution_history").
@@ -75,7 +76,8 @@ class ScheduledCommandExecution
             $profile->endRun,
             $result->status,
             $result->getReturnCode(),
-            $result->exception?->getMessage(),
+            // shown in the GUI and returned by the API
+            null === $result->exception ? null : SecretRedactor::redact($result->exception->getMessage()),
             $hostname,
             $output,
         );

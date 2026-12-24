@@ -182,14 +182,17 @@ class CommandSchedulerExecution
         } catch (\Throwable $e) {
             $result = ExecutionResult::fromThrowable($e);
 
-            $output->writeln($e->getMessage());
+            // the message can contain credentials (e.g. a DSN)
+            $message = SecretRedactor::redact($e->getMessage());
+
+            $output->writeln($message);
             // the trace only into the log file: it would push the end of the output out of the history
-            $logOutput->writeln($e->getTraceAsString());
+            $logOutput->writeln(self::formatTrace($e));
 
             $this->logger->error('ScheduledCommand failed', [
                 'name' => $scheduledCommand->getName(),
                 'command' => $scheduledCommand->getCommand(),
-                'message' => $e->getMessage(),
+                'message' => $message,
                 'status' => $result->status->value,
             ]);
         }
@@ -208,6 +211,27 @@ class CommandSchedulerExecution
         ));
 
         return [$result, $profile, $outputTail];
+    }
+
+    /**
+     * Like Throwable::getTraceAsString(), without the arguments: PHP prints them (e.g. passwords) unless
+     * zend.exception_ignore_args is enabled.
+     */
+    private static function formatTrace(\Throwable $e): string
+    {
+        $lines = [];
+        foreach ($e->getTrace() as $i => $frame) {
+            $lines[] = sprintf(
+                '#%d %s: %s%s%s()',
+                $i,
+                isset($frame['file'], $frame['line']) ? $frame['file'].'('.$frame['line'].')' : '[internal function]',
+                $frame['class'] ?? '',
+                $frame['type'] ?? '',
+                $frame['function'],
+            );
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
@@ -237,13 +261,22 @@ class CommandSchedulerExecution
         // basename(): never leave the log directory, even for entities not validated by the form
         $file = $this->logPath.u(basename(str_replace('\\', '/', $scheduledCommand->getLogFile())))->ensureEnd('.log');
 
-        if (!is_dir($this->logPath) && !@mkdir($this->logPath, 0775, true) && !is_dir($this->logPath)) {
-            $this->logger->warning('ScheduledCommand log directory could not be created', ['directory' => $this->logPath]);
+        // The output can contain sensitive data: new directories and files are not accessible for other users of the
+        // host. The umask of the process still applies to the group; existing files keep their permissions.
+        $umask = umask();
+        umask($umask | 0007);
 
-            return new NullOutput();
+        try {
+            if (!is_dir($this->logPath) && !@mkdir($this->logPath, 0775, true) && !is_dir($this->logPath)) {
+                $this->logger->warning('ScheduledCommand log directory could not be created', ['directory' => $this->logPath]);
+
+                return new NullOutput();
+            }
+
+            $stream = @fopen($file, 'ab');
+        } finally {
+            umask($umask);
         }
-
-        $stream = @fopen($file, 'ab');
 
         if (false === $stream) {
             $this->logger->warning('ScheduledCommand log file could not be opened', ['file' => $file]);

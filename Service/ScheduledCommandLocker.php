@@ -20,6 +20,7 @@ use Symfony\Component\Clock\NativeClock;
 class ScheduledCommandLocker
 {
     private LoggerInterface $logger;
+    private bool $releasing = false;
 
     public function __construct(
         private readonly ScheduledCommandStore $store,
@@ -125,9 +126,11 @@ class ScheduledCommandLocker
         $command->setLastReturnCode($returnCode);
         $command->setLocked(false);
 
-        if ($retryable && $command->getRetryCount() < $command->getRetries()) {
-            $command->setRetryCount($command->getRetryCount() + 1);
-            $command->setRetryAt($this->clock->now()->modify(sprintf('+%d seconds', $command->getRetryDelay())));
+        $retryPolicy = RetryPolicy::of($command);
+
+        if ($retryPolicy->willRetry($retryable)) {
+            $command->setRetryCount($retryPolicy->count + 1);
+            $command->setRetryAt($retryPolicy->nextRetryAt($this->clock->now()));
             $this->logger->notice('ScheduledCommand failed, retry scheduled', [
                 'name' => $command->getName(),
                 'retry' => $command->getRetryCount(),
@@ -140,7 +143,20 @@ class ScheduledCommandLocker
             $command->setRetryAt(null);
         }
 
-        $this->store->flush();
+        $this->releasing = true;
+        try {
+            $this->store->flush();
+        } finally {
+            $this->releasing = false;
+        }
+    }
+
+    /**
+     * Is release() storing the end of an execution right now? Otherwise a command is unlocked manually (audit log).
+     */
+    public function isReleasing(): bool
+    {
+        return $this->releasing;
     }
 
     /**

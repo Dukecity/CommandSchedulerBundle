@@ -129,6 +129,30 @@ class CommandPolicyTest extends TestCase
         $this->assertFalse($policy->isCommandAllowed('about'));
     }
 
+    /**
+     * allowed_dangerous_commands lifts the block of the listed commands only, the other rules still apply.
+     */
+    public function testSingleDangerousCommandsCanBeAllowed(): void
+    {
+        $policy = new CommandPolicy(allowedDangerousCommands: ['assets:install', 'secrets:list', 'make']);
+        $this->assertTrue($policy->isCommandAllowed('assets:install'));
+        $this->assertTrue($policy->isCommandAllowed('secrets:list'));
+        $this->assertTrue($policy->isCommandAllowed('about'), 'no allow list');
+        $this->assertFalse($policy->isCommandAllowed('secrets:reveal'));
+        $this->assertFalse($policy->isCommandAllowed('doctrine:query:sql'));
+        $this->assertFalse($policy->isCommandAllowed('make:command'), 'exact names, no namespaces');
+
+        // exclusions win
+        $policy = new CommandPolicy(excludedNamespaces: ['secrets'], excludedCommands: ['assets:install'], allowedDangerousCommands: ['assets:install', 'secrets:list']);
+        $this->assertFalse($policy->isCommandAllowed('assets:install'));
+        $this->assertFalse($policy->isCommandAllowed('secrets:list'));
+
+        // allow lists still apply
+        $policy = new CommandPolicy(includedCommands: ['about', 'assets:install'], allowedDangerousCommands: ['assets:install', 'secrets:list']);
+        $this->assertTrue($policy->isCommandAllowed('assets:install'));
+        $this->assertFalse($policy->isCommandAllowed('secrets:list'));
+    }
+
     public function testAssertCommandAllowed(): void
     {
         $policy = new CommandPolicy(excludedCommands: ['lint:yaml']);

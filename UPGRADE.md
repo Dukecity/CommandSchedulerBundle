@@ -120,11 +120,12 @@ CSRF form extension (`symfony/security-csrf`, `framework.csrf_protection: true`)
 and the namespaces `secrets` and `make` are hidden in the UI / API and refused by
 `scheduler:execute` (return code -1), independent of `excluded_commands` and the namespace options.
 Anyone with access to the GUI could otherwise run arbitrary SQL, read secrets or delete files.
-Check existing records: scheduled commands from this list stop running. To schedule them anyway:
+Check existing records: scheduled commands from this list stop running. To schedule some of them anyway:
 
 ```yaml
 dukecity_command_scheduler:
-    allow_dangerous_commands: true
+    allowed_dangerous_commands: [ 'doctrine:migrations:migrate' ]   # exact names
+    # allow_dangerous_commands: true                                # all of them, not recommended
 ```
 
 ### Security: more commands are excluded by default
@@ -146,7 +147,7 @@ Also excluded:
 - `server:log` never returns;
 - `scheduler:sync` manages other scheduled commands: run it on deployment.
 
-Check existing records; to schedule them anyway, set `allow_dangerous_commands: true`.
+Check existing records; to schedule them anyway, list them in `allowed_dangerous_commands`.
 
 ### Security: excluded commands are not executed
 
@@ -179,6 +180,31 @@ Paths such as `../x.log` or `sub/x.log` are rejected, and the executor only ever
 The list and the create / edit page send `X-Frame-Options: SAMEORIGIN` and
 `Content-Security-Policy: frame-ancestors 'self'` (clickjacking). Headers set by your application (e.g. a response
 listener or your own CSP) are kept; embedding the GUI on the same origin still works.
+
+### Security: strict Content-Security-Policy of the GUI pages (BC break)
+
+The GUI pages send a strict `Content-Security-Policy` (see the README) instead of only `frame-ancestors 'self'`: scripts,
+styles, images and fonts only from your own host, no inline scripts and styles. The templates of the bundle need no
+change. If your application sets its own policy, it is kept. Otherwise check:
+
+- your overrides of the bundle's templates, e.g. inline scripts in the block `javascript` or an own layout;
+- assets served from another host (`framework.assets.base_urls`);
+- a login on another host (SSO): `form-action 'self'` can block the redirect to it after a form was sent with an expired
+  session, add that host to `form-action`.
+
+Adapt the policy with the option `content_security_policy`; `null` restores the former header.
+
+### Security: log files are not accessible for other users
+
+The log directory and new log files are created without permissions for others (`0750` / `0640` with the usual umask
+`0022`). Existing files and directories keep their permissions. If a log shipper or another user reads them, add it to
+the group or create the directory yourself.
+
+### Security: credentials in exception messages are masked
+
+Passwords in DSNs, values like `token=...` and authorization headers in the message of an exception are replaced by
+`***` in the log file, the application log, the execution history (GUI, API) and the failure notifications. The stack
+trace in the log file no longer contains the arguments of the calls.
 
 ### Security: ping back URLs cannot target private networks
 

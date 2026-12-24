@@ -137,6 +137,8 @@ jobs:
       - run: composer validate --strict
       - run: composer install --no-progress
       - run: composer cscheck
+      # every package the code uses is required, every required package is used
+      - run: composer depcheck
 
 
   phpstan:
