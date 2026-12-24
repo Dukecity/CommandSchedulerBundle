@@ -20,6 +20,7 @@ use Symfony\Component\Clock\NativeClock;
 class ScheduledCommandLocker
 {
     private LoggerInterface $logger;
+    private bool $releasing = false;
 
     public function __construct(
         private readonly ScheduledCommandStore $store,
@@ -142,7 +143,20 @@ class ScheduledCommandLocker
             $command->setRetryAt(null);
         }
 
-        $this->store->flush();
+        $this->releasing = true;
+        try {
+            $this->store->flush();
+        } finally {
+            $this->releasing = false;
+        }
+    }
+
+    /**
+     * Is release() storing the end of an execution right now? Otherwise a command is unlocked manually (audit log).
+     */
+    public function isReleasing(): bool
+    {
+        return $this->releasing;
     }
 
     /**
