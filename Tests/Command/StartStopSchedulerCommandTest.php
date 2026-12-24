@@ -4,9 +4,12 @@ namespace Dukecity\CommandSchedulerBundle\Tests\Command;
 
 use Dukecity\CommandSchedulerBundle\Command\StopSchedulerCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Process\Process;
 
+// scheduler:stop and the background mode of scheduler:start are deprecated (removed in 8.0), see SchedulerProcessTest
+#[IgnoreDeprecations]
 class StartStopSchedulerCommandTest extends AbstractCommandTestCase
 {
     private string $pidFile;
