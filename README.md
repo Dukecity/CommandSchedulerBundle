@@ -75,8 +75,9 @@ php bin/console assets:install --symlink --relative public
 ```
 
 The GUI uses Bootstrap, Bootstrap Icons and DataTables (no jQuery), shipped in `Resources/public`. Their versions,
-licenses and sources are listed in `Resources/vendor-assets.json`; `php bin/update-vendor-assets.php` (in a clone of
-the repository) downloads them again after a version change, `--check` compares the files with the manifest.
+licenses and sources are listed in `Resources/vendor-assets.json`. To update one (in a clone of the repository), change
+its `version`, remove the `sha256` of its files and run `php bin/update-vendor-assets.php`; a download that doesn't match
+an existing `sha256` is refused. `--check` compares the files with the manifest.
 
 The GUI has no inline scripts, event handlers or style attributes and loads everything from your host, so it works
 with a strict Content-Security-Policy, e.g. for `/command-scheduler` (Bootstrap uses `data:` images for form controls):

@@ -48,7 +48,7 @@
         "symfony/translation-contracts": "^3.6",
         "symfony/twig-bundle": "^8.2",
         "symfony/validator": "^8.2",
-        "twig/twig": "^3.31"
+        "twig/twig": "^3.32.1"
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",

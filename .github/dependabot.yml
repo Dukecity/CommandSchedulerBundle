@@ -8,3 +8,18 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+
+  # composer.json only (no composer.lock in the repository): a pull request for releases outside of the constraints
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # keep the versions the bundle already supports; the default for non-"library" packages raises the minimum
+    versioning-strategy: "widen"
+    groups:
+      symfony:
+        patterns: ["symfony/*"]
+      doctrine:
+        patterns: ["doctrine/*"]
+      dev-dependencies:
+        dependency-type: "development"
