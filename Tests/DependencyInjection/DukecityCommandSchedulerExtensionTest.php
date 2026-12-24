@@ -414,6 +414,14 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         $this->assertSame(['assets:install', 'scheduler:sync'], $policy[5]);
     }
 
+    public function testInvalidContentSecurityPolicyIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('"content_security_policy" must be a policy or null');
+
+        new DukecityCommandSchedulerExtension()->load([['content_security_policy' => ' ']], new ContainerBuilder());
+    }
+
     public function testScheduledCommandClassMustBeAString(): void
     {
         $this->expectException(\InvalidArgumentException::class);

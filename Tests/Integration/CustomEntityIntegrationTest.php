@@ -318,6 +318,17 @@ class CustomEntityIntegrationTest extends WebTestCase
     }
 
     /**
+     * Option "content_security_policy: null" (config_custom_entity.yml): only the clickjacking protection.
+     */
+    public function testContentSecurityPolicyCanBeReduced(): void
+    {
+        $this->client->request('GET', '/command-scheduler/list');
+
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Security-Policy', "frame-ancestors 'self'");
+    }
+
+    /**
      * The form constraints don't know the unique name of a custom entity: the error of the manager is shown at the field.
      */
     public function testDuplicateNameIsShownInTheForm(): void

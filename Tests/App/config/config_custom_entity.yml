@@ -55,6 +55,7 @@ dukecity_command_scheduler:
     # no security-bundle in this application
     access_role: ~
     lock_timeout: 300
+    content_security_policy: ~
     scheduled_command_class: Dukecity\CommandSchedulerBundle\Tests\Entity\TestCustomScheduledCommand
     # the history entity has its own mapping: also mapped with a custom entity class
     execution_history: true

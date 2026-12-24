@@ -25,6 +25,7 @@ abstract class AbstractBaseController extends AbstractController
     /**
      * The GUI pages contain state-changing buttons (execute, delete, ...): never let other sites frame them
      * (clickjacking). Same-origin framing (e.g. an admin dashboard of the application) stays possible.
+     * The Content-Security-Policy (option "content_security_policy") also blocks inline and foreign scripts.
      * Headers already set by the application are kept.
      *
      * @param array<string, mixed> $parameters
@@ -38,7 +39,8 @@ abstract class AbstractBaseController extends AbstractController
         }
 
         if (!$response->headers->has('Content-Security-Policy')) {
-            $response->headers->set('Content-Security-Policy', "frame-ancestors 'self'");
+            $policy = $this->getParameter('dukecity_command_scheduler.content_security_policy');
+            $response->headers->set('Content-Security-Policy', is_string($policy) ? $policy : "frame-ancestors 'self'");
         }
 
         return $response;

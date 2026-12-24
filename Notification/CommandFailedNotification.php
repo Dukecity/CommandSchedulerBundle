@@ -4,6 +4,7 @@ namespace Dukecity\CommandSchedulerBundle\Notification;
 
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionResult;
+use Dukecity\CommandSchedulerBundle\Service\SecretRedactor;
 use Symfony\Component\Notifier\Message\ChatMessage;
 use Symfony\Component\Notifier\Message\EmailMessage;
 use Symfony\Component\Notifier\Notification\ChatNotificationInterface;
@@ -55,13 +56,13 @@ class CommandFailedNotification extends Notification implements EmailNotificatio
         $lines = [
             sprintf('The scheduled command "%s" failed.', $command->getName()),
             '',
-            'Command:     '.trim($command->getCommand().' '.$command->getArguments()),
+            'Command:     '.SecretRedactor::redact(trim($command->getCommand().' '.$command->getArguments())),
             'Status:      '.$this->result->status->value,
             'Return code: '.$this->result->getReturnCode(),
         ];
 
         if (null !== $this->result->exception) {
-            $lines[] = 'Error:       '.$this->result->exception->getMessage();
+            $lines[] = 'Error:       '.SecretRedactor::redact($this->result->exception->getMessage());
         }
         if (null !== $this->duration) {
             $lines[] = sprintf('Duration:    %.2f s', $this->duration);
@@ -86,7 +87,7 @@ class CommandFailedNotification extends Notification implements EmailNotificatio
         $message = sprintf('[CommandScheduler] "%s" failed: %s, return code %d', $this->scheduledCommand->getName(), $this->result->status->value, $this->result->getReturnCode());
 
         if (null !== $this->result->exception) {
-            $message .= ' ('.$this->result->exception->getMessage().')';
+            $message .= ' ('.SecretRedactor::redact($this->result->exception->getMessage()).')';
         }
 
         return new ChatMessage($message.(null !== $this->hostname ? ' on '.$this->hostname : ''));

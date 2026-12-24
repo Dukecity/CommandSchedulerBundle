@@ -12,6 +12,9 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  */
 class Configuration implements ConfigurationInterface
 {
+    /** The GUI loads everything from the own host, without inline scripts and styles (Bootstrap uses data: images). */
+    public const string DEFAULT_CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'";
+
     /**
      * {@inheritdoc}
      */
@@ -131,6 +134,14 @@ class Configuration implements ConfigurationInterface
                     ->validate()
                         ->ifTrue(static fn (mixed $role): bool => null !== $role && (!is_string($role) || '' === trim($role)))
                         ->thenInvalid('"access_role" must be a role name like "ROLE_ADMIN" or null, got %s.')
+                    ->end()
+                ->end()
+                ->scalarNode('content_security_policy')
+                    ->info('Content-Security-Policy header of the GUI pages, unless the application sets one itself. Change it if the assets come from another host (CDN) or your template overrides use inline scripts. null: only "frame-ancestors \'self\'" (clickjacking).')
+                    ->defaultValue(self::DEFAULT_CONTENT_SECURITY_POLICY)
+                    ->validate()
+                        ->ifTrue(static fn (mixed $policy): bool => null !== $policy && (!is_string($policy) || '' === trim($policy)))
+                        ->thenInvalid('"content_security_policy" must be a policy or null, got %s.')
                     ->end()
                 ->end()
                 ->booleanNode('monitor_endpoint_details')
