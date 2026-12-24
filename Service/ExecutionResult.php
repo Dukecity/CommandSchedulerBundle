@@ -66,12 +66,12 @@ final readonly class ExecutionResult
     }
 
     /**
-     * Will the command be retried after this result (ScheduledCommandInterface::getRetries())? The same decision as
-     * ScheduledCommandLocker::release(), made before it (the command still has its retry count of this run).
+     * Will the command be retried after this result (see RetryPolicy)? The decision ScheduledCommandLocker::release()
+     * applies, made before it (the command still has its retry count of this run).
      */
     public function willBeRetried(ScheduledCommandInterface $command): bool
     {
-        return $this->status->isRetryable() && $command->getRetryCount() < $command->getRetries();
+        return RetryPolicy::of($command)->willRetry($this->status->isRetryable());
     }
 
     public function isSuccessful(): bool

@@ -125,9 +125,11 @@ class ScheduledCommandLocker
         $command->setLastReturnCode($returnCode);
         $command->setLocked(false);
 
-        if ($retryable && $command->getRetryCount() < $command->getRetries()) {
-            $command->setRetryCount($command->getRetryCount() + 1);
-            $command->setRetryAt($this->clock->now()->modify(sprintf('+%d seconds', $command->getRetryDelay())));
+        $retryPolicy = RetryPolicy::of($command);
+
+        if ($retryPolicy->willRetry($retryable)) {
+            $command->setRetryCount($retryPolicy->count + 1);
+            $command->setRetryAt($retryPolicy->nextRetryAt($this->clock->now()));
             $this->logger->notice('ScheduledCommand failed, retry scheduled', [
                 'name' => $command->getName(),
                 'retry' => $command->getRetryCount(),
