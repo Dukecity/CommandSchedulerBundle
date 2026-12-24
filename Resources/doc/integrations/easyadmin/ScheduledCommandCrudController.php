@@ -35,7 +35,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  *
  * The custom actions (execute, unlock, enable/disable) change state: they are sent as POST forms
  * (renderAsForm() + #[AdminRoute] restricted to POST) and every action URL carries a CSRF token that
- * is validated before anything is changed (same protection as the bundle's own list).
+ * is validated before anything is changed. EasyAdmin has no hidden fields for custom actions, so the token is part
+ * of the URL and can end up in access logs: it is only valid for this action and this command (and the session).
  *
  * Requires EasyAdmin 5 (tested with >= 5.10.4); custom actions need the #[AdminRoute] attribute.
  *
@@ -75,6 +76,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
     public function configureActions(Actions $actions): Actions
     {
         $execute = Action::new('executeCommand', 'Execute', 'fa fa-play')
+            ->displayIf(static fn (ScheduledCommandInterface $command): bool => !$command->isDisabled())
             ->linkToUrl(fn (ScheduledCommandInterface $command): string => $this->actionUrl('executeCommand', $command))
             ->renderAsForm();
 
@@ -186,7 +188,15 @@ class ScheduledCommandCrudController extends AbstractCrudController
     #[AdminRoute('/{entityId}/execute', name: 'execute', options: ['methods' => ['POST']])]
     public function executeCommand(AdminContext $context): RedirectResponse
     {
-        $command = $this->getCommandWithValidToken($context);
+        $command = $this->getCommandWithValidToken($context, 'executeCommand');
+
+        // a disabled command is not run: the flag would stay and run it as soon as somebody enables it
+        if ($command->isDisabled()) {
+            $this->addFlash('danger', sprintf('Command "%s" is disabled, it was not executed.', $command->getName()));
+
+            return $this->redirectToIndex();
+        }
+
         $command->setExecuteImmediately(true);
         $this->entityManager->flush();
 
@@ -199,7 +209,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
     #[AdminRoute('/{entityId}/unlock', name: 'unlock', options: ['methods' => ['POST']])]
     public function unlockCommand(AdminContext $context): RedirectResponse
     {
-        $command = $this->getCommandWithValidToken($context);
+        $command = $this->getCommandWithValidToken($context, 'unlockCommand');
         $command->setLocked(false);
         $this->entityManager->flush();
 
@@ -212,7 +222,7 @@ class ScheduledCommandCrudController extends AbstractCrudController
     #[AdminRoute('/{entityId}/toggle', name: 'toggle', options: ['methods' => ['POST']])]
     public function toggleCommand(AdminContext $context): RedirectResponse
     {
-        $command = $this->getCommandWithValidToken($context);
+        $command = $this->getCommandWithValidToken($context, 'toggleCommand');
         $command->setDisabled(!$command->isDisabled());
         $this->entityManager->flush();
 
@@ -230,21 +240,17 @@ class ScheduledCommandCrudController extends AbstractCrudController
             ->setController(self::class)
             ->setAction($action)
             ->setEntityId($command->getId())
-            ->set('_token', $this->csrfTokenManager->getToken(self::CSRF_TOKEN_ID)->getValue())
+            ->set('_token', $this->csrfTokenManager->getToken(self::csrfTokenId($action, $command))->getValue())
             ->generateUrl();
     }
 
     /**
      * @param AdminContext<ScheduledCommand> $context
      */
-    private function getCommandWithValidToken(AdminContext $context): ScheduledCommandInterface
+    private function getCommandWithValidToken(AdminContext $context, string $action): ScheduledCommandInterface
     {
         $request = $context->getRequest();
         $token = (string) ($request->request->get('_token') ?? $request->query->get('_token'));
-
-        if (!$this->isCsrfTokenValid(self::CSRF_TOKEN_ID, $token)) {
-            throw new AccessDeniedHttpException('Invalid CSRF token.');
-        }
 
         $command = $context->getEntity()->getInstance();
 
@@ -252,7 +258,19 @@ class ScheduledCommandCrudController extends AbstractCrudController
             throw new NotFoundHttpException('Scheduled command not found.');
         }
 
+        if (!$this->isCsrfTokenValid(self::csrfTokenId($action, $command), $token)) {
+            throw new AccessDeniedHttpException('Invalid CSRF token.');
+        }
+
         return $command;
+    }
+
+    /**
+     * One token per action and command: a token from a logged URL is useless for any other action.
+     */
+    private static function csrfTokenId(string $action, ScheduledCommandInterface $command): string
+    {
+        return self::CSRF_TOKEN_ID.'.'.$action.'.'.$command->getId();
     }
 
     private function redirectToIndex(): RedirectResponse

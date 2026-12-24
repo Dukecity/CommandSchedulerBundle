@@ -90,7 +90,7 @@ class PingBackSender
      * HTTP client exceptions quote the full URL, usually normalized (e.g. "%7E" => "~", "host?a" => "host/?a"):
      * redact every URL of the message, not only the exact one.
      */
-    private static function redactMessage(string $message, string $url): string
+    public static function redactMessage(string $message, string $url): string
     {
         return (string) preg_replace_callback(
             '~[a-z][a-z0-9+.-]*://[^\s"]+~i',

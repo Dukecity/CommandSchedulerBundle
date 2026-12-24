@@ -83,6 +83,10 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - More commands are excluded by default: `translation:pull`, `dotenv:dump`, `importmap:require|remove|update`, `doctrine:migrations:diff|generate|dump-schema`, `server:dump` and the `scheduler:*` commands that manage other scheduled commands (`add`, `remove`, `delete`, `disable`, `unlock`, `execute`, `execute-immediately`), see UPGRADE
 - Also excluded by default: `debug:container`, `debug:config`, `debug:dotenv` (print secrets), `mailer:test`, `assets:install`, `translation:extract`, `messenger:failed:remove`, `server:log`, `scheduler:sync`, see UPGRADE
 - The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` (clickjacking)
+- The GUI pages send a strict `Content-Security-Policy` (own host only, no inline scripts); new option `content_security_policy` (BC break for template overrides with inline scripts and assets on another host, see UPGRADE)
+- Credentials in exception messages (DSNs, `token=...`, authorization headers) are masked in the log files, the execution history, the API and the failure notifications; the traces in the log files no longer contain arguments
+- New log files and directories are not accessible for other users of the host (see UPGRADE)
+- EasyAdmin template: the CSRF tokens (part of the URL) are only valid for one action and command; disabled commands can't be executed. Copy the template again
 - The create / edit form always requires a CSRF token, even if form CSRF protection is disabled globally
 - The PID file of `scheduler:start` / `scheduler:stop` moved from the shared temp directory to `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`), is created exclusively and symlinks / foreign files are refused (BC break, see UPGRADE)
 - Ping back URLs (which usually contain a secret token) are redacted in log entries, including HTTP client error messages

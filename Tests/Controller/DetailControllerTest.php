@@ -4,6 +4,7 @@
 
 namespace Dukecity\CommandSchedulerBundle\Tests\Controller;
 
+use Dukecity\CommandSchedulerBundle\DependencyInjection\Configuration;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\Fixtures\ORM\LoadScheduledCommandData;
@@ -63,7 +64,7 @@ class DetailControllerTest extends WebTestCase
 
         // the form schedules commands: other sites must not frame it (clickjacking)
         self::assertResponseHeaderSame('X-Frame-Options', 'SAMEORIGIN');
-        self::assertResponseHeaderSame('Content-Security-Policy', "frame-ancestors 'self'");
+        self::assertResponseHeaderSame('Content-Security-Policy', Configuration::DEFAULT_CONTENT_SECURITY_POLICY);
     }
 
     /**

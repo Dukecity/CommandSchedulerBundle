@@ -39,7 +39,7 @@ Besides the default CRUD actions (new, edit, delete, detail) the template adds:
 
 | Action             | Effect                                                         | Shown            |
 |--------------------|----------------------------------------------------------------|------------------|
-| `executeCommand`   | Marks the command to run on the next `scheduler:execute` run   | always           |
+| `executeCommand`   | Marks the command to run on the next `scheduler:execute` run   | unless disabled  |
 | `unlockCommand`    | Removes the lock of a command (e.g. after a crash)             | only if locked   |
 | `toggleCommand`    | Enables / disables the command                                 | always           |
 
@@ -49,7 +49,8 @@ Besides the default CRUD actions (new, edit, delete, detail) the template adds:
 - **POST only:** the custom actions are rendered as forms (`renderAsForm()`) and their routes
   (`#[AdminRoute(..., options: ['methods' => ['POST']])]`) only accept POST.
 - **CSRF:** the custom actions change state. Each action URL carries a CSRF token
-  (`easyadmin_scheduled_command_action`), validated before anything changes. This requires
+  validated before anything changes. EasyAdmin has no hidden fields for custom actions, so the token can end up in
+  access logs: it is only valid for this action, this command and the session of the user. This requires
   `symfony/security-csrf` and `framework.csrf_protection: true`, the same as the bundle's own UI.
   Don't replace these actions with plain `linkToRoute()` links to the bundle routes
   (`dukecity_command_scheduler_action_*`). Those routes are POST-only and expect the bundle's own CSRF token.

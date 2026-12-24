@@ -79,11 +79,19 @@ licenses and sources are listed in `Resources/vendor-assets.json`. To update one
 its `version`, remove the `sha256` of its files and run `php bin/update-vendor-assets.php`; a download that doesn't match
 an existing `sha256` is refused. `--check` compares the files with the manifest.
 
-The GUI has no inline scripts, event handlers or style attributes and loads everything from your host, so it works
-with a strict Content-Security-Policy, e.g. for `/command-scheduler` (Bootstrap uses `data:` images for form controls):
+The GUI has no inline scripts, event handlers or style attributes and loads everything from your host. Its pages send
+this strict Content-Security-Policy (Bootstrap uses `data:` images for form controls), unless your application already
+sets one:
 
 ```
 default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'
+```
+
+If your assets come from another host (CDN) or your template overrides use inline scripts, change it:
+
+```yaml
+dukecity_command_scheduler:
+    content_security_policy: "default-src 'self' https://cdn.example.com; frame-ancestors 'self'"   # null: only frame-ancestors 'self'
 ```
 
 #### Secure your route
@@ -168,8 +176,13 @@ The deny list can't know the commands of your application and other bundles (e.g
 `--time-limit` blocks the scheduler as well). The safest setup is an allow list of the commands you actually
 schedule (`included_commands`, `included_command_namespaces`).
 
-The GUI pages send `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`
-(clickjacking), unless your application already sets these headers.
+The GUI pages send `X-Frame-Options: SAMEORIGIN` (clickjacking) and a strict `Content-Security-Policy` (see above, option
+`content_security_policy`), unless your application already sets these headers.
+
+Credentials in the messages of exceptions (passwords in DSNs, `token=...`, authorization headers) are masked in the log
+files, the execution history, the API and the failure notifications. This is a best effort for the usual formats, and the
+output of the commands themselves is stored as it is: don't print secrets. New log files and directories are not
+accessible for other users of the host.
 
 #### Monitoring
 `php bin/console scheduler:monitor` sends a notification (via the [Symfony Notifier](https://symfony.com/doc/current/notifier.html))

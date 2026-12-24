@@ -72,7 +72,7 @@ class PingBackSubscriber implements EventSubscriberInterface
             $this->logger->error('ScheduledCommand: PingBack could not be dispatched', [
                 'name' => $command->getName(),
                 'pingBackUrl' => PingBackSender::redactUrl($pingBackUrl),
-                'message' => str_replace($pingBackUrl, PingBackSender::redactUrl($pingBackUrl), $e->getMessage()),
+                'message' => PingBackSender::redactMessage($e->getMessage(), $pingBackUrl),
             ]);
         }
     }
