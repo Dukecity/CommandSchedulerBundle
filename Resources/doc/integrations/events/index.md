@@ -23,6 +23,7 @@ The bundle registers these subscribers of its own:
 | Subscriber                      | Does                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------ |
 | `SchedulerCommandSubscriber`    | Logs created commands and executions                                     |
+| `AuditLogListener` (Doctrine)   | Logs who changed a scheduled command (channel `command_scheduler_audit`, see the README) |
 | `PingBackSubscriber`            | POSTs to the ping back (failed) URL after an execution (10 s timeout), or dispatches a `PingBackMessage` with `ping_back_async` |
 | `FailureNotificationSubscriber` | Notifies right after a failed run (option `failure_notification`)        |
 | `MonitorNotificationSubscriber` | Sends the `scheduler:monitor` result to the `monitor_mail` recipients    |

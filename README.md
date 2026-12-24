@@ -424,6 +424,32 @@ Create the table before enabling it (`doctrine:migrations:migrate` with `registe
 entity only while the option is enabled, also with a custom `scheduled_command_class`. Removing a scheduled command
 removes its history; a failure to store an execution is logged and doesn't affect the scheduler.
 
+#### Audit log
+
+Every change of a scheduled command is logged: created, updated, enabled, disabled, unlocked, removed and "execution
+requested", with the user (and the impersonator with `switch_user`) and the source `web` or `console`. It covers the GUI,
+the console commands, EasyAdmin and your own code, as long as they use Doctrine entities (no SQL or DQL updates). For
+updates only the names of the changed fields are logged, as arguments and ping back URLs can contain secrets. What the
+scheduler writes with every run is not logged.
+
+The entries have the level `notice` and the channel `command_scheduler_audit`. The usual production configuration of
+`symfony/monolog-bundle` (`fingers_crossed`) drops them unless an error follows, so give the channel its own handler:
+
+```yaml
+# config/packages/monolog.yaml
+when@prod:
+    monolog:
+        handlers:
+            command_scheduler_audit:
+                type: rotating_file
+                path: '%kernel.logs_dir%/command_scheduler_audit.log'
+                level: notice
+                channels: [ command_scheduler_audit ]
+                max_files: 365
+```
+
+Console commands have no user: whoever has shell access is not identified.
+
 #### Configuration reference
 
 All options with their defaults and descriptions:

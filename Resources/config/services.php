@@ -21,6 +21,7 @@ use Dukecity\CommandSchedulerBundle\Controller\ApiV2Controller;
 use Dukecity\CommandSchedulerBundle\Controller\DetailController;
 use Dukecity\CommandSchedulerBundle\Controller\ListController;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\AccessRoleSubscriber;
+use Dukecity\CommandSchedulerBundle\EventSubscriber\AuditLogListener;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\MonitorNotificationSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\PingBackSubscriber;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\SchedulerCommandSubscriber;
@@ -193,6 +194,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(AccessRoleSubscriber::class)
         ->args([$option('access_role'), service('security.authorization_checker')->nullOnInvalid()])
         ->tag('kernel.event_subscriber');
+    $auditLog = $services->set(AuditLogListener::class)
+        ->args([
+            service('logger'),
+            service(ScheduledCommandLocker::class),
+            service('request_stack'),
+            service('security.token_storage')->nullOnInvalid(),
+        ])
+        // its own channel with symfony/monolog-bundle, ignored without it
+        ->tag('monolog.logger', ['channel' => 'command_scheduler_audit']);
+    foreach (['preFlush', 'postPersist', 'postUpdate', 'postRemove', 'postFlush'] as $event) {
+        $auditLog->tag('doctrine.event_listener', ['event' => $event]);
+    }
     $services->set(SchedulerCommandSubscriber::class)->args([service('logger')])->tag('kernel.event_subscriber');
 
     $services->set(PingBackSender::class)->args([
