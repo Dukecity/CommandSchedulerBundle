@@ -96,6 +96,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         $option('excluded_commands'),
         $option('allow_dangerous_commands'),
         $option('included_commands'),
+        $option('allowed_dangerous_commands'),
     ]);
     $services->set(CommandParser::class)->args([service('console.command_loader'), service(CommandPolicy::class)]);
     $services->set(AllowedCommandValidator::class)

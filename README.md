@@ -151,12 +151,17 @@ the scheduler commands that start / stop the daemon or manage other scheduled co
 `scheduler:stop`, `scheduler:add`, `scheduler:remove`, `scheduler:delete`, `scheduler:disable`, `scheduler:enable`, `scheduler:unlock`,
 `scheduler:execute`, `scheduler:execute-immediately`, `scheduler:sync`) and the namespaces `secrets` and `make`
 (`CommandPolicy::DANGEROUS_COMMANDS` / `DANGEROUS_NAMESPACES`). They can't be allowed via `included_commands`. Anyone with access to the GUI could otherwise
-run arbitrary SQL or delete files. Only if every GUI user may do that:
+run arbitrary SQL or delete files. If you need some of them, allow exactly those:
 
 ```yaml
 dukecity_command_scheduler:
-    allow_dangerous_commands: true
+    allowed_dangerous_commands: [ 'assets:install' ]
 ```
+
+GUI users can run them with any arguments. The names must be exact (no namespaces), exclusions still win, and with
+`included_commands` / `included_command_namespaces` the command has to be listed there as well.
+`allow_dangerous_commands: true` allows all of them: only if every GUI user may run arbitrary SQL, read secrets and
+delete files.
 
 The deny list can't know the commands of your application and other bundles (e.g. `messenger:consume` without
 `--time-limit` blocks the scheduler as well). The safest setup is an allow list of the commands you actually

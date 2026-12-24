@@ -7,6 +7,7 @@ use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommand;
 use Dukecity\CommandSchedulerBundle\Entity\ScheduledCommandInterface;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\ExecutionHistoryCleanupListener;
 use Dukecity\CommandSchedulerBundle\EventSubscriber\FailureNotificationSubscriber;
+use Dukecity\CommandSchedulerBundle\Service\CommandPolicy;
 use Dukecity\CommandSchedulerBundle\Service\ExecutionHistory;
 use Dukecity\CommandSchedulerBundle\Service\ProcessCommandRunner;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -400,6 +401,17 @@ class DukecityCommandSchedulerExtensionTest extends TestCase
         new DukecityCommandSchedulerExtension()->load([['excluded_commands' => null]], $builder);
 
         $this->assertSame([], $builder->getParameter('dukecity_command_scheduler.excluded_commands'));
+    }
+
+    public function testSingleDangerousCommandsCanBeAllowed(): void
+    {
+        $builder = new ContainerBuilder();
+        new DukecityCommandSchedulerExtension()->load([['allowed_dangerous_commands' => 'assets:install, scheduler:sync']], $builder);
+
+        $policy = $builder->getParameterBag()->resolveValue($builder->getDefinition(CommandPolicy::class)->getArguments());
+        $this->assertIsArray($policy);
+        $this->assertFalse($policy[3], 'allow_dangerous_commands');
+        $this->assertSame(['assets:install', 'scheduler:sync'], $policy[5]);
     }
 
     public function testScheduledCommandClassMustBeAString(): void
