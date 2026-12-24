@@ -1,0 +1,38 @@
+# .github/workflows/security_audit.yaml
+name: Security_Audit
+
+# weekly: advisories are published without a change in this repository
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths: ['composer.json', '.github/workflows/security_audit.yaml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  composer_audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: 8.6
+          coverage: none
+          tools: composer:v2
+
+      # Composer avoids versions with advisories by default: without --no-security-blocking it would silently pick an
+      # older version instead of reporting the problem
+      - run: composer update --no-install --no-scripts --no-plugins --no-interaction --no-progress --no-security-blocking
+
+      # abandoned packages are shown, but are no security problem
+      - run: composer audit --locked --abandoned=report

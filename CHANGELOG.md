@@ -87,6 +87,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - Default `log_path` is `%kernel.logs_dir%/command-scheduler` (created on demand), so a scheduled command can't write into the application log (BC break, see UPGRADE)
 - Neutralize spreadsheet formulas in the CSV export of the list (CSV injection)
 - New option `access_role`, default `ROLE_ADMIN`: the bundle checks the role itself on every page and API endpoint except the monitor endpoint, in addition to the `access_control` rules of the application; `null` turns it off (BC break, see UPGRADE)
+- Requires `twig/twig` ^3.32.1 (security fixes: `autoescape` was ignored inside macros and `embed`)
 
 #### Fixes
 
@@ -132,6 +133,7 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 
 #### Development
 
+- `SECURITY.md`: how to report a vulnerability; a weekly `composer audit` in CI; Dependabot also updates the Composer constraints; `bin/update-vendor-assets.php` refuses a download that doesn't match the recorded SHA-256
 - `composer depcheck` (shipmonk/composer-dependency-analyser, run in CI): composer.json lists exactly the packages the code uses. Removed the unused `symfony/lock`, `symfony/finder`, `symfony/yaml` (now dev dependencies of the tests) and `symfony/property-access`; added the packages the code used without requiring them (`symfony/http-foundation`, `symfony/event-dispatcher`, `symfony/options-resolver`, `symfony/string`, `symfony/doctrine-bridge`, `symfony/translation-contracts`, `symfony/polyfill-php86` (`\SortDirection` on PHP 8.5), `psr/log`, `psr/event-dispatcher`, `ext-filter`)
 - Remove the unused `Resources/config/validation.php` (never loaded; constraints are attributes on `BaseScheduledCommand`)
 - CI runs the tests against MySQL 8.4 and PostgreSQL 17 as well (`TEST_DATABASE_URL`)
