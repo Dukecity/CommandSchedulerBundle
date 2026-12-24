@@ -324,6 +324,14 @@ database.
   - `MonitorCommand::__construct(SchedulerMonitor, DateTimeFormatter, array $receiver, string $mailSubject, bool $sendMailIfNoError)`
     (no longer the event dispatcher, the lock timeout and the store).
 
+### Deprecated: background mode of `scheduler:start`, `scheduler:stop`
+
+`scheduler:start` without `--blocking` (forked into the background) and `scheduler:stop` trigger a deprecation and
+print a warning on stderr; they will be removed in 8.0, with the option `pid_file`. Nothing restarts the background
+process when it dies. Run `scheduler:start --blocking` under a process manager (systemd, supervisor, a container
+restart policy) and stop it with SIGTERM, or use a cron job (`scheduler:execute`) or the option `symfony_scheduler`.
+See "Running the scheduler" in the README. `--blocking` stays supported.
+
 ### PID file lock of `scheduler:start`
 
 The forked scheduler holds an exclusive lock (`flock`) on its PID file. `scheduler:start` and `scheduler:stop` treat a

@@ -23,6 +23,10 @@ Requires PHP >= 8.5, Symfony ^8.2, Doctrine ORM ^3.8 and DBAL ^4.6; `symfony/sec
 - `scheduler:execute` exits with 1 if a scheduled command failed, was not allowed or not found (a command locked by another process is no failure), see UPGRADE
 - GUI: drop jQuery, select2 and Popper (the command select gets a vanilla search field), remove unused Bootstrap files and source maps (Resources/public: 3.2 MB → 1.0 MB), Bootstrap 5.3.9 and Bootstrap Icons 1.13.2; versions, licenses and checksums of the vendored assets in `Resources/vendor-assets.json` (see UPGRADE)
 
+#### Deprecations
+
+- The background mode of `scheduler:start` (without `--blocking`), `scheduler:stop` and the option `pid_file` are deprecated, removed in 8.0: run `scheduler:start --blocking` under a process manager, a cron job or `symfony_scheduler` (README "Running the scheduler", see UPGRADE)
+
 #### Features
 
 - Option `ping_back_async`: the ping backs are dispatched as `PingBackMessage` (Symfony Messenger) instead of being sent during the scheduler run, failed requests are retried by the transport; the request moved to `PingBack\PingBackSender` (`PingBackSubscriber` constructor changed, see UPGRADE)

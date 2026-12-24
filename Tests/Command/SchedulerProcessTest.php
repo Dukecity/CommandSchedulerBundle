@@ -7,6 +7,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Dukecity\CommandSchedulerBundle\Command\StartSchedulerCommand;
 use Dukecity\CommandSchedulerBundle\Command\StopSchedulerCommand;
 use Dukecity\CommandSchedulerBundle\Service\ScheduledCommandStore;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -22,6 +23,8 @@ use Symfony\Component\Filesystem\Filesystem;
  * processes and signals: see StartStopSchedulerCommandTest.
  */
 #[RunTestsInSeparateProcesses]
+// the background mode and scheduler:stop are deprecated (removed in 8.0): see the deprecation tests
+#[IgnoreDeprecations]
 class SchedulerProcessTest extends TestCase
 {
     private const string COMMAND_NAMESPACE = 'Dukecity\CommandSchedulerBundle\Command';
@@ -223,6 +226,37 @@ class SchedulerProcessTest extends TestCase
         new Filesystem()->dumpFile($this->dir.'/var', 'not a directory');
 
         $this->assertStartFails('Unable to create the directory of the process file');
+    }
+
+    public function testBackgroundModeIsDeprecated(): void
+    {
+        $this->replace('pcntl_fork', static fn (): int => 4242);
+        $this->expectUserDeprecationMessage('Since dukecity/command-scheduler-bundle 7.0: '.StartSchedulerCommand::FORK_DEPRECATION);
+
+        $tester = $this->start();
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        $this->assertStringContainsString('is deprecated and will be removed in 8.0', $tester->getErrorOutput());
+        $this->assertStringNotContainsString('deprecated', $tester->getDisplay(), 'the warning goes to stderr');
+    }
+
+    public function testBlockingModeIsNotDeprecated(): void
+    {
+        $tester = $this->start();
+        $tester->execute(['--blocking' => true, '--max-runs' => '1'], ['capture_stderr_separately' => true]);
+
+        $this->assertSame('', $tester->getErrorOutput());
+    }
+
+    public function testStopIsDeprecated(): void
+    {
+        $this->expectUserDeprecationMessage('Since dukecity/command-scheduler-bundle 7.0: '.StopSchedulerCommand::DEPRECATION);
+
+        $tester = new CommandTester(new StopSchedulerCommand($this->pidFile));
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        $this->assertStringContainsString('scheduler:stop is deprecated', $tester->getErrorOutput());
+        $this->assertStringContainsString('not running', $tester->getDisplay());
     }
 
     public function testStartRequiresPcntl(): void

@@ -36,7 +36,7 @@ class Configuration implements ConfigurationInterface
                     ->end()
                 ->end()
                 ->scalarNode('pid_file')
-                    ->info('PID file of the scheduler daemon (scheduler:start / scheduler:stop). Keep it out of shared directories like /tmp.')
+                    ->info('PID file of the scheduler forked by scheduler:start without --blocking (deprecated, removed in 8.0) and stopped by scheduler:stop. Keep it out of shared directories like /tmp.')
                     ->defaultValue('%kernel.project_dir%/var/command-scheduler.pid')
                 ->end()
                 ->scalarNode('lock_timeout')

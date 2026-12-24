@@ -271,23 +271,49 @@ php bin/console scheduler:sync            # --dry-run: only show the changes
   code takes it over.
 - The exit code is 1 if a definition is invalid (validated like the GUI); the other definitions are synced.
 
+#### Running the scheduler
+
+Something has to run the due commands every minute. Pick one of three runners; they all execute the commands the
+same way (locking, retries, execution history, events, ping back) and read them from the database on every run, so
+changes made in the GUI apply right away. Run only one of them per database.
+
+| Runner | Use it when | You need |
+|---|---|---|
+| Cron job: `* * * * * php bin/console scheduler:execute` | you have cron (the simplest setup, nothing runs between the minutes) | crontab access |
+| `scheduler:start --blocking` ([daemon](#scheduler-daemon)) | there is no cron, e.g. in a container, but a process manager | systemd, supervisor, a container restart policy |
+| `symfony_scheduler` ([Symfony Scheduler](#symfony-scheduler)) | the app already runs Messenger workers | `symfony/scheduler`, `symfony/messenger`, a worker |
+
+Add `process_isolation` to the two long-running runners: otherwise a fatal error of a scheduled command stops them.
+
 #### Scheduler daemon
 
-Instead of a cron job running `scheduler:execute` every minute, `scheduler:start` runs it at the start of every
-minute (`--blocking` in the foreground, otherwise forked into the background, which requires `pcntl`).
-`scheduler:stop`, SIGTERM and SIGINT stop it after the current run, never during one.
-Run it under a process manager that restarts it, with limits so memory and state don't build up:
+Instead of a cron job running `scheduler:execute` every minute, `scheduler:start --blocking` runs it at the start of
+every minute. SIGTERM and SIGINT stop it after the current run, never during one. Run it under a process manager
+that restarts it, with limits so memory and state don't build up:
 
 ```bash
 php bin/console scheduler:start --blocking --time-limit=3600 --memory-limit=128M
 ```
 
+A systemd unit, for example:
+
+```ini
+[Service]
+ExecStart=/usr/bin/php /var/www/app/bin/console scheduler:start --blocking --time-limit=3600 --memory-limit=128M --env=prod
+Restart=always
+User=www-data
+```
+
+Without `--blocking` the scheduler forks into the background (requires `pcntl`) and `scheduler:stop` stops it. This
+mode, `scheduler:stop` and the option `pid_file` are **deprecated** and will be removed in 8.0: nothing restarts the
+background process when it dies, and its errors go nowhere. Use `--blocking` under a process manager instead.
+
 `--max-runs=N` stops after N runs. The database connection is closed between runs, so an idle connection can't be
 dropped by the database server. Combine it with `process_isolation` (below): otherwise a fatal error of a scheduled
 command stops the daemon.
 
-The PID file is `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`; keep it out of shared directories
-like `/tmp`).
+The background mode keeps its PID file in `%kernel.project_dir%/var/command-scheduler.pid` (option `pid_file`; keep it
+out of shared directories like `/tmp`).
 
 #### Symfony Scheduler
 
