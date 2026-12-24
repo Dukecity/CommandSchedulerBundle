@@ -15,6 +15,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -25,10 +26,12 @@ use Symfony\Component\Console\Output\OutputInterface;
  *
  * Adaption to CommandSchedulerBundle by Christoph Singer <singer@webagentur72.de>
  */
-#[AsCommand(name: 'scheduler:start', description: 'Starts command scheduler')]
+#[AsCommand(name: 'scheduler:start', description: 'Runs scheduler:execute at the start of every minute')]
 class StartSchedulerCommand extends Command
 {
     use SchedulerPidFileTrait;
+
+    public const string FORK_DEPRECATION = 'The background mode of scheduler:start (without --blocking, stopped with scheduler:stop) is deprecated and will be removed in 8.0: run "scheduler:start --blocking" under a process manager (systemd, supervisor) or use the option "symfony_scheduler".';
 
     private readonly ClockInterface $clock;
     private readonly LoggerInterface $logger;
@@ -75,32 +78,24 @@ class StartSchedulerCommand extends Command
      */
     protected function configure(): void
     {
-        $this->setDescription('Starts command scheduler')
-            ->addOption('blocking', 'b', InputOption::VALUE_NONE, 'Run in blocking mode.')
+        $this->addOption('blocking', 'b', InputOption::VALUE_NONE, 'Run in the foreground (without it the scheduler forks into the background: deprecated)')
             ->addOption('time-limit', null, InputOption::VALUE_REQUIRED, 'Stop after this number of seconds (after the current run)')
             ->addOption('memory-limit', null, InputOption::VALUE_REQUIRED, 'Stop when the memory usage exceeds this limit after a run, e.g. 128M')
             ->addOption('max-runs', null, InputOption::VALUE_REQUIRED, 'Stop after this number of scheduler:execute runs')
         ->setHelp(<<<'HELP'
-The <info>%command.name%</info> is for running the manual command scheduler:
+The <info>%command.name%</info> command runs <comment>scheduler:execute</comment> at the start of every minute,
+instead of a cron job. Run it in the foreground under a process manager (systemd, supervisor) that restarts it,
+with limits so memory and state don't build up:
 
-You can enable the blocking mode with
-<info>php %command.full_name%</info> <comment>-b, --blocking</comment>
-
-Deamon (Beta) : If you don't want to set up a cron job, you can use 
-<comment>scheduler:start</comment> and <comment>scheduler:stop</comment> commands.
-This commands manage a deamon process that will call scheduler:execute every minute. 
-It require the pcntlphp extension.
-The scheduler stops after the current run on SIGTERM / SIGINT (scheduler:stop) or when a
-limit is reached: run it under a process manager (systemd, supervisor) that restarts it, e.g.
 <info>php %command.full_name% --blocking --time-limit=3600 --memory-limit=128M</info>
-Enable the option <comment>process_isolation</comment>: otherwise a fatal error of a scheduled command
-stops the scheduler.
 
-Note : Each command is locked just before his execution (and unlocked after). 
-This system avoid to have simultaneous process for the same command. Thus, 
-if an non-catchable error occurs, the command won't be executed again unless the problem 
-is solved and the task is unlocked manually
+SIGTERM and SIGINT stop it after the current run, never during one. Enable the option
+<comment>process_isolation</comment>: otherwise a fatal error of a scheduled command stops the scheduler.
 
+Without <comment>--blocking</comment> the scheduler forks into the background (requires pcntl) and is stopped with
+<comment>scheduler:stop</comment>. This mode is deprecated since 7.0 and will be removed in 8.0: nothing restarts
+the background process when it dies. Apps that run Messenger workers can use the option
+<comment>symfony_scheduler</comment> instead.
 HELP
         );
     }
@@ -119,6 +114,10 @@ HELP
 
             return Command::SUCCESS;
         }
+
+        trigger_deprecation('dukecity/command-scheduler-bundle', '7.0', self::FORK_DEPRECATION);
+        $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+        $errorOutput->writeln(sprintf('<comment>%s</comment>', self::FORK_DEPRECATION));
 
         if (!extension_loaded('pcntl')) {
             throw new \RuntimeException('This command needs the pcntl extension to run.');
