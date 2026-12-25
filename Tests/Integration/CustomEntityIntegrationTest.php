@@ -3,6 +3,7 @@
 namespace Dukecity\CommandSchedulerBundle\Tests\Integration;
 
 use App\Tests\App\AppKernelCustomEntity;
+use App\Tests\App\TestPaths;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Dukecity\CommandSchedulerBundle\Entity\History\ScheduledCommandExecution;
@@ -39,7 +40,7 @@ class CustomEntityIntegrationTest extends WebTestCase
     public static function setUpBeforeClass(): void
     {
         // Ensure we start with a fresh database for custom entity tests
-        $dbPath = __DIR__.'/../../build/test_custom_entity.db';
+        $dbPath = TestPaths::buildDir().'/test_custom_entity.db';
         if (file_exists($dbPath)) {
             unlink($dbPath);
         }

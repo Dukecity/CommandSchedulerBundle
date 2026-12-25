@@ -57,6 +57,7 @@
         "easycorp/easyadmin-bundle": "^5.10.4",
         "egulias/email-validator": "^4.0",
         "friendsofphp/php-cs-fixer": "^3.95",
+        "infection/infection": "^0.35.16",
         "liip/test-fixtures-bundle": "^3.9",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
@@ -108,13 +109,20 @@
         "phpstan": "phpstan analyse --memory-limit=2048M",
         "cscheck": "php-cs-fixer fix --dry-run --diff --ansi",
         "csfix": "php-cs-fixer fix --ansi",
-        "depcheck": "composer-dependency-analyser"
+        "depcheck": "composer-dependency-analyser",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "infection --show-mutations=0"
+        ]
     },
     "config": {
         "preferred-install": {
             "*": "dist"
         },
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
     },
     "extra": {
         "branch-alias": {

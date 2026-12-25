@@ -1,0 +1,24 @@
+{
+    // composer mutation (CI: mutation_testing.yaml): change the code in small ways (a < becomes <=, a call is
+    // removed, ...) and run the tests that cover the change: a change no test notices ("escaped mutant") shows a gap
+    // in the tests that the code coverage cannot show.
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {
+        // the scheduling logic first; widen it once these are clean
+        "directories": ["Service", "Schedule"]
+    },
+    // the tests of a mutant run in their own build directory (TEST_TOKEN, see Tests/App/TestPaths.php)
+    "threads": "max",
+    "timeout": 60,
+    "logs": {
+        "text": "build/infection/infection.log",
+        "summary": "build/infection/summary.log"
+    },
+    "mutators": {
+        "@default": true
+    },
+    // a floor below the current score (80-82%: a few mutants are killed or not depending on the random test order);
+    // raise it when escaped mutants are fixed, never lower it
+    "minMsi": 78,
+    "minCoveredMsi": 78
+}

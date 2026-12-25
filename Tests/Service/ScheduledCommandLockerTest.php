@@ -76,6 +76,8 @@ class ScheduledCommandLockerTest extends KernelTestCase
 
         $connection->executeStatement('UPDATE scheduled_command SET locked = TRUE WHERE id = ?', [$command->getId()]);
         $this->assertSame(ExecutionStatus::Locked, $this->locker->tryAcquire($command, onlyIfDue: true));
+        // the row lock is given back: no transaction stays open
+        $this->assertFalse($connection->isTransactionActive());
 
         $connection->executeStatement('DELETE FROM scheduled_command WHERE id = ?', [$command->getId()]);
         $this->assertSame(ExecutionStatus::Skipped, $this->locker->tryAcquire($command, onlyIfDue: true));
@@ -114,7 +116,8 @@ class ScheduledCommandLockerTest extends KernelTestCase
     public function testReleaseStoresTheResultAndUnlocks(): void
     {
         $command = $this->reload('CommandTestFour'); // execute immediately
-        $locked = $this->locker->acquire($command);
+        $this->store->getEntityManager()->getConnection()->executeStatement('UPDATE scheduled_command SET retries = 3 WHERE id = ?', [$command->getId()]);
+        $locked = $this->locker->acquire($this->reload('CommandTestFour'));
         $this->assertNotNull($locked);
 
         $this->locker->release((int) $command->getId(), 42);
@@ -123,6 +126,8 @@ class ScheduledCommandLockerTest extends KernelTestCase
         $this->assertSame(42, $command->getLastReturnCode());
         $this->assertFalse($command->isLocked());
         $this->assertFalse($command->isExecuteImmediately());
+        // not retryable unless the caller says so, even with retries left
+        $this->assertNull($command->getRetryAt());
     }
 
     public function testReleaseOfARemovedCommandDoesNothing(): void

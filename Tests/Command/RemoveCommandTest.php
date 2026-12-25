@@ -57,6 +57,9 @@ class RemoveCommandTest extends AbstractCommandTestCase
     #[DataProvider('provideCompletionSuggestions')]
     public function testComplete(array $input, array $expectedSuggestions): void
     {
+        // the suggestions are the stored commands: don't depend on what an earlier test left in the database
+        $this->loadScheduledCommandFixtures();
+
         $cmd = self::service(RemoveCommand::class);
         $cmd->setApplication(new Application('Test'));
         $tester = new CommandCompletionTester($cmd);
@@ -70,7 +73,7 @@ class RemoveCommandTest extends AbstractCommandTestCase
     {
         yield 'name' => [
             ['CommandTestT'],
-            ['CommandTestOne', 'CommandTestFour', 'CommandTestFive', 'CommandTestThree'],
+            ['CommandTestOne', 'CommandTestTwo', 'CommandTestFour', 'CommandTestFive', 'CommandTestThree'],
         ];
     }
 

@@ -43,7 +43,7 @@ final class TailOutput extends Output
         $text = str_replace(["\r\n", "\r"], "\n", mb_scrub($text, 'UTF-8'));
         $text = rtrim($text);
 
-        if ('' === trim($text)) {
+        if ('' === $text) {
             return null;
         }
 

@@ -4,7 +4,7 @@ imports:
     - { resource: config_test.yml }
 
 parameters:
-    database_path: "%kernel.project_dir%/build/test_easyadmin.db"
+    database_path: "%test.build_dir%/test_easyadmin.db"
 
 framework:
     router: { resource: "%kernel.project_dir%/Tests/App/config/routing_easyadmin.yml" }

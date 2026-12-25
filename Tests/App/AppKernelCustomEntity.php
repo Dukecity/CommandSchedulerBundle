@@ -46,11 +46,21 @@ class AppKernelCustomEntity extends Kernel
 
     public function getCacheDir(): string
     {
-        return __DIR__.'/../../build/cache/test_custom_entity';
+        return TestPaths::buildDir().'/cache/test_custom_entity';
     }
 
     public function getLogDir(): string
     {
-        return __DIR__.'/../../build/kernel_logs/test_custom_entity';
+        return TestPaths::buildDir().'/kernel_logs/test_custom_entity';
+    }
+
+    /**
+     * %test.build_dir%: the databases and the pid file of the test configurations.
+     *
+     * @return array<mixed>
+     */
+    protected function getKernelParameters(): array
+    {
+        return ['test.build_dir' => TestPaths::buildDir()] + parent::getKernelParameters();
     }
 }

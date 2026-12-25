@@ -33,11 +33,11 @@ doctrine:
             default:
                 driver:  pdo_sqlite
                 charset: UTF8
-                path:    "%kernel.project_dir%/build/test_custom_manager_default.db"
+                path:    "%test.build_dir%/test_custom_manager_default.db"
             scheduler:
                 driver:  pdo_sqlite
                 charset: UTF8
-                path:    "%kernel.project_dir%/build/test_custom_manager_scheduler.db"
+                path:    "%test.build_dir%/test_custom_manager_scheduler.db"
     orm:
         default_entity_manager: default
         entity_managers:
@@ -70,6 +70,12 @@ services:
         autowire: true
         autoconfigure: true
         public: true
+
+    # the framework's default logger writes to stderr: keep the test output clean (Infection also stops at the first
+    # line on stderr)
+    logger:
+        class: Symfony\Component\HttpKernel\Log\Logger
+        arguments: ['info', '%test.build_dir%/test.log']
 
     Dukecity\CommandSchedulerBundle\Fixtures\ORM\:
         resource: '../../../Fixtures/ORM/*'

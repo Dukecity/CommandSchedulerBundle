@@ -52,11 +52,21 @@ class AppKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return __DIR__.'/../../build/cache/'.$this->getEnvironment();
+        return TestPaths::buildDir().'/cache/'.$this->getEnvironment();
     }
 
     public function getLogDir(): string
     {
-        return __DIR__.'/../../build/kernel_logs/'.$this->getEnvironment();
+        return TestPaths::buildDir().'/kernel_logs/'.$this->getEnvironment();
+    }
+
+    /**
+     * %test.build_dir%: the databases and the pid file of the test configurations.
+     *
+     * @return array<mixed>
+     */
+    protected function getKernelParameters(): array
+    {
+        return ['test.build_dir' => TestPaths::buildDir()] + parent::getKernelParameters();
     }
 }

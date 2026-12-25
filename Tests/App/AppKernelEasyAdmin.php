@@ -29,11 +29,11 @@ class AppKernelEasyAdmin extends AppKernel
 
     public function getCacheDir(): string
     {
-        return __DIR__.'/../../build/cache/test_easyadmin';
+        return TestPaths::buildDir().'/cache/test_easyadmin';
     }
 
     public function getLogDir(): string
     {
-        return __DIR__.'/../../build/kernel_logs/test_easyadmin';
+        return TestPaths::buildDir().'/kernel_logs/test_easyadmin';
     }
 }
